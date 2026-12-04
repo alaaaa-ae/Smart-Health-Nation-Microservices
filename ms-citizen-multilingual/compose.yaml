@@ -1,0 +1,48 @@
+services:
+  citizen-postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ms-citizen-postgres
+    environment:
+      POSTGRES_DB: citizen
+      POSTGRES_USER: citizen
+      POSTGRES_PASSWORD: citizen
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - citizen-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U citizen -d citizen"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ms-citizen-multilingual:
+    build: .
+    container_name: ms-citizen-multilingual
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://citizen:citizen@citizen-postgres:5432/citizen
+    ports:
+      - "8005:8005"
+    depends_on:
+      citizen-postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+
+  citizen-frontend:
+    build: ./frontend
+    container_name: ms-citizen-multilingual-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - ms-citizen-multilingual
+    restart: unless-stopped
+
+volumes:
+  citizen-pgdata:

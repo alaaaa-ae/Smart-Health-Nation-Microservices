@@ -1,0 +1,49 @@
+{
+  "version": "0.1.0",
+  "service": "ms-citizen-multilingual",
+  "purpose": "Grounded RAG for portal functionality questions",
+  "default_language": "fr",
+  "allowed_languages": ["fr", "ar", "darija", "zgh"],
+  "sources": [
+    {
+      "id": "site-capabilities",
+      "path": "ms-citizen-multilingual/docs/rag/site-capabilities.md",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true
+    },
+    {
+      "id": "chatbot-scope",
+      "path": "ms-citizen-multilingual/docs/rag/chatbot-scope.md",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true
+    },
+    {
+      "id": "endpoint-catalog",
+      "path": "ms-citizen-multilingual/docs/rag/source-catalog.md",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true
+    },
+    {
+      "id": "citizen-design",
+      "path": "ms-citizen-multilingual/ms-citizen-multilingual.md",
+      "status": "DESIGN",
+      "ingest": false,
+      "reason": "Contains proposed endpoints and must be filtered before ingestion."
+    },
+    {
+      "id": "g2-design",
+      "path": "ms-citizen-multilingual/Conception_microservices_G2.md",
+      "status": "DESIGN",
+      "ingest": false,
+      "reason": "Contains target architecture mixed with current implementation."
+    }
+  ],
+  "retrieval_policy": {
+    "require_status": ["APPROVED_CANDIDATE", "VALIDATED_PUBLIC"],
+    "min_score": 0.7,
+    "top_k": 5,
+    "must_return_source_ids": true,
+    "must_not_answer_from_design_only": true
+  }
+}
+

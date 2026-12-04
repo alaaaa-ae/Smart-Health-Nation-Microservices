@@ -1,0 +1,30 @@
+services:
+  pharmacy-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ms-pharmacy-sentinel:local
+    container_name: ms-pharmacy-sentinel
+    environment:
+      SERVER_PORT: 8004
+      EUREKA_CLIENT_ENABLED: "${EUREKA_CLIENT_ENABLED:-true}"
+      EUREKA_URL: ${EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_HOSTNAME: ${EUREKA_INSTANCE_HOSTNAME:-host.docker.internal}
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "${EUREKA_INSTANCE_PREFER_IP_ADDRESS:-false}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${MS_PHARMACY_SENTINEL_PORT:-8004}:8004"
+    restart: unless-stopped
+
+  pharmacy-web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ms-pharmacy-sentinel-web:local
+    container_name: ms-pharmacy-sentinel-web
+    depends_on:
+      - pharmacy-api
+    ports:
+      - "${PHARMACY_WEB_PORT:-5173}:80"
+    restart: unless-stopped
