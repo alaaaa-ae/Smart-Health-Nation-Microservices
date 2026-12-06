@@ -1,0 +1,183 @@
+{
+  "version": "0.2.0",
+  "service": "ms-citizen-multilingual",
+  "purpose": "Grounded RAG for portal functionality questions",
+  "default_language": "fr",
+  "allowed_languages": ["fr", "ar", "darija", "zgh"],
+  "sources": [
+    {
+      "id": "site-capabilities",
+      "path": "ms-citizen-multilingual/docs/rag/site-capabilities.md",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true
+    },
+    {
+      "id": "chatbot-scope",
+      "path": "ms-citizen-multilingual/docs/rag/chatbot-scope.md",
+      "status": "APPROVED_CANDIDATE",
+      "audience": "internal",
+      "ingest": false
+    },
+    {
+      "id": "endpoint-catalog",
+      "path": "ms-citizen-multilingual/docs/rag/source-catalog.md",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true
+    },
+    {
+      "id": "portal-01-presentation",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-01-FR-v1.md",
+      "language": "fr",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "native-validated"
+    },
+    {
+      "id": "portal-02-langue",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-02-FR-v1.md",
+      "language": "fr",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "native-validated"
+    },
+    {
+      "id": "portal-03-alertes",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-03-FR-v1.md",
+      "language": "fr",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "native-validated"
+    },
+    {
+      "id": "portal-04-pharmacies",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-04-FR-v1.md",
+      "language": "fr",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "native-validated"
+    },
+    {
+      "id": "portal-05-abonnements",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-05-FR-v1.md",
+      "language": "fr",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "native-validated"
+    },
+    {
+      "id": "portal-06-donnees",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-06-FR-v1.md",
+      "language": "fr",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "native-validated"
+    },
+    {
+      "id": "portal-07-limites",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-07-FR-v1.md",
+      "language": "fr",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "native-validated"
+    },
+    {
+      "id": "portal-docs-ar",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-AR-v1.md",
+      "language": "ar",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
+    },
+    {
+      "id": "portal-docs-darija-ar",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-DARIJA-AR-v1.md",
+      "language": "darija",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
+    },
+    {
+      "id": "portal-docs-darija-latin",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-DARIJA-LATIN-v1.md",
+      "language": "darija",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
+    },
+    {
+      "id": "portal-docs-zgh",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-ZGH-v1.md",
+      "language": "zgh",
+      "status": "APPROVED_CANDIDATE",
+      "ingest": true,
+      "provenance": "ai-assisted"
+    },
+    {
+      "id": "portal-08-fr",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-08-FR-v1.md",
+      "language": "fr",
+      "status": "INCOMPLETE",
+      "ingest": false,
+      "provenance": "native-validated",
+      "reason": "Numéros d'urgence absents ; ne pas indexer avant vérification par le groupe."
+    },
+    {
+      "id": "portal-08-ar",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-08-AR-v1.md",
+      "language": "ar",
+      "status": "INCOMPLETE",
+      "ingest": false,
+      "provenance": "ai-assisted",
+      "reason": "Numéros d'urgence absents ; ne pas indexer avant vérification par le groupe."
+    },
+    {
+      "id": "portal-08-darija-ar",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-08-DARIJA-AR-v1.md",
+      "language": "darija",
+      "status": "INCOMPLETE",
+      "ingest": false,
+      "provenance": "ai-assisted",
+      "reason": "Numéros d'urgence absents ; ne pas indexer avant vérification par le groupe."
+    },
+    {
+      "id": "portal-08-darija-latin",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-08-DARIJA-LATIN-v1.md",
+      "language": "darija",
+      "status": "INCOMPLETE",
+      "ingest": false,
+      "provenance": "ai-assisted",
+      "reason": "Numéros d'urgence absents ; ne pas indexer avant vérification par le groupe."
+    },
+    {
+      "id": "portal-08-zgh",
+      "path": "ms-citizen-multilingual/docs/rag/documents/DOC-08-ZGH-v1.md",
+      "language": "zgh",
+      "status": "INCOMPLETE",
+      "ingest": false,
+      "provenance": "ai-assisted",
+      "reason": "Numéros d'urgence absents ; ne pas indexer avant vérification par le groupe."
+    },
+    {
+      "id": "citizen-design",
+      "path": "ms-citizen-multilingual/ms-citizen-multilingual.md",
+      "status": "DESIGN",
+      "ingest": false,
+      "reason": "Contains proposed endpoints and must be filtered before ingestion."
+    },
+    {
+      "id": "g2-design",
+      "path": "ms-citizen-multilingual/Conception_microservices_G2.md",
+      "status": "DESIGN",
+      "ingest": false,
+      "reason": "Contains target architecture mixed with current implementation."
+    }
+  ],
+  "retrieval_policy": {
+    "require_status": ["APPROVED_CANDIDATE", "VALIDATED_PUBLIC"],
+    "min_score": 0.7,
+    "min_score_note": "Target for the multilingual fastembed model. The service currently runs the hashing embedder with RAG_MIN_SCORE=0.15; this value is not read by the code yet.",
+    "top_k": 5,
+    "must_return_source_ids": true,
+    "must_not_answer_from_design_only": true
+  }
+}

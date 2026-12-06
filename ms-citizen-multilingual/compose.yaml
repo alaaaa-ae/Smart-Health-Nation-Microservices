@@ -1,0 +1,59 @@
+services:
+  citizen-postgres:
+    image: pgvector/pgvector:pg16
+    container_name: ms-citizen-postgres
+    environment:
+      POSTGRES_DB: citizen
+      POSTGRES_USER: citizen
+      POSTGRES_PASSWORD: citizen
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - citizen-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U citizen -d citizen"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ms-citizen-multilingual:
+    build: .
+    container_name: ms-citizen-multilingual
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://citizen:citizen@citizen-postgres:5432/citizen
+      # Registre Eureka de G1. Désactivé par défaut : la stack reste autonome.
+      # Sur le réseau de TP, remplacer les deux adresses par celles des hôtes
+      # (par exemple EUREKA_URL=http://192.168.1.10:8761/eureka/ et
+      # EUREKA_INSTANCE_HOSTNAME=192.168.1.12).
+      EUREKA_ENABLED: "${EUREKA_ENABLED:-false}"
+      EUREKA_URL: "${EUREKA_URL:-http://host.docker.internal:8761/eureka/}"
+      EUREKA_INSTANCE_HOSTNAME: "${EUREKA_INSTANCE_HOSTNAME:-host.docker.internal}"
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "${EUREKA_INSTANCE_PREFER_IP_ADDRESS:-false}"
+    ports:
+      - "8005:8005"
+    # Permet de joindre le registre et d'être joint via l'hôte Docker.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      citizen-postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped
+
+  citizen-frontend:
+    build: ./frontend
+    container_name: ms-citizen-multilingual-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - ms-citizen-multilingual
+    restart: unless-stopped
+
+volumes:
+  citizen-pgdata:

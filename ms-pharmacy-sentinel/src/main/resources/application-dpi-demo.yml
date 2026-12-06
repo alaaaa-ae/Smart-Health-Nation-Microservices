@@ -1,0 +1,42 @@
+pharmacy:
+  assignment:
+    demo-mapping-enabled: true
+  demo:
+    ins: ${PHARMACY_DEMO_INS:INS-MA-2026-77120345}
+  dispensation:
+    dpi-url: ${PHARMACY_DPI_URL:http://localhost:8004}
+    offices:
+      "[${PHARMACY_DEMO_PHARMACIST_UID:demo}]": ${PHARMACY_DEMO_OFFICE:PHARMACIE_RABAT_014}
+      "[${PHARMACY_DEMO_PHARMACIST_UID_2:demo2}]": ${PHARMACY_DEMO_OFFICE_2:DEMO_OFFICE_02}
+      "[${PHARMACY_DEMO_PHARMACIST_UID_3:demo3}]": ${PHARMACY_DEMO_OFFICE_3:DEMO_OFFICE_03}
+    prices:
+      "[CIP-3400930123456]": 12.25
+    product-codes:
+      "[Produit de demonstration]": CIP-3400930123456
+  territories:
+    provider: ${PHARMACY_TERRITORY_PROVIDER:demo}
+    demo-offices:
+      - pharmacy-code: ${PHARMACY_DEMO_OFFICE:PHARMACIE_RABAT_014}
+        territory:
+          region-code: DEMO-REGION-01
+          region-name: Region demo 01
+          province-code: DEMO-PROVINCE-01
+          province-name: Province demo 01
+          commune-code: DEMO-COMMUNE-01
+          commune-name: Commune demo 01
+      - pharmacy-code: ${PHARMACY_DEMO_OFFICE_2:DEMO_OFFICE_02}
+        territory:
+          region-code: DEMO-REGION-01
+          region-name: Region demo 01
+          province-code: DEMO-PROVINCE-02
+          province-name: Province demo 02
+          commune-code: DEMO-COMMUNE-02
+          commune-name: Commune demo 02
+      - pharmacy-code: ${PHARMACY_DEMO_OFFICE_3:DEMO_OFFICE_03}
+        territory:
+          region-code: DEMO-REGION-02
+          region-name: Region demo 02
+          province-code: DEMO-PROVINCE-03
+          province-name: Province demo 03
+          commune-code: DEMO-COMMUNE-03
+          commune-name: Commune demo 03

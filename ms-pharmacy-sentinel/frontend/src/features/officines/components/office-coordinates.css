@@ -1,0 +1,71 @@
+.office-map-frame {
+  height: 280px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--subtle);
+}
+
+.office-coordinate-map { height: 100%; width: 100%; isolation: isolate; }
+.office-map-loading { display: grid; height: 100%; margin: 0; place-items: center; color: var(--muted); }
+.office-map-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.office-map-hint { margin: 7px 0 10px; font-size: 11px; color: var(--muted); }
+.coordinate-error { display: block; margin: 5px 0 0; color: var(--danger); }
+.coordinate-warning { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--subtle); }
+.office-address-panel {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--subtle);
+}
+
+.office-address-input { position: relative; }
+.office-address-input > svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.office-address-input > input {
+  width: 100%;
+  margin: 0;
+  padding-inline-start: 38px;
+}
+
+.office-address-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 12px;
+}
+
+.office-address-actions small { color: var(--muted); }
+.office-address-actions a { color: inherit; text-decoration: underline; }
+.office-address-actions + .coordinate-warning { margin-top: 10px; }
+
+.office-address-results {
+  display: grid;
+  gap: 5px;
+  padding: 0;
+  margin: 10px 0 0;
+  list-style: none;
+}
+
+.office-address-results .registry-button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.office-address-results .registry-button[aria-pressed="true"] { background: var(--subtle); }
+.office-map-hint ~ .coordinate-warning { margin-bottom: 8px; }
+

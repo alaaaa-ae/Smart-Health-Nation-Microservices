@@ -1,0 +1,13 @@
+# Local environment values and secrets
+.env
+.env.*
+!.env.example
+
+# Spring Boot / Maven
+target/
+*.log
+
+# React / Vite
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*

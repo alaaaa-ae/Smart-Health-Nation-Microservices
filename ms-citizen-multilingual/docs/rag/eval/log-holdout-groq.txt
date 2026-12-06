@@ -1,0 +1,87 @@
+C:\Users\daurinia\Documents\Qoder\2026-12-03\853ea4b2\citizen-layer-work\ms-citizen-multilingual\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+
+Évaluation « holdout-groq » — 33 exemples — corpus assistant_utterances_holdout.jsonl — fournisseur demandé groq
+
+Par catégorie :
+groupe           n   demande   détails    récup.   version  fidélité   clarif.    langue
+----------------------------------------------------------------------------------------
+ambiguous        2       2/2       2/2       2/2       2/2       2/2       2/2       2/2
+capabilities     1       1/1       1/1       1/1       1/1       1/1       1/1       1/1
+correction       1       1/1       1/1       1/1       1/1       1/1       1/1       1/1
+followup         4       4/4       4/4       4/4       4/4       4/4       4/4       4/4
+glued            2       2/2       2/2       2/2       2/2       2/2       2/2       2/2
+greeting         1       1/1       1/1       1/1       1/1       1/1       1/1       1/1
+medical          2       2/2       2/2       2/2       2/2       2/2       2/2       2/2
+mixed            2       2/2       2/2       2/2       2/2       2/2       2/2       2/2
+negation         2       2/2       2/2       2/2       2/2       2/2       2/2       2/2
+out_of_scope     1       1/1       1/1       1/1       1/1       1/1       1/1       1/1
+subject         14     14/14     14/14     14/14     14/14     14/14     14/14     14/14
+thanks           1       1/1       1/1       1/1       1/1       1/1       1/1       1/1
+----------------------------------------------------------------------------------------
+TOTAL           33     33/33     33/33     33/33     33/33     33/33     33/33     33/33
+
+Par canal de réponse réel :
+groupe           n   demande   détails    récup.   version  fidélité   clarif.    langue
+----------------------------------------------------------------------------------------
+backend          8       8/8       8/8       8/8       8/8       8/8       8/8       8/8
+fallback        21     21/21     21/21     21/21     21/21     21/21     21/21     21/21
+groq             4       4/4       4/4       4/4       4/4       4/4       4/4       4/4
+----------------------------------------------------------------------------------------
+TOTAL           33     33/33     33/33     33/33     33/33     33/33     33/33     33/33
+
+Par statut de relecture :
+groupe           n   demande   détails    récup.   version  fidélité   clarif.    langue
+----------------------------------------------------------------------------------------
+synthetic       33     33/33     33/33     33/33     33/33     33/33     33/33     33/33
+----------------------------------------------------------------------------------------
+TOTAL           33     33/33     33/33     33/33     33/33     33/33     33/33     33/33
+
+Fournisseur réel par appel : clarify=2, groq=4, local-fallback=21, rag-refusal=1, safety-guard=2, small-talk=3
+
+
+Exemples fournis par le porteur : 0 ; synthétiques : 33
+Résultats écrits dans docs\rag\eval\eval-holdout-groq.json

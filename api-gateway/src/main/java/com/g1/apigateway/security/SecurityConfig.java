@@ -3,6 +3,7 @@ package com.g1.apigateway.security;
 import com.g1.apigateway.config.CorsProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
@@ -44,6 +45,29 @@ public class SecurityConfig {
             "/actuator/info"
     };
 
+    /**
+     * G2 citizen portal: account-free reads of the public catalog (pharmacies, medications,
+     * alerts, zones) and of the caller's own subscriptions/notifications. Ownership of the
+     * latter is enforced by ms-citizen-multilingual through the X-Citizen-Token header.
+     */
+    static final String[] PUBLIC_CITIZEN_GET_PATHS = {
+            "/api/v1/citizen/pharmacies",
+            "/api/v1/citizen/medications",
+            "/api/v1/citizen/alerts",
+            "/api/v1/citizen/zones",
+            "/api/v1/citizen/subscriptions",
+            "/api/v1/citizen/notifications"
+    };
+
+    /** G2 citizen portal: chat, subscription creation and the account-free
+     * unsubscribe journey (code request then confirmation) work without an account. */
+    static final String[] PUBLIC_CITIZEN_POST_PATHS = {
+            "/api/v1/citizen/assistant/chat",
+            "/api/v1/citizen/subscriptions",
+            "/api/v1/citizen/subscriptions/unsubscribe",
+            "/api/v1/citizen/subscriptions/unsubscribe/confirm"
+    };
+
     @Bean
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, CorsProperties corsProperties) {
         // 401 + WWW-Authenticate: Bearer, never a redirect (API behaviour); 403 + WWW-Authenticate for
@@ -64,6 +88,12 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource(corsProperties)))
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(PUBLIC_PATHS).permitAll()
+                        // G2 citizen portal: enumerate each method+path pair instead of opening
+                        // the whole /api/v1/citizen/** prefix. Internal dispatch endpoints
+                        // (/channels/**) and any unlisted method stay authenticated.
+                        .pathMatchers(HttpMethod.GET, PUBLIC_CITIZEN_GET_PATHS).permitAll()
+                        .pathMatchers(HttpMethod.POST, PUBLIC_CITIZEN_POST_PATHS).permitAll()
+                        .pathMatchers(HttpMethod.DELETE, "/api/v1/citizen/subscriptions/*").permitAll()
                         .pathMatchers("/api/v1/fraud/cases", "/api/v1/fraud/cases/**",
                                 "/api/v1/fraude/cases", "/api/v1/fraude/cases/**")
                         .access((authentication, context) -> authentication

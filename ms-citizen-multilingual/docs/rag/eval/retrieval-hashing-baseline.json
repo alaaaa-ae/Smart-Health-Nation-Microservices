@@ -1,0 +1,1147 @@
+{
+  "label": "hashing-baseline",
+  "generated_at": "2026-12-05T12:16:32+00:00",
+  "embedding_provider": "hashing",
+  "embedding_model": "intfloat/multilingual-e5-small",
+  "documents": 13,
+  "chunks": 124,
+  "top_k": 5,
+  "min_score": 0.15,
+  "summary": {
+    "total": 31,
+    "hit_at_1": 29,
+    "hit_at_top": 31,
+    "mrr": 0.9677
+  },
+  "cases": [
+    {
+      "id": "fr-pres-01",
+      "portal_language": "fr",
+      "question": "À quoi sert le portail citoyen ?",
+      "expected_documents": [
+        "portal-01-presentation"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 2,
+      "top": [
+        {
+          "document_id": "site-capabilities",
+          "chunk_index": 0,
+          "score": 0.7006
+        },
+        {
+          "document_id": "portal-01-presentation",
+          "chunk_index": 0,
+          "score": 0.5988
+        },
+        {
+          "document_id": "site-capabilities",
+          "chunk_index": 3,
+          "score": 0.5482
+        },
+        {
+          "document_id": "site-capabilities",
+          "chunk_index": 1,
+          "score": 0.5415
+        },
+        {
+          "document_id": "portal-01-presentation",
+          "chunk_index": 4,
+          "score": 0.5025
+        }
+      ]
+    },
+    {
+      "id": "fr-pres-02-typo",
+      "portal_language": "fr",
+      "question": "a quoi sert le portai ?",
+      "expected_documents": [
+        "portal-01-presentation"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-01-presentation",
+          "chunk_index": 0,
+          "score": 0.5485
+        },
+        {
+          "document_id": "portal-01-presentation",
+          "chunk_index": 4,
+          "score": 0.4995
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 1,
+          "score": 0.4499
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 2,
+          "score": 0.449
+        },
+        {
+          "document_id": "endpoint-catalog",
+          "chunk_index": 1,
+          "score": 0.3972
+        }
+      ]
+    },
+    {
+      "id": "fr-lang-01",
+      "portal_language": "fr",
+      "question": "Quelles langues propose le portail ?",
+      "expected_documents": [
+        "portal-02-langue"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-02-langue",
+          "chunk_index": 4,
+          "score": 0.5792
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 1,
+          "score": 0.5743
+        },
+        {
+          "document_id": "portal-02-langue",
+          "chunk_index": 0,
+          "score": 0.498
+        },
+        {
+          "document_id": "portal-02-langue",
+          "chunk_index": 1,
+          "score": 0.3921
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 2,
+          "score": 0.3687
+        }
+      ]
+    },
+    {
+      "id": "fr-lang-02",
+      "portal_language": "fr",
+      "question": "Comment changer la langue de l'interface ?",
+      "expected_documents": [
+        "portal-02-langue"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-02-langue",
+          "chunk_index": 1,
+          "score": 0.6468
+        },
+        {
+          "document_id": "portal-02-langue",
+          "chunk_index": 4,
+          "score": 0.6099
+        },
+        {
+          "document_id": "portal-02-langue",
+          "chunk_index": 2,
+          "score": 0.5784
+        },
+        {
+          "document_id": "portal-02-langue",
+          "chunk_index": 0,
+          "score": 0.5291
+        },
+        {
+          "document_id": "portal-01-presentation",
+          "chunk_index": 1,
+          "score": 0.3318
+        }
+      ]
+    },
+    {
+      "id": "fr-alert-01",
+      "portal_language": "fr",
+      "question": "Comment fonctionnent les alertes ?",
+      "expected_documents": [
+        "portal-03-alertes"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 1,
+          "score": 0.4896
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 2,
+          "score": 0.4762
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 3,
+          "score": 0.462
+        },
+        {
+          "document_id": "portal-05-abonnements",
+          "chunk_index": 0,
+          "score": 0.4274
+        },
+        {
+          "document_id": "portal-01-presentation",
+          "chunk_index": 1,
+          "score": 0.4205
+        }
+      ]
+    },
+    {
+      "id": "fr-alert-02",
+      "portal_language": "fr",
+      "question": "Qui publie les alertes de santé ?",
+      "expected_documents": [
+        "portal-03-alertes"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 0,
+          "score": 0.6037
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 1,
+          "score": 0.5864
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 2,
+          "score": 0.4927
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 3,
+          "score": 0.408
+        },
+        {
+          "document_id": "portal-01-presentation",
+          "chunk_index": 1,
+          "score": 0.3972
+        }
+      ]
+    },
+    {
+      "id": "fr-alert-03",
+      "portal_language": "fr",
+      "question": "Comment recevoir une alerte ?",
+      "expected_documents": [
+        "portal-03-alertes",
+        "portal-05-abonnements"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 1,
+          "score": 0.5958
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 2,
+          "score": 0.4993
+        },
+        {
+          "document_id": "portal-05-abonnements",
+          "chunk_index": 0,
+          "score": 0.4871
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 3,
+          "score": 0.4412
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 0,
+          "score": 0.4347
+        }
+      ]
+    },
+    {
+      "id": "fr-pharm-01",
+      "portal_language": "fr",
+      "question": "À quoi sert la page Pharmacies ?",
+      "expected_documents": [
+        "portal-04-pharmacies"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-04-pharmacies",
+          "chunk_index": 0,
+          "score": 0.6001
+        },
+        {
+          "document_id": "portal-04-pharmacies",
+          "chunk_index": 1,
+          "score": 0.5679
+        },
+        {
+          "document_id": "portal-04-pharmacies",
+          "chunk_index": 4,
+          "score": 0.5251
+        },
+        {
+          "document_id": "portal-01-presentation",
+          "chunk_index": 4,
+          "score": 0.499
+        },
+        {
+          "document_id": "portal-01-presentation",
+          "chunk_index": 1,
+          "score": 0.4904
+        }
+      ]
+    },
+    {
+      "id": "fr-pharm-02-typo",
+      "portal_language": "fr",
+      "question": "les pharmacie de garde sont ou ?",
+      "expected_documents": [
+        "portal-04-pharmacies"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-04-pharmacies",
+          "chunk_index": 4,
+          "score": 0.4984
+        },
+        {
+          "document_id": "portal-04-pharmacies",
+          "chunk_index": 0,
+          "score": 0.433
+        },
+        {
+          "document_id": "portal-04-pharmacies",
+          "chunk_index": 1,
+          "score": 0.3444
+        },
+        {
+          "document_id": "portal-04-pharmacies",
+          "chunk_index": 2,
+          "score": 0.2884
+        },
+        {
+          "document_id": "portal-04-pharmacies",
+          "chunk_index": 3,
+          "score": 0.2756
+        }
+      ]
+    },
+    {
+      "id": "fr-sub-01",
+      "portal_language": "fr",
+      "question": "Comment s'abonner aux alertes ?",
+      "expected_documents": [
+        "portal-05-abonnements"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-05-abonnements",
+          "chunk_index": 0,
+          "score": 0.7376
+        },
+        {
+          "document_id": "portal-06-donnees",
+          "chunk_index": 4,
+          "score": 0.6072
+        },
+        {
+          "document_id": "portal-05-abonnements",
+          "chunk_index": 9,
+          "score": 0.5642
+        },
+        {
+          "document_id": "site-capabilities",
+          "chunk_index": 4,
+          "score": 0.5513
+        },
+        {
+          "document_id": "portal-05-abonnements",
+          "chunk_index": 5,
+          "score": 0.5407
+        }
+      ]
+    },
+    {
+      "id": "fr-sub-02",
+      "portal_language": "fr",
+      "question": "Quels canaux sont disponibles pour les notifications ?",
+      "expected_documents": [
+        "portal-05-abonnements"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-05-abonnements",
+          "chunk_index": 0,
+          "score": 0.7376
+        },
+        {
+          "document_id": "portal-03-alertes",
+          "chunk_index": 3,
+          "score": 0.6414
+        },
+        {
+          "document_id": "portal-06-donnees",
+          "chunk_index": 4,
+          "score": 0.6072
+        },
+        {
+          "document_id": "portal-05-abonnements",
+          "chunk_index": 1,
+          "score": 0.6067
+        },
+        {
+          "document_id": "portal-05-abonnements",
+          "chunk_index": 9,
+          "score": 0.5642
+        }
+      ]
+    },
+    {
+      "id": "fr-data-01",
+      "portal_language": "fr",
+      "question": "Quelles données personnelles sont conservées ?",
+      "expected_documents": [
+        "portal-06-donnees"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-06-donnees",
+          "chunk_index": 0,
+          "score": 0.8703
+        },
+        {
+          "document_id": "portal-06-donnees",
+          "chunk_index": 1,
+          "score": 0.4952
+        },
+        {
+          "document_id": "portal-06-donnees",
+          "chunk_index": 3,
+          "score": 0.4939
+        },
+        {
+          "document_id": "portal-06-donnees",
+          "chunk_index": 4,
+          "score": 0.4501
+        },
+        {
+          "document_id": "portal-06-donnees",
+          "chunk_index": 2,
+          "score": 0.4183
+        }
+      ]
+    },
+    {
+      "id": "fr-data-02",
+      "portal_language": "fr",
+      "question": "Qu'est-ce qui est masqué avant l'envoi au modèle ?",
+      "expected_documents": [
+        "portal-06-donnees"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-06-donnees",
+          "chunk_index": 2,
+          "score": 0.2817
+        },
+        {
+          "document_id": "portal-02-langue",
+          "chunk_index": 3,
+          "score": 0.2181
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 3,
+          "score": 0.1746
+        },
+        {
+          "document_id": "site-capabilities",
+          "chunk_index": 4,
+          "score": 0.1619
+        },
+        {
+          "document_id": "portal-05-abonnements",
+          "chunk_index": 7,
+          "score": 0.152
+        }
+      ]
+    },
+    {
+      "id": "fr-lim-01",
+      "portal_language": "fr",
+      "question": "Quelles sont les limites de l'assistant ?",
+      "expected_documents": [
+        "portal-07-limites"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 0,
+          "score": 0.559
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 3,
+          "score": 0.5092
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 4,
+          "score": 0.4919
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 1,
+          "score": 0.4826
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 2,
+          "score": 0.3683
+        }
+      ]
+    },
+    {
+      "id": "fr-lim-02",
+      "portal_language": "fr",
+      "question": "L'assistant peut-il donner un diagnostic ?",
+      "expected_documents": [
+        "portal-07-limites"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 3,
+          "score": 0.5845
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 0,
+          "score": 0.4714
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 4,
+          "score": 0.4522
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 2,
+          "score": 0.4302
+        },
+        {
+          "document_id": "site-capabilities",
+          "chunk_index": 6,
+          "score": 0.34
+        }
+      ]
+    },
+    {
+      "id": "fr-lim-03",
+      "portal_language": "fr",
+      "question": "Est-ce que ce service remplace un médecin ?",
+      "expected_documents": [
+        "portal-07-limites"
+      ],
+      "analyzed_language": "fr",
+      "reply_variant": "fr",
+      "rank": 2,
+      "top": [
+        {
+          "document_id": "portal-01-presentation",
+          "chunk_index": 4,
+          "score": 0.4849
+        },
+        {
+          "document_id": "portal-07-limites",
+          "chunk_index": 4,
+          "score": 0.3086
+        },
+        {
+          "document_id": "portal-04-pharmacies",
+          "chunk_index": 3,
+          "score": 0.2525
+        },
+        {
+          "document_id": "portal-04-pharmacies",
+          "chunk_index": 4,
+          "score": 0.1744
+        }
+      ]
+    },
+    {
+      "id": "ar-pres-01",
+      "portal_language": "ar",
+      "question": "ما هو دور البوابة المواطنة؟",
+      "expected_documents": [
+        "portal-docs-ar"
+      ],
+      "analyzed_language": "ar",
+      "reply_variant": "ar",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 15,
+          "score": 0.5344
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 10,
+          "score": 0.4823
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 0,
+          "score": 0.4799
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 7,
+          "score": 0.4737
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 1,
+          "score": 0.4709
+        }
+      ]
+    },
+    {
+      "id": "ar-lang-01",
+      "portal_language": "ar",
+      "question": "ما هي اللغات المتوفرة في البوابة؟",
+      "expected_documents": [
+        "portal-docs-ar"
+      ],
+      "analyzed_language": "ar",
+      "reply_variant": "ar",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 13,
+          "score": 0.564
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 3,
+          "score": 0.5628
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 8,
+          "score": 0.5335
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 15,
+          "score": 0.4851
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 1,
+          "score": 0.4771
+        }
+      ]
+    },
+    {
+      "id": "ar-sub-01",
+      "portal_language": "ar",
+      "question": "كيف أشترك في التنبيهات؟",
+      "expected_documents": [
+        "portal-docs-ar"
+      ],
+      "analyzed_language": "ar",
+      "reply_variant": "ar",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 8,
+          "score": 0.598
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 14,
+          "score": 0.5508
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 5,
+          "score": 0.5479
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 4,
+          "score": 0.5408
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 12,
+          "score": 0.47
+        }
+      ]
+    },
+    {
+      "id": "ar-lim-01",
+      "portal_language": "ar",
+      "question": "هل يعطي المساعد تشخيصا طبيا؟",
+      "expected_documents": [
+        "portal-docs-ar"
+      ],
+      "analyzed_language": "ar",
+      "reply_variant": "ar",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 15,
+          "score": 0.3149
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 13,
+          "score": 0.2808
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 1,
+          "score": 0.2699
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 5,
+          "score": 0.2151
+        },
+        {
+          "document_id": "portal-docs-ar",
+          "chunk_index": 3,
+          "score": 0.206
+        }
+      ]
+    },
+    {
+      "id": "dar-ar-pres-01",
+      "portal_language": "darija",
+      "question": "شنو كيدير البوابة دابا؟",
+      "expected_documents": [
+        "portal-docs-darija-ar"
+      ],
+      "analyzed_language": "darija",
+      "reply_variant": "darija",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 17,
+          "score": 0.482
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 1,
+          "score": 0.4777
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 7,
+          "score": 0.4393
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 2,
+          "score": 0.4262
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 0,
+          "score": 0.4046
+        }
+      ]
+    },
+    {
+      "id": "dar-ar-lang-01",
+      "portal_language": "darija",
+      "question": "كيفاش نبدل اللغة؟",
+      "expected_documents": [
+        "portal-docs-darija-ar"
+      ],
+      "analyzed_language": "darija",
+      "reply_variant": "darija",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 3,
+          "score": 0.3901
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 17,
+          "score": 0.3193
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 16,
+          "score": 0.2991
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 4,
+          "score": 0.2676
+        }
+      ]
+    },
+    {
+      "id": "dar-ar-alert-01",
+      "portal_language": "darija",
+      "question": "شكون كينشر التنبيهات؟",
+      "expected_documents": [
+        "portal-docs-darija-ar"
+      ],
+      "analyzed_language": "darija",
+      "reply_variant": "darija",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 5,
+          "score": 0.5729
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 6,
+          "score": 0.491
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 10,
+          "score": 0.4804
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 11,
+          "score": 0.3662
+        },
+        {
+          "document_id": "portal-docs-darija-ar",
+          "chunk_index": 14,
+          "score": 0.3558
+        }
+      ]
+    },
+    {
+      "id": "dar-lat-pres-01",
+      "portal_language": "fr",
+      "question": "Chno t9der dir l portail daba ?",
+      "expected_documents": [
+        "portal-docs-darija-latin"
+      ],
+      "analyzed_language": "darija",
+      "reply_variant": "darija-latin",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 1,
+          "score": 0.531
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 10,
+          "score": 0.4714
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 19,
+          "score": 0.4627
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 6,
+          "score": 0.4019
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 18,
+          "score": 0.3802
+        }
+      ]
+    },
+    {
+      "id": "dar-lat-lang-01",
+      "portal_language": "fr",
+      "question": "Kifach tbeddel l lougha ?",
+      "expected_documents": [
+        "portal-docs-darija-latin"
+      ],
+      "analyzed_language": "darija",
+      "reply_variant": "darija-latin",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 3,
+          "score": 0.5462
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 2,
+          "score": 0.3121
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 12,
+          "score": 0.2972
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 4,
+          "score": 0.276
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 18,
+          "score": 0.2731
+        }
+      ]
+    },
+    {
+      "id": "dar-lat-alert-01",
+      "portal_language": "fr",
+      "question": "Shkon kaynshar l alerte ?",
+      "expected_documents": [
+        "portal-docs-darija-latin"
+      ],
+      "analyzed_language": "darija",
+      "reply_variant": "darija-latin",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 15,
+          "score": 0.4493
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 5,
+          "score": 0.4164
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 7,
+          "score": 0.4035
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 11,
+          "score": 0.3752
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 6,
+          "score": 0.3265
+        }
+      ]
+    },
+    {
+      "id": "dar-lat-sub-01-arabizi",
+      "portal_language": "fr",
+      "question": "Kifach nchtrek f les tanbihat ?",
+      "expected_documents": [
+        "portal-docs-darija-latin"
+      ],
+      "analyzed_language": "darija",
+      "reply_variant": "darija-latin",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 15,
+          "score": 0.2034
+        }
+      ]
+    },
+    {
+      "id": "dar-lat-data-01",
+      "portal_language": "fr",
+      "question": "Wach kayn ta 7sab l mostakhdem ?",
+      "expected_documents": [
+        "portal-docs-darija-latin"
+      ],
+      "analyzed_language": "darija",
+      "reply_variant": "darija-latin",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 1,
+          "score": 0.3191
+        },
+        {
+          "document_id": "portal-docs-darija-latin",
+          "chunk_index": 8,
+          "score": 0.2913
+        }
+      ]
+    },
+    {
+      "id": "zgh-pres-01",
+      "portal_language": "zgh",
+      "question": "ⵎⴰⵎⴽ ⵉⵙⵙⵏ ⵓⵙⵏⵓⴱⴳ ⴷⴰ?",
+      "expected_documents": [
+        "portal-docs-zgh"
+      ],
+      "analyzed_language": "zgh",
+      "reply_variant": "zgh",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 13,
+          "score": 0.6191
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 0,
+          "score": 0.5717
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 1,
+          "score": 0.5247
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 4,
+          "score": 0.3973
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 3,
+          "score": 0.3433
+        }
+      ]
+    },
+    {
+      "id": "zgh-lang-01",
+      "portal_language": "zgh",
+      "question": "ⵜⵏⵉⵍⴰ ⵉⵍⵍⴰⵏ ⴳ ⵓⵙⵏⵓⴱⴳ?",
+      "expected_documents": [
+        "portal-docs-zgh"
+      ],
+      "analyzed_language": "zgh",
+      "reply_variant": "zgh",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 2,
+          "score": 0.5883
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 0,
+          "score": 0.4137
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 1,
+          "score": 0.387
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 7,
+          "score": 0.3769
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 3,
+          "score": 0.3615
+        }
+      ]
+    },
+    {
+      "id": "zgh-pharm-01",
+      "portal_language": "zgh",
+      "question": "ⵎⴰⵎⴽ ⴰⴷ ⵙⵙⵏⵖ ⵜⵉⵎⵙⵙⵉⵔⵉⵏ?",
+      "expected_documents": [
+        "portal-docs-zgh"
+      ],
+      "analyzed_language": "zgh",
+      "reply_variant": "zgh",
+      "rank": 1,
+      "top": [
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 5,
+          "score": 0.5367
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 6,
+          "score": 0.2643
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 13,
+          "score": 0.1985
+        },
+        {
+          "document_id": "portal-docs-zgh",
+          "chunk_index": 4,
+          "score": 0.1916
+        }
+      ]
+    }
+  ]
+}

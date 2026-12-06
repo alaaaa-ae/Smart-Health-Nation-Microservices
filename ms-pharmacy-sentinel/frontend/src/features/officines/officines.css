@@ -1,0 +1,49 @@
+.filters { display: grid; grid-template-columns: 1.65fr 1fr 1.25fr .9fr auto; align-items: start; padding: 0 24px 20px; gap: 12px; }
+.filters:has([name="province_code"]) { grid-template-columns: 1.65fr 1fr auto; }
+.filter-actions { padding-top: 25px; display: grid; gap: 5px; }
+.reset { font-size: .83rem; color: var(--blue); text-align: center; text-decoration: none; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; min-width: 640px; border-collapse: collapse; }
+caption { color: var(--muted); text-align: left; padding: 8px 24px 12px; font-size: .9rem; }
+th, td { text-align: left; padding: 14px 18px; border-top: 1px solid var(--line); }
+th:first-child, td:first-child { padding-left: 24px; }
+th { font-size: .83rem; background: #f3f7fb; color: var(--muted); }
+td { vertical-align: middle; overflow-wrap: anywhere; }
+td small, .hint { color: var(--muted); }
+td small { display: block; margin-top: 2px; }
+.row-link, .back { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); text-decoration: none; font-size: .93rem; font-weight: 650; }
+.status { display: inline-block; padding: 4px 9px; font-size: .8rem; font-weight: 700; border-radius: 999px; color: #52697f; background: #eef2f5; }
+.status.active { color: #08665e; background: #e6f5f2; }
+.back { background: #fff; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; padding: 7px 11px; }
+.details { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 0 24px; margin: 10px 0 24px; }
+.details div { padding: 12px; border-radius: 8px; background: #f5f8fc; }
+dt, .hint { font-size: .9rem; color: var(--muted); }
+dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.panel-footer { border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 24px; }
+.panel-footer.actions { justify-content: flex-end; }
+.confirmation { padding: 12px 24px 20px; background: #fff9f8; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+fieldset { border: 0; padding: 4px 0 0; margin: 20px 24px; }
+legend { padding: 0; font-size: 1.1rem; font-weight: 700; }
+.hint { margin: 3px 0 11px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 20px; }
+.territory { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (max-width: 960px) {
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-actions { padding-top: 0; justify-items: start; }
+}
+
+@media (max-width: 640px) {
+  .filters, .filters:has([name="province_code"]), .details, .form-grid, .territory { grid-template-columns: 1fr; }
+  .panel-footer { flex-wrap: wrap; }
+}
+
+.assignment-panel { margin-top: 18px; }
+.assignment-content { padding: 0 24px 16px; }
+.assignment-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.assignment-form label { flex: 0 1 350px; }
+.assignment-form .actions { width: 100%; align-items: center; }
+
+.office-registry-table th:first-child { width: 34px; }
+.office-registry-table th:nth-last-child(2) { width: 100px; }
