@@ -72,7 +72,17 @@ services:
         condition: service_healthy
     networks:
       - smart-health-net
-      
+
+  # Registre Netflix Eureka (G1). Les services s'enregistrent dessus via
+  # EUREKA_URL ; l'api-gateway y résout ses routes lb://<service-name>.
+  service-registry:
+    build: ./service-registry
+    container_name: service-registry
+    ports:
+      - "8761:8761"
+    networks:
+      - smart-health-net
+
   postgres-fraude:
     image: postgres:16
     environment:
@@ -200,13 +210,24 @@ services:
   #   networks:
   #     - smart-health-net
   #
-  # ms-citizen-multilingual:
-  #   build: ./ms-citizen-multilingual
-  #   container_name: ms-citizen-multilingual
-  #   ports:
-  #     - "8005:8005"
-  #   networks:
-  #     - smart-health-net
+  # ms-citizen-multilingual s'enregistre comme MS-CITIZEN-MULTILINGUAL ; le
+  # hostname annoncé est son nom de service, résolu par toute gateway présente
+  # sur smart-health-net. Hors de ce réseau (stack api-gateway séparée), la
+  # gateway joint le port publié via l'adresse annoncée (EUREKA_INSTANCE_HOSTNAME).
+  ms-citizen-multilingual:
+    build: ./ms-citizen-multilingual
+    container_name: ms-citizen-multilingual
+    ports:
+      - "8005:8005"
+    environment:
+      EUREKA_ENABLED: "true"
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: ms-citizen-multilingual
+    depends_on:
+      service-registry:
+        condition: service_started
+    networks:
+      - smart-health-net
 
   # Groupe 3 : Health Data Hub
   # Variables DATA_HUB_* du .env racine. Le schéma OMOP (5 tables × 3 schémas

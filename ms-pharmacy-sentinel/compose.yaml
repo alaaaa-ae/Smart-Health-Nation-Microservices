@@ -1,0 +1,67 @@
+services:
+  pharmacy-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ms-pharmacy-sentinel:local
+    container_name: ms-pharmacy-sentinel
+    environment:
+      SERVER_PORT: 8004
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      PHARMACY_DB_URL: jdbc:postgresql://pharmacy-db:5432/pharmacy
+      PHARMACY_DB_PASSWORD: ${PHARMACY_DB_PASSWORD:?Set PHARMACY_DB_PASSWORD in .env}
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
+      PHARMACY_IDENTITY_URL: ${PHARMACY_IDENTITY_URL:-http://host.docker.internal:8001}
+      PHARMACY_BILLING_URL: ${PHARMACY_BILLING_URL:-http://host.docker.internal:8002}
+      PHARMACY_DPI_URL: ${PHARMACY_DPI_URL:-http://host.docker.internal:8012}
+      PHARMACY_DEMO_INS: ${PHARMACY_DEMO_INS:-INS-MA-2026-77120345}
+      PHARMACY_DEMO_PHARMACIST_UID: ${PHARMACY_DEMO_PHARMACIST_UID:-demo}
+      PHARMACY_DEMO_PHARMACIST_UID_2: ${PHARMACY_DEMO_PHARMACIST_UID_2:-demo2}
+      PHARMACY_DEMO_PHARMACIST_UID_3: ${PHARMACY_DEMO_PHARMACIST_UID_3:-demo3}
+      PHARMACY_DEMO_OFFICE: ${PHARMACY_DEMO_OFFICE:-PHARMACIE_RABAT_014}
+      PHARMACY_DEMO_OFFICE_2: ${PHARMACY_DEMO_OFFICE_2:-DEMO_OFFICE_02}
+      PHARMACY_DEMO_OFFICE_3: ${PHARMACY_DEMO_OFFICE_3:-DEMO_OFFICE_03}
+      PHARMACY_TERRITORY_PROVIDER: ${PHARMACY_TERRITORY_PROVIDER:-registry}
+      SPRING_APPLICATION_JSON: ${SPRING_APPLICATION_JSON:-}
+      EUREKA_CLIENT_ENABLED: "${EUREKA_CLIENT_ENABLED:-true}"
+      EUREKA_URL: ${EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+      EUREKA_INSTANCE_HOSTNAME: ${EUREKA_INSTANCE_HOSTNAME:-host.docker.internal}
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "${EUREKA_INSTANCE_PREFER_IP_ADDRESS:-false}"
+    depends_on:
+      pharmacy-db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${MS_PHARMACY_SENTINEL_PORT:-8004}:8004"
+    restart: unless-stopped
+
+  pharmacy-web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ms-pharmacy-sentinel-web:local
+    container_name: ms-pharmacy-sentinel-web
+    depends_on:
+      - pharmacy-api
+    ports:
+      - "${PHARMACY_WEB_PORT:-5173}:80"
+    restart: unless-stopped
+
+  pharmacy-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: pharmacy
+      POSTGRES_USER: pharmacy
+      POSTGRES_PASSWORD: ${PHARMACY_DB_PASSWORD:?Set PHARMACY_DB_PASSWORD in .env}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U pharmacy -d pharmacy"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - pharmacy-data:/var/lib/postgresql/data
+
+volumes:
+  pharmacy-data:

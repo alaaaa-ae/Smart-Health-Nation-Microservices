@@ -1,0 +1,23 @@
+.medication-filters, .medication-grid { display: grid; gap: 14px; }
+.medication-filters { grid-template-columns: 1.3fr 1fr 1fr 1fr .9fr auto; align-items: end; padding: 0 24px 20px; }
+.medication-actions, .medication-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.medication-link, .medication-back { color: var(--blue); font-weight: 650; }
+.medication-back { display: inline-block; background: white; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; text-decoration: none; }
+.medication-table { overflow-x: auto; }
+.medication-table table { width: 100%; min-width: 700px; border-collapse: collapse; }
+.medication-table th, .medication-table td, .medication-table caption { padding: 12px 18px; text-align: left; }
+.medication-table th, .medication-table td { border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.medication-table th { background: #f3f7fb; color: var(--muted); font-size: .85rem; }
+.medication-table small { display: block; color: var(--muted); }
+.medication-registry-table { --registry-min-width: 880px; }
+.medication-fieldset, .medication-details { border: 0; margin: 18px 24px; padding: 0; }
+.medication-fieldset legend { padding: 0 0 12px; font-weight: 700; }
+.medication-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.medication-details { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.medication-details div { background: #f5f8fc; border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
+.medication-details dt { color: var(--muted); }
+.medication-details dd { margin: 4px 0 0; }
+.medication-footer { justify-content: flex-end; border-top: 1px solid var(--line); padding: 14px 24px; }
+.medication-footer p { margin: 0 auto 0 0; }
+@media (max-width: 950px) { .medication-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 580px) { .medication-filters, .medication-grid { grid-template-columns: 1fr; } }

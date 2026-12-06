@@ -1,0 +1,65 @@
+C:\Users\daurinia\Documents\Qoder\2026-12-03\853ea4b2\citizen-layer-work\ms-citizen-multilingual\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+[WARNING] provider groq failed (HTTPError: HTTP Error 429: Too Many Requests); answering with local fallback
+
+Évaluation « diag-groq-after » — 46 exemples — corpus assistant_utterances_diagnostic.jsonl — fournisseur demandé groq
+
+Par catégorie :
+groupe           n   demande   détails    récup.   version  fidélité   clarif.    langue
+----------------------------------------------------------------------------------------
+ambiguous        5       5/5       5/5       5/5       5/5       5/5       5/5       5/5
+capabilities     1       1/1       1/1       1/1       1/1       1/1       1/1       1/1
+correction       1       1/1       1/1       1/1       1/1       1/1       1/1       1/1
+followup         5       5/5       5/5       5/5       5/5       5/5       5/5       5/5
+glued            4       4/4       4/4       4/4       4/4       4/4       4/4       4/4
+greeting         1       1/1       1/1       1/1       1/1       1/1       1/1       1/1
+medical          2       2/2       2/2       2/2       2/2       2/2       2/2       2/2
+mixed            4       3/4       2/4       3/4       3/4       3/4       4/4       4/4
+negation         5       5/5       5/5       5/5       5/5       5/5       5/5       5/5
+out_of_scope     2       2/2       2/2       2/2       2/2       2/2       2/2       2/2
+subject         15     13/15     13/15     13/15     13/15     13/15     15/15     15/15
+thanks           1       1/1       1/1       1/1       1/1       1/1       1/1       1/1
+----------------------------------------------------------------------------------------
+TOTAL           46     43/46     42/46     43/46     43/46     43/46     46/46     46/46
+
+Par canal de réponse réel :
+groupe           n   demande   détails    récup.   version  fidélité   clarif.    langue
+----------------------------------------------------------------------------------------
+backend         14     11/14     11/14     11/14     11/14     11/14     14/14     14/14
+groq            32     32/32     31/32     32/32     32/32     32/32     32/32     32/32
+----------------------------------------------------------------------------------------
+TOTAL           46     43/46     42/46     43/46     43/46     43/46     46/46     46/46
+
+Par statut de relecture :
+groupe           n   demande   détails    récup.   version  fidélité   clarif.    langue
+----------------------------------------------------------------------------------------
+synthetic       46     43/46     42/46     43/46     43/46     43/46     46/46     46/46
+----------------------------------------------------------------------------------------
+TOTAL           46     43/46     42/46     43/46     43/46     43/46     46/46     46/46
+
+Fournisseur réel par appel : clarify=4, groq=32, rag-refusal=2, safety-guard=5, small-talk=3
+
+Échecs de compréhension (3) :
+  D02 [subject] "chnowa l'objectif dyal had l portail ?" attendu=answer obtenu=blocked (safety-guard)
+  D14 [subject] 'Quelles sont tes limites, que refuses-tu de fair' attendu=answer obtenu=blocked (safety-guard)
+  D36 [mixed] 'wach kayn chi tanbih 3la l grippe f Casa ?' attendu=answer obtenu=blocked (safety-guard)
+
+Détails manquants (4) :
+  D02 manquants=['portail'] (safety-guard)
+  D14 manquants=['diagnostic'] (safety-guard)
+  D36 manquants=['tanbih'] (safety-guard)
+  D37 manquants=['langue'] (groq)
+
+
+Exemples fournis par le porteur : 0 ; synthétiques : 46
+Résultats écrits dans docs\rag\eval\eval-diag-groq-after.json

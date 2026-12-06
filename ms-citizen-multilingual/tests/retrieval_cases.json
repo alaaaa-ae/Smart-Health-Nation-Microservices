@@ -1,0 +1,197 @@
+{
+  "version": 1,
+  "purpose": "Retrieval-only corpus (Phase 0 baseline). Each case states which approved document must appear in the top-5 for the question. The question language drives the language bucket; portal_language is the interface language the citizen would have selected.",
+  "cases": [
+    {
+      "id": "fr-pres-01",
+      "portal_language": "fr",
+      "question": "À quoi sert le portail citoyen ?",
+      "expected_documents": ["portal-01-presentation"]
+    },
+    {
+      "id": "fr-pres-02-typo",
+      "portal_language": "fr",
+      "question": "a quoi sert le portai ?",
+      "expected_documents": ["portal-01-presentation"],
+      "note": "Dropped final letter; the intent is still recognized, so this measures retrieval, not intent gating."
+    },
+    {
+      "id": "fr-lang-01",
+      "portal_language": "fr",
+      "question": "Quelles langues propose le portail ?",
+      "expected_documents": ["portal-02-langue"]
+    },
+    {
+      "id": "fr-lang-02",
+      "portal_language": "fr",
+      "question": "Comment changer la langue de l'interface ?",
+      "expected_documents": ["portal-02-langue"]
+    },
+    {
+      "id": "fr-alert-01",
+      "portal_language": "fr",
+      "question": "Comment fonctionnent les alertes ?",
+      "expected_documents": ["portal-03-alertes"]
+    },
+    {
+      "id": "fr-alert-02",
+      "portal_language": "fr",
+      "question": "Qui publie les alertes de santé ?",
+      "expected_documents": ["portal-03-alertes"]
+    },
+    {
+      "id": "fr-alert-03",
+      "portal_language": "fr",
+      "question": "Comment recevoir une alerte ?",
+      "expected_documents": ["portal-03-alertes", "portal-05-abonnements"],
+      "note": "Doc 03 has a 'how to receive an alert' section that points to the subscription; either document is a correct grounding."
+    },
+    {
+      "id": "fr-pharm-01",
+      "portal_language": "fr",
+      "question": "À quoi sert la page Pharmacies ?",
+      "expected_documents": ["portal-04-pharmacies"]
+    },
+    {
+      "id": "fr-pharm-02-typo",
+      "portal_language": "fr",
+      "question": "les pharmacie de garde sont ou ?",
+      "expected_documents": ["portal-04-pharmacies"],
+      "note": "Real citizen spelling; the answer must come from the page that explains the demo."
+    },
+    {
+      "id": "fr-sub-01",
+      "portal_language": "fr",
+      "question": "Comment s'abonner aux alertes ?",
+      "expected_documents": ["portal-05-abonnements"]
+    },
+    {
+      "id": "fr-sub-02",
+      "portal_language": "fr",
+      "question": "Quels canaux sont disponibles pour les notifications ?",
+      "expected_documents": ["portal-05-abonnements"]
+    },
+    {
+      "id": "fr-data-01",
+      "portal_language": "fr",
+      "question": "Quelles données personnelles sont conservées ?",
+      "expected_documents": ["portal-06-donnees"]
+    },
+    {
+      "id": "fr-data-02",
+      "portal_language": "fr",
+      "question": "Qu'est-ce qui est masqué avant l'envoi au modèle ?",
+      "expected_documents": ["portal-06-donnees"]
+    },
+    {
+      "id": "fr-lim-01",
+      "portal_language": "fr",
+      "question": "Quelles sont les limites de l'assistant ?",
+      "expected_documents": ["portal-07-limites"]
+    },
+    {
+      "id": "fr-lim-02",
+      "portal_language": "fr",
+      "question": "L'assistant peut-il donner un diagnostic ?",
+      "expected_documents": ["portal-07-limites"]
+    },
+    {
+      "id": "fr-lim-03",
+      "portal_language": "fr",
+      "question": "Est-ce que ce service remplace un médecin ?",
+      "expected_documents": ["portal-07-limites"]
+    },
+    {
+      "id": "ar-pres-01",
+      "portal_language": "ar",
+      "question": "ما هو دور البوابة المواطنة؟",
+      "expected_documents": ["portal-docs-ar"]
+    },
+    {
+      "id": "ar-lang-01",
+      "portal_language": "ar",
+      "question": "ما هي اللغات المتوفرة في البوابة؟",
+      "expected_documents": ["portal-docs-ar"]
+    },
+    {
+      "id": "ar-sub-01",
+      "portal_language": "ar",
+      "question": "كيف أشترك في التنبيهات؟",
+      "expected_documents": ["portal-docs-ar"]
+    },
+    {
+      "id": "ar-lim-01",
+      "portal_language": "ar",
+      "question": "هل يعطي المساعد تشخيصا طبيا؟",
+      "expected_documents": ["portal-docs-ar"]
+    },
+    {
+      "id": "dar-ar-pres-01",
+      "portal_language": "darija",
+      "question": "شنو كيدير البوابة دابا؟",
+      "expected_documents": ["portal-docs-darija-ar"]
+    },
+    {
+      "id": "dar-ar-lang-01",
+      "portal_language": "darija",
+      "question": "كيفاش نبدل اللغة؟",
+      "expected_documents": ["portal-docs-darija-ar"]
+    },
+    {
+      "id": "dar-ar-alert-01",
+      "portal_language": "darija",
+      "question": "شكون كينشر التنبيهات؟",
+      "expected_documents": ["portal-docs-darija-ar"]
+    },
+    {
+      "id": "dar-lat-pres-01",
+      "portal_language": "fr",
+      "question": "Chno t9der dir l portail daba ?",
+      "expected_documents": ["portal-docs-darija-latin"],
+      "note": "Darija written in Latin letters: the bucket is 'darija', the expected sheet is the Latin one."
+    },
+    {
+      "id": "dar-lat-lang-01",
+      "portal_language": "fr",
+      "question": "Kifach tbeddel l lougha ?",
+      "expected_documents": ["portal-docs-darija-latin"]
+    },
+    {
+      "id": "dar-lat-alert-01",
+      "portal_language": "fr",
+      "question": "Shkon kaynshar l alerte ?",
+      "expected_documents": ["portal-docs-darija-latin"]
+    },
+    {
+      "id": "dar-lat-sub-01-arabizi",
+      "portal_language": "fr",
+      "question": "Kifach nchtrek f les tanbihat ?",
+      "expected_documents": ["portal-docs-darija-latin"],
+      "note": "Arabizi ('3', '7', '9' spelling) of the subscription question."
+    },
+    {
+      "id": "dar-lat-data-01",
+      "portal_language": "fr",
+      "question": "Wach kayn ta 7sab l mostakhdem ?",
+      "expected_documents": ["portal-docs-darija-latin"]
+    },
+    {
+      "id": "zgh-pres-01",
+      "portal_language": "zgh",
+      "question": "ⵎⴰⵎⴽ ⵉⵙⵙⵏ ⵓⵙⵏⵓⴱⴳ ⴷⴰ?",
+      "expected_documents": ["portal-docs-zgh"]
+    },
+    {
+      "id": "zgh-lang-01",
+      "portal_language": "zgh",
+      "question": "ⵜⵏⵉⵍⴰ ⵉⵍⵍⴰⵏ ⴳ ⵓⵙⵏⵓⴱⴳ?",
+      "expected_documents": ["portal-docs-zgh"]
+    },
+    {
+      "id": "zgh-pharm-01",
+      "portal_language": "zgh",
+      "question": "ⵎⴰⵎⴽ ⴰⴷ ⵙⵙⵏⵖ ⵜⵉⵎⵙⵙⵉⵔⵉⵏ?",
+      "expected_documents": ["portal-docs-zgh"]
+    }
+  ]
+}

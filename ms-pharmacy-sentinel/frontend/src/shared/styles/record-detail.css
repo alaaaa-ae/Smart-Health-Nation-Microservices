@@ -1,0 +1,39 @@
+.record-body { padding-top: 20px; }
+.record-body > .feedback { padding: 12px 0; }
+.record-summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+  border: 1px solid var(--line); background: var(--subtle); border-radius: 6px;
+  padding: 14px; margin-bottom: 16px;
+}
+.record-icon {
+  display: grid; place-items: center; flex: none; width: 42px; height: 42px;
+  color: var(--accent-text); background: var(--accent-soft); border-radius: 5px;
+}
+.record-summary .record-icon .icon { width: 20px; height: 20px; }
+.record-identity { flex: 1; min-width: 125px; overflow-wrap: anywhere; }
+.record-identity h3 { font-size: 17px; margin: 0 0 2px; }
+.record-identity code { color: var(--muted); font-size: 11px; }
+.record-section { border: 1px solid var(--line); border-radius: 6px; padding: 15px; margin-bottom: 12px; }
+.record-section h3 { margin: 0 0 13px; font-size: 13px; font-weight: 650; }
+.record-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
+.record-fields .record-wide { grid-column: 1 / -1; }
+.record-fields dt { color: var(--muted); font-size: 11px; }
+.record-fields dd { margin: 3px 0 0; overflow-wrap: anywhere; }
+.record-section > .row-link { margin-top: 12px; }
+.record-body .assignment-panel { margin-top: 12px; }
+.record-body .assignment-panel table { min-width: 500px; }
+.record-confirm { border: 1px solid var(--line); border-radius: 6px; background: var(--danger-soft); padding: 14px; margin: 8px 16px 12px; }
+.record-confirm p { margin: 5px 0 12px; }
+.record-confirm-actions, .record-footer > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.record-footer > div { margin-left: auto; }
+.registry-button.record-danger { color: var(--danger); }
+.registry-button.record-danger:hover { background: var(--danger-soft); }
+@media (max-width: 450px) {
+  .record-fields { grid-template-columns: 1fr; }
+  .record-summary { align-items: start; }
+}
+
+.record-history { margin: 0; padding-left: 20px; }
+.record-history > li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.record-history > li:last-child { border-bottom: 0; }
+.record-history ul { padding-left: 18px; overflow-wrap: anywhere; }

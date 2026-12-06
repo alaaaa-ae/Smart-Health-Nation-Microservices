@@ -57,13 +57,16 @@ class GatewayRoutingSecurityIntegrationTest {
     @Autowired
     private WebTestClient webTestClient;
 
-    record Recorded(String method, String path, String authorization, String forwardedHost, String body) {
+    record Recorded(String method, String path, String authorization, String citizenToken,
+                    String forwardedHost, String body) {
     }
 
     @DynamicPropertySource
     static void identityStub(DynamicPropertyRegistry registry) {
         String base = "http://localhost:" + IDENTITY_STUB.getAddress().getPort();
         registry.add("IDENTITY_SERVICE_URI", () -> base);
+        // Citizen routes point at the same stub so forwarding is observable.
+        registry.add("CITIZEN_SERVICE_URI", () -> base);
         registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", () -> base + "/oauth2/jwks");
     }
 
@@ -175,6 +178,114 @@ class GatewayRoutingSecurityIntegrationTest {
         webTestClient.get().uri("/actuator/info").exchange().expectStatus().isOk();
     }
 
+    // ------------------------------------------------------------- G2 citizen portal
+
+    @Test
+    void citizenCatalogReadsArePublicAndForwardedWithoutToken() {
+        for (String path : List.of(
+                "/api/v1/citizen/zones",
+                "/api/v1/citizen/alerts?language=fr",
+                "/api/v1/citizen/pharmacies?province_code=TET",
+                "/api/v1/citizen/medications?query=para")) {
+            webTestClient.get().uri(path).exchange().expectStatus().isOk();
+
+            Recorded forwarded = LAST_REQUEST.get();
+            assertThat(forwarded.method()).isEqualTo("GET");
+            assertThat(forwarded.path()).isEqualTo(path.replaceAll("\\?.*$", ""));
+            assertThat(forwarded.authorization()).isNull();
+        }
+    }
+
+    @Test
+    void citizenChatAndSubscriptionCreationArePublicWithoutToken() {
+        webTestClient.post().uri("/api/v1/citizen/assistant/chat")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"message\":\"Bonjour\",\"language\":\"fr\",\"history\":[]}")
+                .exchange().expectStatus().isOk();
+        Recorded chat = LAST_REQUEST.get();
+        assertThat(chat.path()).isEqualTo("/api/v1/citizen/assistant/chat");
+        assertThat(chat.authorization()).isNull();
+
+        String citizenToken = "browser-" + UUID.randomUUID();
+        webTestClient.post().uri("/api/v1/citizen/subscriptions")
+                .header("X-Citizen-Token", citizenToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"language\":\"fr\",\"province_code\":\"TET\","
+                        + "\"channel\":\"email\",\"destination\":\"visitor@example.org\"}")
+                .exchange().expectStatus().isOk();
+        Recorded subscription = LAST_REQUEST.get();
+        assertThat(subscription.path()).isEqualTo("/api/v1/citizen/subscriptions");
+        assertThat(subscription.authorization()).isNull();
+        assertThat(subscription.citizenToken()).isEqualTo(citizenToken);
+    }
+
+    @Test
+    void citizenUnsubscribeJourneyIsPublicWithoutToken() {
+        webTestClient.post().uri("/api/v1/citizen/subscriptions/unsubscribe")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"province_code\":\"TET\",\"channel\":\"email\","
+                        + "\"destination\":\"visitor@example.org\"}")
+                .exchange().expectStatus().isOk();
+        Recorded requested = LAST_REQUEST.get();
+        assertThat(requested.method()).isEqualTo("POST");
+        assertThat(requested.path()).isEqualTo("/api/v1/citizen/subscriptions/unsubscribe");
+        assertThat(requested.authorization()).isNull();
+
+        webTestClient.post().uri("/api/v1/citizen/subscriptions/unsubscribe/confirm")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"request_id\":\"" + UUID.randomUUID() + "\",\"code\":\"123456\"}")
+                .exchange().expectStatus().isOk();
+        Recorded confirmed = LAST_REQUEST.get();
+        assertThat(confirmed.method()).isEqualTo("POST");
+        assertThat(confirmed.path()).isEqualTo("/api/v1/citizen/subscriptions/unsubscribe/confirm");
+        assertThat(confirmed.authorization()).isNull();
+    }
+
+    @Test
+    void citizenSubscriptionManagementKeepsTheCitizenToken() {        String citizenToken = "browser-" + UUID.randomUUID();
+
+        webTestClient.get().uri("/api/v1/citizen/subscriptions")
+                .header("X-Citizen-Token", citizenToken)
+                .exchange().expectStatus().isOk();
+        assertThat(LAST_REQUEST.get().citizenToken()).isEqualTo(citizenToken);
+
+        webTestClient.delete().uri("/api/v1/citizen/subscriptions/" + UUID.randomUUID())
+                .header("X-Citizen-Token", citizenToken)
+                .exchange().expectStatus().isOk();
+        assertThat(LAST_REQUEST.get().method()).isEqualTo("DELETE");
+        assertThat(LAST_REQUEST.get().citizenToken()).isEqualTo(citizenToken);
+    }
+
+    @Test
+    void citizenInternalDispatchStillRequiresAToken() {
+        webTestClient.post().uri("/api/v1/citizen/channels/notifications")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"title\":\"Alerte\",\"message\":\"test\"}")
+                .exchange().expectStatus().isUnauthorized();
+        assertThat(LAST_REQUEST.get()).isNull();
+
+        webTestClient.post().uri("/api/v1/citizen/channels/sms")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"destination\":\"+212600000000\",\"message\":\"test\"}")
+                .exchange().expectStatus().isUnauthorized();
+        assertThat(LAST_REQUEST.get()).isNull();
+    }
+
+    @Test
+    void unlistedCitizenMethodsAndPathsStayProtected() {
+        // Only GET is listed for the catalog paths.
+        webTestClient.put().uri("/api/v1/citizen/zones").exchange().expectStatus().isUnauthorized();
+        assertThat(LAST_REQUEST.get()).isNull();
+
+        webTestClient.post().uri("/api/v1/citizen/pharmacies").exchange().expectStatus().isUnauthorized();
+        assertThat(LAST_REQUEST.get()).isNull();
+
+        // Not part of the portal surface.
+        webTestClient.get().uri("/api/v1/citizen/assistant/sources")
+                .exchange().expectStatus().isUnauthorized();
+        assertThat(LAST_REQUEST.get()).isNull();
+    }
+
     // ------------------------------------------------------------- CORS
 
     @Test
@@ -250,6 +361,7 @@ class GatewayRoutingSecurityIntegrationTest {
                         exchange.getRequestMethod(),
                         exchange.getRequestURI().getPath(),
                         exchange.getRequestHeaders().getFirst("Authorization"),
+                        exchange.getRequestHeaders().getFirst("X-Citizen-Token"),
                         exchange.getRequestHeaders().getFirst("X-Forwarded-Host"),
                         body));
                 respond(exchange, "{\"stub\":true}");

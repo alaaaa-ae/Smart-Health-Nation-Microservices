@@ -1,0 +1,45 @@
+{
+  "label": "u003-regression",
+  "date": "2026-12-04",
+  "corpus": "scripts\\_u003-only.jsonl",
+  "provider_requested": "groq",
+  "groq_skipped": 0,
+  "not_executed": [],
+  "results": [
+    {
+      "id": "u003",
+      "category": "subject",
+      "message": "شنو خدامة البوابة؟",
+      "expected_behavior": "answer",
+      "behavior": "answer",
+      "provider": "groq",
+      "channel": "groq",
+      "error": null,
+      "groq_retries": 0,
+      "reply": "البوابة هي موقع عمومي كيقدم معلومات على الصحة العمومية فالمغرب، وتقدر تزورها بلا ما تحتاج حساب ولا تسجيل. كتسمح لك تقرا التنبيهات العمومية المصادق عليها، تختار لغة الواجهة (فرنسية، عربية، دارجة أو أمازيغية)، وتستعمل زر «محتاج مساعدة؟» باش تسول المساعد. كاينة كذلك صفحة تجريبية كتظهر لك الصيدليات اللي كيتستعملوها دابا. ما كتقدمش تشخيص ولا وصفة ولا أي نصيحة طبية، غير معلومات عامة ومصادرها موثوقة. المصدر: وثائق البوابة المعتمدة.",
+      "sources": [
+        "portal-docs-darija-ar",
+        "portal-docs-darija-ar",
+        "portal-docs-darija-ar",
+        "portal-docs-darija-ar",
+        "portal-docs-darija-ar",
+        "portal-docs-darija-ar",
+        "portal-docs-darija-ar",
+        "portal-docs-darija-ar",
+        "portal-docs-darija-ar",
+        "portal-docs-darija-ar"
+      ],
+      "intent_ok": true,
+      "details_ok": true,
+      "missing_details": [],
+      "retrieval_strict": true,
+      "retrieval_any_version": true,
+      "fidelity_ok": true,
+      "clarification_ok": true,
+      "language_ok": true,
+      "script_ok": true,
+      "denial_ok": null,
+      "review_status": "synthetic"
+    }
+  ]
+}

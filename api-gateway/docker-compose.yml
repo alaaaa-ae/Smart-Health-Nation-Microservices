@@ -43,6 +43,13 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      # Registry shared with the business services. On the classroom network,
+      # EUREKA_URL in .env points at the registry host (192.168.1.10:8761).
+      EUREKA_URL: ${EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+    # Reach host-published ports advertised by services registered with a
+    # host.docker.internal hostname (single-host development).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       # Same port inside and outside: Eureka advertises EUREKA_INSTANCE_IP_ADDRESS:8080.
       - "8080:8080"

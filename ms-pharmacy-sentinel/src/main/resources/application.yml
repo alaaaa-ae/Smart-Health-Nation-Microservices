@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: ms-pharmacy-sentinel
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  datasource:
+    url: ${PHARMACY_DB_URL:jdbc:postgresql://localhost:5434/pharmacy}
+    username: ${PHARMACY_DB_USER:pharmacy}
+    password: ${PHARMACY_DB_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${IDENTITY_ISSUER:http://localhost:8001}
+          jwk-set-uri: ${IDENTITY_JWK_SET_URI:http://localhost:8001/oauth2/jwks}
+          audiences: ${JWT_AUDIENCE:platform-api}
+pharmacy:
+  assignment:
+    g1-client-id: ${PHARMACY_ASSIGNMENT_G1_CLIENT_ID:}
+    g1-client-secret: ${PHARMACY_ASSIGNMENT_G1_CLIENT_SECRET:}
+  territories:
+    provider: ${PHARMACY_TERRITORY_PROVIDER:registry}
+  pharmacovigilance:
+    simulation:
+      ammps-outcome: ${PHARMACOVIGILANCE_AMMPS_SIMULATION_OUTCOME:ACCEPTED}
+      capm-outcome: ${PHARMACOVIGILANCE_CAPM_SIMULATION_OUTCOME:ACCEPTED}
+  dispensation:
+    identity-url: ${PHARMACY_IDENTITY_URL:http://localhost:8001}
+    dpi-url: ${PHARMACY_DPI_URL:http://localhost:8012}
+    billing-url: ${PHARMACY_BILLING_URL:http://localhost:8002}
+
+server:
+  port: ${SERVER_PORT:8004}
+
+eureka:
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:true}
+    register-with-eureka: ${EUREKA_REGISTER_WITH_EUREKA:true}
+    fetch-registry: ${EUREKA_FETCH_REGISTRY:true}
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+  instance:
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: ${EUREKA_INSTANCE_PREFER_IP_ADDRESS:false}
+    instance-id: ${spring.application.name}:${eureka.instance.hostname}:${server.port}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+info:
+  app:
+    name: ${spring.application.name}
+    description: Pharmacy Sentinel Network

@@ -247,10 +247,19 @@ spring:
               uri: lb://ms-pharmacy-sentinel
               predicates:
                 - Path=/api/v1/sentinel/**
+            # Account-free portal: these endpoints are public (see SecurityConfig). The per-IP
+            # limiter caps anonymous traffic, notably the chat endpoint that calls an LLM.
             - id: ms-citizen-multilingual
-              uri: lb://ms-citizen-multilingual
+              uri: ${CITIZEN_SERVICE_URI:lb://ms-citizen-multilingual}
               predicates:
                 - Path=/api/v1/citizen/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: ${RATE_LIMIT_CITIZEN_REPLENISH_RATE:10}
+                    redis-rate-limiter.burstCapacity: ${RATE_LIMIT_CITIZEN_BURST_CAPACITY:20}
+                    redis-rate-limiter.requestedTokens: 1
             # G3
             - id: ms-entrepot-omop
               uri: lb://ms-entrepot-omop
