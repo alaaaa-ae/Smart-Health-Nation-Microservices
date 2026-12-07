@@ -54,14 +54,16 @@ public class LoginPageController {
             message = alert("info", "Vous êtes déconnecté.");
         }
         String csrf = csrfField(request);
-        return page("Connexion", message + """
+        return page(request, "Connexion", message + """
                 <h1>Connexion</h1>
+                <p class="lead">Choisissez Mon Identité Numérique, ou recevez un code à l'adresse du compte.</p>
+                <a class="choice" href="login/dgsn">Se connecter avec Mon Identité Numérique (simulation)</a>
                 <form method="post" action="login/otp/send">
                   <label for="cin">Numéro de CIN</label>
                   <input id="cin" name="cin" type="text" required autofocus autocomplete="username"
                          placeholder="AB123456" maxlength="16" />
                   %s
-                  <button type="submit">Recevoir un code par e-mail</button>
+                  <button class="primary" type="submit">Recevoir un code par e-mail</button>
                 </form>
                 <details>
                   <summary>Administrateur</summary>
@@ -71,7 +73,7 @@ public class LoginPageController {
                     <label for="password">Mot de passe</label>
                     <input id="password" name="password" type="password" required autocomplete="current-password" />
                     %s
-                    <button type="submit">Se connecter</button>
+                    <button class="primary" type="submit">Se connecter</button>
                   </form>
                 </details>
                 """.formatted(csrf, csrf));
@@ -100,29 +102,29 @@ public class LoginPageController {
         HttpSession session = request.getSession(false);
         Object cin = session == null ? null : session.getAttribute(OtpAuthenticationFilter.SESSION_CIN);
         if (!(cin instanceof String value)) {
-            return page("Connexion", alert("error", "Session expirée : saisissez à nouveau votre CIN.")
-                    + "<p><a href=\"../login\">Retour</a></p>");
+            return page(request, "Connexion", alert("error", "Session expirée : saisissez à nouveau votre CIN.")
+                    + "<p><a class=\"text\" href=\"../login\">Retour</a></p>");
         }
         String message = error != null
                 ? alert("error", "Code invalide ou expiré. Après plusieurs erreurs, demandez un nouveau code.")
                 : alert("info", "Si un compte correspond au CIN " + HtmlUtils.htmlEscape(value)
                         + ", un code a été envoyé à son adresse e-mail.");
         String csrf = csrfField(request);
-        return page("Code de connexion", message + """
+        return page(request, "Code de connexion", message + """
                 <h1>Code de connexion</h1>
                 <form method="post" action="otp">
                   <label for="code">Code reçu par e-mail</label>
                   <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" required autofocus
                          autocomplete="one-time-code" maxlength="10" />
                   %s
-                  <button type="submit">Se connecter</button>
+                  <button class="primary" type="submit">Se connecter</button>
                 </form>
                 <form method="post" action="otp/send">
                   <input name="cin" type="hidden" value="%s" />
                   %s
-                  <button type="submit" class="link">Renvoyer un code</button>
+                  <button class="text" type="submit">Renvoyer un code</button>
                 </form>
-                <p><a href="../login">Changer de CIN</a></p>
+                <p><a class="text" href="../login">Changer de CIN</a></p>
                 """.formatted(csrf, HtmlUtils.htmlEscape(value), csrf));
     }
 
@@ -139,28 +141,7 @@ public class LoginPageController {
         return "<p class=\"" + kind + "\">" + text + "</p>";
     }
 
-    private static String page(String title, String body) {
-        return """
-                <!doctype html>
-                <html lang="fr">
-                <head>
-                  <meta charset="utf-8" />
-                  <meta name="viewport" content="width=device-width, initial-scale=1" />
-                  <title>%s · Smart Health</title>
-                  <style>
-                    body { font-family: system-ui, sans-serif; max-width: 26rem; margin: 3rem auto; padding: 0 1rem; }
-                    label { display: block; margin-top: .75rem; }
-                    input { width: 100%%; padding: .5rem; box-sizing: border-box; }
-                    button { margin-top: 1rem; padding: .5rem 1rem; }
-                    button.link { background: none; border: none; color: #0645ad; padding: 0; cursor: pointer; }
-                    details { margin-top: 2rem; }
-                    .error { color: #b00020; } .info { color: #1b5e20; }
-                  </style>
-                </head>
-                <body>
-                %s
-                </body>
-                </html>
-                """.formatted(title, body);
+    private static String page(HttpServletRequest request, String title, String body) {
+        return LoginChrome.page(request, title, body);
     }
 }

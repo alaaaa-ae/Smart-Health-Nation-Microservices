@@ -20,6 +20,15 @@ public final class TokenClaims {
     public static final String ETABLISSEMENTS = "etablissements";
     /** The établissement selected for this session; permissions are checked against it. */
     public static final String ETABLISSEMENT_ACTIF = "etablissement_actif";
+    /**
+     * How the citizen was authenticated for this authorization ({@code urn:g1:simulated-cnie:…} or
+     * {@code urn:g1:otp-email}). Absent for the super-admin password login and for machine clients.
+     */
+    public static final String ACR = "acr";
+    /** One authentication method, stored as a single value and emitted in the token as a list. */
+    public static final String AMR = "amr";
+    /** Opaque DGSN subject. Present only after the simulated card login. The CIN itself is never a claim. */
+    public static final String SUB_DGSN = "sub_dgsn";
 
     /**
      * Optional parameter of the {@code /oauth2/authorize} request selecting {@link #ETABLISSEMENT_ACTIF}

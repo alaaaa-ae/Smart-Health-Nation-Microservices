@@ -130,6 +130,25 @@ class AccessTokenCustomizerTest {
     }
 
     @Test
+    void loginAssuranceOnTheAuthorizationIsCopiedOntoTheAccessToken() {
+        when(users.findByEmailIgnoreCase("dr@example.ma")).thenReturn(Optional.of(account(3, Role.MEDECIN, StatutCompte.ACTIF)));
+        OAuth2Authorization authorization = OAuth2Authorization.from(authorization(null))
+                .attribute(TokenClaims.ACR, LoginAssurance.CARD_ACR)
+                .attribute(TokenClaims.AMR, LoginAssurance.CARD_AMR)
+                .attribute(TokenClaims.SUB_DGSN, "dgsn:abc")
+                .build();
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder().subject("dr@example.ma");
+        customizer.customize(context(OAuth2TokenType.ACCESS_TOKEN, claims, AuthorizationGrantType.AUTHORIZATION_CODE,
+                user("dr@example.ma", "ROLE_MEDECIN"), authorization));
+
+        JwtClaimsSet built = claims.build();
+        assertThat(built.getClaimAsString(TokenClaims.ACR)).isEqualTo(LoginAssurance.CARD_ACR);
+        assertThat(built.getClaimAsStringList(TokenClaims.AMR)).containsExactly(LoginAssurance.CARD_AMR);
+        assertThat(built.getClaimAsString(TokenClaims.SUB_DGSN)).isEqualTo("dgsn:abc");
+        assertThat(built.getClaims()).doesNotContainKeys("cin", "cnie");
+    }
+
+    @Test
     void inactiveAccountGetsNoTokenEvenWithAValidSessionOrRefreshToken() {
         when(users.findByEmailIgnoreCase("old@example.ma")).thenReturn(Optional.of(account(9, Role.MEDECIN, StatutCompte.INACTIF)));
 

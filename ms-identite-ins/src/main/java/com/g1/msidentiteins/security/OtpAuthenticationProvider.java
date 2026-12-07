@@ -27,7 +27,10 @@ public class OtpAuthenticationProvider implements AuthenticationProvider {
         return otp.verify((String) attempt.getPrincipal(), (String) attempt.getCredentials())
                 .map(account -> {
                     UserDetails principal = AccountUserDetailsService.principal(account, null);
-                    return UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
+                    UsernamePasswordAuthenticationToken token = UsernamePasswordAuthenticationToken.authenticated(
+                            principal, null, principal.getAuthorities());
+                    token.setDetails(LoginAssurance.otp());
+                    return token;
                 })
                 .orElseThrow(() -> new BadCredentialsException("Code invalide ou expiré"));
     }

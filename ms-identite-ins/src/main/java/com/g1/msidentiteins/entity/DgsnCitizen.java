@@ -43,6 +43,21 @@ public class DgsnCitizen {
     @Column(length = 16)
     private String sexe;
 
+    /**
+     * Opaque DGSN subject ({@code sub}) returned after a successful card login. Null when this row is
+     * only a revocation entry and no virtual card was enrolled.
+     */
+    @Column(name = "sub_dgsn", length = 64)
+    private String subDgsn;
+
+    /** Base64 X.509 SubjectPublicKeyInfo of the virtual card. The private key is never stored. */
+    @Column(name = "public_key_spki", length = 300)
+    private String publicKeySpki;
+
+    /** Place of birth released on the consent screen. */
+    @Column(name = "lieu_naissance", length = 80)
+    private String lieuNaissance;
+
     public String getCnie() {
         return cnie;
     }
@@ -89,5 +104,29 @@ public class DgsnCitizen {
 
     public void setSexe(String sexe) {
         this.sexe = sexe;
+    }
+
+    public String getSubDgsn() {
+        return subDgsn;
+    }
+
+    public void setSubDgsn(String subDgsn) {
+        this.subDgsn = subDgsn;
+    }
+
+    public String getPublicKeySpki() {
+        return publicKeySpki;
+    }
+
+    public void setPublicKeySpki(String publicKeySpki) {
+        this.publicKeySpki = publicKeySpki;
+    }
+
+    public String getLieuNaissance() {
+        return lieuNaissance;
+    }
+
+    public void setLieuNaissance(String lieuNaissance) {
+        this.lieuNaissance = lieuNaissance;
     }
 }

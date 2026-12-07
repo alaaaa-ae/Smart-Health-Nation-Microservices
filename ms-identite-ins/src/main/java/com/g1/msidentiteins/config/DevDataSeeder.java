@@ -1,5 +1,6 @@
 package com.g1.msidentiteins.config;
 
+import com.g1.msidentiteins.dgsn.DgsnCardFiles;
 import com.g1.msidentiteins.entity.ConsentRecord;
 import com.g1.msidentiteins.entity.ConsentSource;
 import com.g1.msidentiteins.entity.DgsnCitizen;
@@ -47,10 +48,10 @@ public class DevDataSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        seedDgsn("AB123456", DgsnVerificationStatus.VALID, "ALAMI", "Youssef", LocalDate.of(1988, 4, 12), "M");
-        seedDgsn("CD789012", DgsnVerificationStatus.VALID, "BENALI", "Salma", LocalDate.of(1992, 9, 23), "F");
-        seedDgsn("EF345678", DgsnVerificationStatus.VALID, "TAZI", "Karim", LocalDate.of(1975, 1, 15), "M");
-        seedDgsn("ST999999", DgsnVerificationStatus.STOLEN, "ZIANI", "Omar", LocalDate.of(1985, 6, 30), "M");
+        seedDgsn("AB123456", DgsnVerificationStatus.VALID, "ALAMI", "Youssef", LocalDate.of(1988, 4, 12), "M", "Rabat");
+        seedDgsn("CD789012", DgsnVerificationStatus.VALID, "BENALI", "Salma", LocalDate.of(1992, 9, 23), "F", "Fès");
+        seedDgsn("EF345678", DgsnVerificationStatus.VALID, "TAZI", "Karim", LocalDate.of(1975, 1, 15), "M", "Tanger");
+        seedDgsn("ST999999", DgsnVerificationStatus.STOLEN, "ZIANI", "Omar", LocalDate.of(1985, 6, 30), "M", "Oujda");
 
         Patient alami = seedPatient(
                 "INS-MA-2026-88492014", "AB123456", "ALAMI", "Youssef",
@@ -73,18 +74,26 @@ public class DevDataSeeder implements CommandLineRunner {
 
     private void seedDgsn(
             String cnie, DgsnVerificationStatus status,
-            String nom, String prenom, LocalDate dob, String sexe) {
-        if (dgsnRepo.existsById(cnie)) {
-            return;
+            String nom, String prenom, LocalDate dob, String sexe, String lieu) {
+        DgsnCitizen citizen = dgsnRepo.findById(cnie).orElseGet(DgsnCitizen::new);
+        if (citizen.getCnie() == null) {
+            citizen.setCnie(cnie);
+            citizen.setStatus(status);
+            citizen.setNom(nom);
+            citizen.setPrenom(prenom);
+            citizen.setDateNaissance(dob);
+            citizen.setSexe(sexe);
+            citizen.setLieuNaissance(lieu);
+        } else if (citizen.getLieuNaissance() == null) {
+            citizen.setLieuNaissance(lieu);
         }
-        DgsnCitizen c = new DgsnCitizen();
-        c.setCnie(cnie);
-        c.setStatus(status);
-        c.setNom(nom);
-        c.setPrenom(prenom);
-        c.setDateNaissance(dob);
-        c.setSexe(sexe);
-        dgsnRepo.save(c);
+        DgsnCardFiles.read(cnie).ifPresent(card -> {
+            if (citizen.getPublicKeySpki() == null) {
+                citizen.setPublicKeySpki(card.publicKeySpki());
+                citizen.setSubDgsn(card.subDgsn());
+            }
+        });
+        dgsnRepo.save(citizen);
     }
 
     private Patient seedPatient(

@@ -1,0 +1,11 @@
+{
+  "v" : 1,
+  "cnie" : "CD789012",
+  "sub_dgsn" : "dgsn:9f03173b-81a3-341e-8605-e99ffd4b5a86",
+  "public_key_spki" : "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEG7ix1UfieovqUcHdYIs9zgEtGX/nXeD0Rj15cu6+OPB+wQfgFWDHrbq/puYUThPgnf436P4n6zQE9ZWbD89hbg==",
+  "kdf" : "PBKDF2-HMAC-SHA256",
+  "iterations" : 100000,
+  "salt" : "X9osMlkopmKw0GqCP6H5Og==",
+  "iv" : "c1SJ7c9EXs03yhau",
+  "ciphertext" : "OoupP7+Q2jXXMV0HJQ0sbIejVbCi2BRAxN4Cjpl+eEFbef64o3aKkHgBdKDRRiyumSoitRvut8z6g5KddNsJKGEd5QxGoKc159FvXYopmeaqPfo="
+}

@@ -135,7 +135,8 @@ public class AuthorizationServerConfig {
     @Bean
     OAuth2AuthorizationService authorizationService(JdbcTemplate jdbcTemplate,
                                                     RegisteredClientRepository registeredClientRepository) {
-        return new JdbcOAuth2AuthorizationService(jdbcTemplate, registeredClientRepository);
+        return new AssuranceStampingAuthorizationService(
+                new JdbcOAuth2AuthorizationService(jdbcTemplate, registeredClientRepository));
     }
 
     @Bean

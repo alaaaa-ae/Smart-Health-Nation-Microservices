@@ -1,11 +1,13 @@
 package com.g1.msidentiteins.security;
 
+import com.g1.msidentiteins.dgsn.DgsnLoginService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.authentication.AbstractAuthenticationProcessingFilter;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler;
@@ -24,11 +26,16 @@ public class OtpAuthenticationFilter extends AbstractAuthenticationProcessingFil
     /** Session attribute holding the CIN being logged in (set by the login page controller). */
     public static final String SESSION_CIN = OtpAuthenticationFilter.class.getName() + ".CIN";
 
-    public OtpAuthenticationFilter(AuthenticationManager authenticationManager) {
+    private final DgsnLoginService journal;
+
+    public OtpAuthenticationFilter(AuthenticationManager authenticationManager, DgsnLoginService journal) {
         super(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/login/otp"), authenticationManager);
+        this.journal = journal;
         setSecurityContextRepository(new HttpSessionSecurityContextRepository());
         setSessionAuthenticationStrategy(new ChangeSessionIdAuthenticationStrategy());
-        setAuthenticationSuccessHandler(new SavedRequestAwareAuthenticationSuccessHandler());
+        SavedRequestAwareAuthenticationSuccessHandler success = new SavedRequestAwareAuthenticationSuccessHandler();
+        success.setDefaultTargetUrl("/login/dgsn/journal");
+        setAuthenticationSuccessHandler(success);
         setAuthenticationFailureHandler(new SimpleUrlAuthenticationFailureHandler("/login/otp?error"));
     }
 
@@ -36,13 +43,26 @@ public class OtpAuthenticationFilter extends AbstractAuthenticationProcessingFil
     public Authentication attemptAuthentication(HttpServletRequest request, HttpServletResponse response) {
         HttpSession session = request.getSession(false);
         Object cin = session == null ? null : session.getAttribute(SESSION_CIN);
-        OtpAuthenticationToken attempt = new OtpAuthenticationToken(
-                cin instanceof String value ? value : null, request.getParameter("code"));
+        String value = cin instanceof String text ? text : null;
+        OtpAuthenticationToken attempt = new OtpAuthenticationToken(value, request.getParameter("code"));
         attempt.setDetails(authenticationDetailsSource.buildDetails(request));
-        Authentication result = getAuthenticationManager().authenticate(attempt);
-        if (session != null) {
-            session.removeAttribute(SESSION_CIN);
+        try {
+            Authentication result = getAuthenticationManager().authenticate(attempt);
+            journal.auditOtp(value, true);
+            if (session != null && value != null) {
+                session.setAttribute(DgsnLoginService.SESSION_CNIE, value);
+            }
+            LoginAssuranceBinder.holdForToken(request, result);
+            if (session != null) {
+                session.removeAttribute(SESSION_CIN);
+            }
+            return result;
+        } catch (AuthenticationException refused) {
+            journal.auditOtp(value, false);
+            if (session != null && value != null) {
+                session.setAttribute(DgsnLoginService.SESSION_CNIE, value);
+            }
+            throw refused;
         }
-        return result;
     }
 }

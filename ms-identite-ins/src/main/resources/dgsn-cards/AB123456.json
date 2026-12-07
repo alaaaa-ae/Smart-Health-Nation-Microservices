@@ -1,0 +1,11 @@
+{
+  "v" : 1,
+  "cnie" : "AB123456",
+  "sub_dgsn" : "dgsn:11b85d6d-d176-38f5-9fc5-050991582d52",
+  "public_key_spki" : "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3dI7T7MCOY5E5rnEjiSxP7OAOdaEi3R8Z8gyPQa2+f092SyLEbaN5ykM06htwrBYS1XhlCGGxOCpU0iiczRpnw==",
+  "kdf" : "PBKDF2-HMAC-SHA256",
+  "iterations" : 100000,
+  "salt" : "m0DwfGZgYJ7l3dW5UOKeiw==",
+  "iv" : "A9d/ZZuw9pMr+oga",
+  "ciphertext" : "K2fDHHHu6GLgB7u2mm4W/Gj09BoD4+mZrImF7rbXo2r+AK8bsdRy8OpTkCcEtxRTHjt1viPBO3SsP2p4EiD7XGju+ZBXotcSSbsFXy1c8pAcvhw="
+}

@@ -68,8 +68,9 @@ public class AccessTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
         if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
             return;
         }
-        // All platform APIs (gateway and business services) validate this audience.
-        context.getClaims().audience(mutable(List.of(audience)));
+        // ArrayList, not List.of/Stream.toList: those immutable lists are not on Spring Authorization
+        // Server's Jackson allowlist, so a later refresh cannot read the stored token.
+        context.getClaims().audience(new ArrayList<>(List.of(audience)));
 
         if (AuthorizationGrantType.CLIENT_CREDENTIALS.equals(context.getAuthorizationGrantType())) {
             return;
@@ -77,12 +78,33 @@ public class AccessTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
         Authentication principal = context.getPrincipal();
         Optional<User> account = account(principal);
         // Current roles of the account (so a refresh reflects added/removed roles); principal's otherwise.
-        List<String> roles = account.map(a -> a.rolesInOrder().stream().map(Role::name).toList())
-                .orElseGet(() -> userRoles(principal));
+        List<String> roles = new ArrayList<>(account.map(a -> a.rolesInOrder().stream().map(Role::name).toList())
+                .orElseGet(() -> userRoles(principal)));
         if (!roles.isEmpty()) {
-            context.getClaims().claim(TokenClaims.ROLES, mutable(roles));
+            context.getClaims().claim(TokenClaims.ROLES, roles);
         }
         account.ifPresent(a -> addAccountClaims(context, a));
+        addAssuranceClaims(context);
+    }
+
+    /** {@code acr} / {@code amr} / {@code sub_dgsn} copied onto the authorization at login. */
+    private static void addAssuranceClaims(JwtEncodingContext context) {
+        OAuth2Authorization authorization = context.getAuthorization();
+        if (authorization == null) {
+            return;
+        }
+        Object acr = authorization.getAttribute(TokenClaims.ACR);
+        if (acr instanceof String value && !value.isBlank()) {
+            context.getClaims().claim(TokenClaims.ACR, value);
+        }
+        Object amr = authorization.getAttribute(TokenClaims.AMR);
+        if (amr instanceof String value && !value.isBlank()) {
+            context.getClaims().claim(TokenClaims.AMR, new ArrayList<>(List.of(value)));
+        }
+        Object subDgsn = authorization.getAttribute(TokenClaims.SUB_DGSN);
+        if (subDgsn instanceof String value && !value.isBlank()) {
+            context.getClaims().claim(TokenClaims.SUB_DGSN, value);
+        }
     }
 
     private void addAccountClaims(JwtEncodingContext context, User account) {
@@ -99,10 +121,10 @@ public class AccessTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
         if (!hasAffectationRole) {
             return;
         }
-        List<String> etablissements = affectations.listEtablissementsAutorises(account.getId()).stream()
+        List<String> etablissements = new ArrayList<>(affectations.listEtablissementsAutorises(account.getId()).stream()
                 .map(AffectationResponse::etablissementId)
-                .toList();
-        context.getClaims().claim(TokenClaims.ETABLISSEMENTS, mutable(etablissements));
+                .toList());
+        context.getClaims().claim(TokenClaims.ETABLISSEMENTS, etablissements);
 
         String requested = requestedEtablissement(context.getAuthorization());
         if (requested != null) {
@@ -134,16 +156,6 @@ public class AccessTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingC
         }
         Object value = request.getAdditionalParameters().get(TokenClaims.ETABLISSEMENT_PARAMETER);
         return value instanceof String text && !text.isBlank() ? text.trim() : null;
-    }
-
-    /**
-     * List claims must be plain {@link ArrayList}s: the access token's claims are stored with the
-     * authorization (JSON, {@code oauth2_authorization}) and read back on a refresh, and Spring
-     * Security's Jackson allowlist rejects the JDK's immutable lists ({@code List.of}, {@code toList()}),
-     * which made every refresh fail with a 500.
-     */
-    private static List<String> mutable(List<String> values) {
-        return new ArrayList<>(values);
     }
 
     private static OAuth2AuthenticationException oauth2Error(String code, String description) {
