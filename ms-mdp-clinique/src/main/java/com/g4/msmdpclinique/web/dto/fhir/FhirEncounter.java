@@ -1,5 +1,6 @@
 package com.g4.msmdpclinique.web.dto.fhir;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -39,9 +40,18 @@ public record FhirEncounter(
     public record Participant(Individual individual) {
     }
 
-    /** {@code nom}, {@code prenom}, {@code specialite} are our additions to the FHIR Reference (conventions.md §5). */
+    /**
+     * {@code nom}, {@code prenom}, {@code specialite} are our additions to the FHIR Reference (conventions.md §5).
+     * {@code identifier} is only emitted: what a caller sends there is not parsed, the doctor is the
+     * {@code reference}.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Individual(String reference, String nom, String prenom, String specialite) {
+    @JsonIgnoreProperties(value = "identifier", allowGetters = true)
+    public record Individual(String reference, Identifier identifier, String nom, String prenom, String specialite) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Identifier(String system, String value) {
     }
 
     /** The response to a create: what was stored (one type, one reason), under the assigned id. */

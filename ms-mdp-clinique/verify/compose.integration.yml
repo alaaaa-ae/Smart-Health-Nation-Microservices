@@ -1,0 +1,42 @@
+# Override of compose.yml: adds the real ms-macert-soc (S3) and points the services at each other by
+# Docker DNS (no gateway). Dev secrets only, tmpfs only. Project name: g4-integration.
+#
+#   docker compose -p g4-integration -f compose.yml -f compose.integration.yml up -d --build
+#   python -I check.py integration
+#   docker compose -p g4-integration -f compose.yml -f compose.integration.yml down
+services:
+  postgres:
+    image: postgres:16
+    environment: {POSTGRES_DB: macert_soc, POSTGRES_USER: macert, POSTGRES_PASSWORD: macert, TZ: UTC}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U macert -d macert_soc"]
+      interval: 5s
+      retries: 30
+  ms-macert-soc:
+    build: ../../ms-macert-soc
+    image: g4-verify-ms-macert-soc
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/macert_soc
+      DB_USERNAME: macert
+      DB_PASSWORD: macert
+      IDENTITY_ISSUER: http://ms-identite-ins:8001
+      IDENTITY_JWK_SET_URI: http://ms-identite-ins:8001/oauth2/jwks
+      IDENTITY_BASE_URL: http://ms-identite-ins:8001
+      S4_BASE_URL: http://ms-mdp-clinique:8012
+      MACERT_CLIENT_SECRET: "${MACERT_CLIENT_SECRET:-macert-soc-secret}"
+      # Stubs off: S3's investigation (M4) really calls ms-mdp-clinique.
+      MACERT_STUBS_ENABLED: "false"
+      EUREKA_CLIENT_ENABLED: "false"
+    tmpfs: ["/app/data/pieces-jointes:mode=1777"]
+    ports: ["127.0.0.1:8011:8011"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      ms-identite-ins: {condition: service_started}
+  ms-mdp-clinique:
+    environment:
+      MDP_DEV_TOKEN_MINT_ENABLED: "false"
+      MDP_MACERT_ENABLED: "true"
+      S4_SERVICE_CLIENT_SECRET: "${S4_SERVICE_CLIENT_SECRET:-mdp-clinique-secret}"
+      IDENTITY_TOKEN_URI: http://ms-identite-ins:8001/oauth2/token
+      MACERT_EVENTS_URL: http://ms-macert-soc:8011/api/v1/macert/evenements

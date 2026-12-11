@@ -104,8 +104,16 @@ public class DeclarationController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Read an AI declaration", description = "Owner or agency agent only. S2 uses this contract to read the validated risk class; the automatic class is never returned. S2 should open a dossier only after status REGISTERED.")
-    public AiSystemLookupResponse getAiSystem(@PathVariable UUID id) {
-        return declarationService.getAiSystemForIntegration(id);
+    public AiSystemLookupResponse getAiSystem(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return declarationService.getAiSystemForIntegration(id, jwt.getSubject());
+    }
+
+    @GetMapping("/registered")
+    @Operation(summary = "List registered AI systems for trusted integrations",
+            description = "Returns only aiId, name, version, and validated riskClass for REGISTERED declarations. Requires a configured integration client token.")
+    public PageResponse<com.g4.msaigrc.api.dto.RegisteredAiSummaryResponse> registeredAiSystems(
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "100") int size) {
+        return declarationService.listRegisteredAiSystems(page, size);
     }
 
     @PostMapping("/{id}/claim")

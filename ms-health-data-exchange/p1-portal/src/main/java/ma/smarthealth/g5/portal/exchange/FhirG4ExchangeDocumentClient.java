@@ -8,6 +8,8 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import ma.smarthealth.g5.portal.security.UserContext;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,9 +25,18 @@ import tools.jackson.databind.JsonNode;
 @ConditionalOnProperty(name = "app.g4.mode", havingValue = "fhir")
 public class FhirG4ExchangeDocumentClient implements G4ExchangeDocumentClient {
     private final RestClient restClient;
+    private final boolean emergencySupported;
 
     public FhirG4ExchangeDocumentClient(RestClient g4RestClient) {
+        this(g4RestClient, false);
+    }
+
+    @Autowired
+    public FhirG4ExchangeDocumentClient(
+            RestClient g4RestClient,
+            @Value("${app.g4.emergency-supported:false}") boolean emergencySupported) {
         this.restClient = g4RestClient;
+        this.emergencySupported = emergencySupported;
     }
 
     @Override
@@ -79,6 +90,11 @@ public class FhirG4ExchangeDocumentClient implements G4ExchangeDocumentClient {
     @Override
     public boolean checksAuthorizationOnDocumentRead() {
         return true;
+    }
+
+    @Override
+    public boolean supportsEmergencyAuthorization() {
+        return emergencySupported;
     }
 
     private java.util.Optional<SharedDocument> toSharedDocument(

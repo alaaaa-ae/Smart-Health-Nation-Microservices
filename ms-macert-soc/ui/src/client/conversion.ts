@@ -182,7 +182,7 @@ export function depuisDetail(d: IncidentDetailApi, nommer: Nommer): { incident: 
           classe_risque: m2.classe_risque ?? null,
         }
       : { statut: "NON_APPLICABLE", tentatives: 0 },
-    decisions_s2: (d.decisions_s2 ?? []).map((x) => ({
+    decisions_s2: [...(d.decisions_s2 ?? [])].reverse().map((x) => ({ // S3 liste la plus récente d'abord, les écrans lisent la dernière
       reference_s2: x.reference_s2,
       decision: x.decision,
       date_decision: x.date_decision,

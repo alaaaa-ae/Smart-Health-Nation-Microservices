@@ -50,6 +50,48 @@ class FhirG4DpiClientTests {
     }
 
     @Test
+    void fetchesConsentEmailFromAuthorizedFhirPatientAndForwardsTheDoctorsToken() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://g4.test/fhir/v1/mdp");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FhirG4DpiClient client = new FhirG4DpiClient(builder.build(), "oidc");
+        server.expect(requestTo("http://g4.test/fhir/v1/mdp/Patient/pat-001"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("Authorization", "Bearer g1-user-token"))
+                .andRespond(withSuccess("""
+                        {"resourceType":"Patient","id":"pat-001","telecom":[
+                          {"system":"phone","value":"+212600000000"},
+                          {"system":"email","value":"patient@example.test"}]}
+                        """, MediaType.parseMediaType("application/fhir+json")));
+
+        var email = client.getConsentEmail(
+                new ma.smarthealth.g5.portal.patient.PatientIdentity(
+                        "pat-001", "INS-0000000001", "Salma", "Alaoui", null, null, null), user());
+
+        assertEquals("patient@example.test", email.orElseThrow());
+        server.verify();
+    }
+
+    @Test
+    void hasNoConsentAddressWhenG4PatientHasNoEmailTelecom() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://g4.test/fhir/v1/mdp");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        FhirG4DpiClient client = new FhirG4DpiClient(builder.build(), "oidc");
+        server.expect(requestTo("http://g4.test/fhir/v1/mdp/Patient/pat-001"))
+                .andExpect(header("Authorization", "Bearer g1-user-token"))
+                .andRespond(withSuccess("""
+                        {"resourceType":"Patient","id":"pat-001","telecom":[
+                          {"system":"phone","value":"+212600000000"}]}
+                        """, MediaType.parseMediaType("application/fhir+json")));
+
+        var email = client.getConsentEmail(
+                new ma.smarthealth.g5.portal.patient.PatientIdentity(
+                        "pat-001", "INS-0000000001", "Salma", "Alaoui", null, null, null), user());
+
+        assertTrue(email.isEmpty());
+        server.verify();
+    }
+
+    @Test
     void returnsTheUnprojectedEverythingBundleAndForwardsTheG1Token() {
         RestClient.Builder builder = RestClient.builder().baseUrl("http://g4.test/fhir/v1/mdp");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

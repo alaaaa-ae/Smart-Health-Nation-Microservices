@@ -1,0 +1,31 @@
+# Take 2: layered after ../verify/compose.integration.yml (S3 and its PostgreSQL). Adds S3's own UI in real
+# mode and sends every call between us and S3 through G1's gateway, as on the deployment.
+services:
+  ms-macert-soc:
+    environment:
+      IDENTITY_ISSUER: http://localhost:8080
+      S4_BASE_URL: http://api-gateway:8080
+      EUREKA_CLIENT_ENABLED: "true"
+      EUREKA_URL: http://service-registry:8761/eureka/
+  ms-mdp-clinique:
+    environment:
+      IDENTITY_TOKEN_URI: http://api-gateway:8080/oauth2/token
+      MACERT_EVENTS_URL: http://api-gateway:8080/api/v1/macert/evenements
+      # Waiting times shortened for filming (defaults: scan 60 s, send 30 s, 10 min + 10 min for a read
+      # outside the establishment). The thresholds are the real ones. Say so on screen.
+      SPRING_APPLICATION_JSON: >-
+        {"mdp":{"macert":{"scan-interval":"PT10S","send-interval":"PT5S",
+        "out-of-establishment-settle":"PT20S","out-of-establishment-collect":"PT20S"}}}
+  macert-ui:
+    build:
+      context: ../../ms-macert-soc/ui
+      args:
+        VITE_G1_AUTHORIZE_URL: http://localhost:8080/oauth2/authorize
+        VITE_G1_REDIRECT_URI: http://localhost:5176/auth/callback
+        VITE_G1_CLIENT_ID: macert-soc
+    image: mdp-demo-macert-ui
+    environment:
+      GATEWAY_URL: http://api-gateway:8080
+    ports: ["127.0.0.1:5176:80"]
+    depends_on:
+      api-gateway: {condition: service_started}

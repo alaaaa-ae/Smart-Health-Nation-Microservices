@@ -24,7 +24,7 @@ public class DiagnosticReportMapper {
                         .filter(d -> "lab_report".equalsIgnoreCase(d.type()))
                         .map(d -> new FhirTypes.Attachment(
                                 FhirMappingSupport.mimeTypeForFormat(d.format()),
-                                "/fhir/v1/mdp/files/" + d.storageKey(),
+                                d.storageKey() == null ? null : "/fhir/v1/mdp/files/" + d.storageKey(),
                                 d.description()))
                         .toList();
 

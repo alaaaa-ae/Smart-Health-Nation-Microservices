@@ -216,19 +216,21 @@ function destinationEspace(path: string) {
     : new URL(path, location.origin);
 }
 
-function ouvrirEspace(path: string, destination: URL) {
-  const canal = ESPACES_EXTERNES[path]?.canal;
-  if (!canal || destination.origin === location.origin) {
+function ouvrirInspecteur(destination: URL) {
+  if (destination.origin === location.origin) {
     location.assign(destination.href);
     return;
   }
   const portail = window.open(destination.href, "_blank");
   if (!portail) return;
-  const recevoir = (event: MessageEvent) => {
-    if (event.source !== portail || event.origin !== destination.origin || event.data !== `${canal}:session-demandee`) return;
-    const jeton = getToken();
-    if (jeton) portail.postMessage({ type: `${canal}:session`, jeton }, destination.origin);
-    window.removeEventListener("message", recevoir);
+  // The portal asks for the session when it opens, then again before its access token expires (or on
+  // a 401): it never holds a refresh token. Each answer is a valid token, renewed here first if needed.
+  // Only for the window opened above, on its origin, while it is open.
+  const recevoir = async (event: MessageEvent) => {
+    if (event.source !== portail || event.origin !== destination.origin || event.data !== "amo:session-demandee") return;
+    const jeton = (await getValidAccessToken()) ?? (USE_MOCK_TOKEN ? getToken() : null);
+    if (portail.closed) return;
+    portail.postMessage(jeton ? { type: "amo:session", jeton } : { type: "amo:session-absente" }, destination.origin);
   };
   window.addEventListener("message", recevoir);
   // "Se déconnecter" in that portal tab: log out here (this tab holds the id_token), which ends the
@@ -239,7 +241,12 @@ function ouvrirEspace(path: string, destination: URL) {
     void logout();
   };
   window.addEventListener("message", deconnexion);
-  window.setTimeout(() => window.removeEventListener("message", recevoir), 15000);
+  const nettoyage = window.setInterval(() => {
+    if (!portail.closed) return;
+    window.removeEventListener("message", recevoir);
+    window.removeEventListener("message", deconnexion);
+    window.clearInterval(nettoyage);
+  }, 30_000);
 }
 
 /**
@@ -688,8 +695,10 @@ export default function App() {
                     aria-keyshortcuts={shortcut}
                     onClick={(event) => {
                       rememberSpace(space.path);
-                      event.preventDefault();
-                      ouvrirEspace(space.path, destination);
+                      if (space.path === "/inspecteur-amo") {
+                        event.preventDefault();
+                        ouvrirInspecteur(destination);
+                      }
                     }}
                   >
                     <div className="space-card-top">

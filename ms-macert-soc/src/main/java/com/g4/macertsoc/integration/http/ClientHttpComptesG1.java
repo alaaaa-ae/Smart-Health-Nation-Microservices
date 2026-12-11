@@ -127,7 +127,8 @@ public class ClientHttpComptesG1 implements ClientComptesG1 {
         for (int numero = 0; numero < Math.min(totalPages, PAGES_MAX); numero++) {
             int n = numero;
             JsonNode page = avecUneNouvelleTentative(() -> restClient.get()
-                    .uri(base() + COMPTES + ROUTES_PAR_ROLE.get("ANALYSTE_CERT") + "?page={page}&size=100&sort=id", n)
+                    // Pas de paramètre sort : G1 refuse « id » (400 INVALID_SORT), ses clés de tri sont internes.
+                    .uri(base() + COMPTES + ROUTES_PAR_ROLE.get("ANALYSTE_CERT") + "?page={page}&size=100", n)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + jetons.obtenirJeton(scope))
                     .accept(MediaType.APPLICATION_JSON)
                     .retrieve()

@@ -337,7 +337,7 @@ export function SuspensionCasesPage() {
                   <div className="kv-value">{selectedCase.establishmentId ?? '—'}</div>
                 </div>
                 <div>
-                  <div className="kv-label">Gravité déclarée</div>
+                  <div className="kv-label">Classe de risque (S1)</div>
                   <div className="kv-value">{selectedCase.riskClassFromS3 ?? '—'}</div>
                 </div>
                 <div>

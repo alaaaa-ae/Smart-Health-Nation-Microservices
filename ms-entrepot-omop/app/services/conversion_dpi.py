@@ -21,6 +21,7 @@ que les tests n'aient pas besoin d'une base.
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -200,6 +201,16 @@ def _duree_jours(objet):
     return valeur
 
 
+def _quantite_prescrite(objet):
+    """Quantité strictement positive et finie, conformément au contrat DPI."""
+    valeur = objet.get("value") if isinstance(objet, dict) else None
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)):
+        return None
+    if valeur <= 0 or (isinstance(valeur, float) and not math.isfinite(valeur)):
+        return None
+    return valeur
+
+
 def _ajouter_jours(debut, jours):
     """``debut`` + ``jours`` (ISO 8601), ou None si début/durée inconnus."""
     if debut is None or jours is None:
@@ -232,15 +243,24 @@ def _analyser_tension(valeur):
     return systolique, diastolique, unite
 
 
+def _texte_source_mesure(valeur):
+    """Conserve à l'identique une chaîne non vide stockable en TEXT PostgreSQL."""
+    if not isinstance(valeur, str) or not valeur.strip() or "\x00" in valeur:
+        return None
+    try:
+        valeur.encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    return valeur
+
+
 def _lignes_mesure(observation, id_fhir, person_id, visit_occurrence_id, concept_fn):
     """Une ou deux lignes ``measurement`` pour une Observation."""
     codings = observation.get("code_codings") or []
     date_mesure = observation.get("effective_datetime")
     code_loinc = _code_loinc(codings)
-    value_string = observation.get("value_string")
-    tension = (_analyser_tension(value_string)
-               if code_loinc == LOINC_TENSION and isinstance(value_string, str)
-               else None)
+    valeur_source = _texte_source_mesure(observation.get("value_string"))
+    tension = _analyser_tension(valeur_source) if code_loinc == LOINC_TENSION else None
 
     if tension is not None:
         systolique, diastolique, unite = tension
@@ -249,6 +269,7 @@ def _lignes_mesure(observation, id_fhir, person_id, visit_occurrence_id, concept
             "visit_occurrence_id": visit_occurrence_id,
             "measurement_datetime": date_mesure,
             "unit_source_value": unite,
+            "value_source_value": valeur_source,
         }
         return [
             {
@@ -283,6 +304,7 @@ def _lignes_mesure(observation, id_fhir, person_id, visit_occurrence_id, concept
             "value_as_number": valeur,
             "unit_source_value": unite,
             "measurement_source_value": source,
+            "value_source_value": valeur_source,
         }
     ]
 
@@ -459,6 +481,7 @@ def convertir(bundle_lu, routage, concept_fn=None, aujourd_hui=None) -> Resultat
                 "drug_exposure_end_datetime": _ajouter_jours(debut, jours),
                 "drug_type_concept_id": DRUG_TYPE_PRESCRIT,
                 "drug_source_value": source,
+                "quantity": _quantite_prescrite(demande.get("prescribed_quantity")),
                 "days_supply": jours,
             }
             for region in cibles:

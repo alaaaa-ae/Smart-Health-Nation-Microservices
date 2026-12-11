@@ -42,7 +42,8 @@ All paths below are relative to `/api/v1/ai-grc`.
 | `PATCH /ai-systems/{id}` | Owner CHERCHEUR | Edit an editable declaration. |
 | `POST /ai-systems/{id}/resubmit` | Owner CHERCHEUR | Resubmit the same AI ID. |
 | `GET /ai-systems?owner=me` | CHERCHEUR | List own declarations. |
-| `GET /ai-systems/{id}` | Owner or AGENT_AGENCE | S2/AI profile lookup; only validated risk class is exposed. |
+| `GET /ai-systems/{id}` | Owner or AGENT_AGENCE; configured integration client by `sub` | S2/S3 read lookup; only the validated risk class is exposed. S3's `ms-macert-soc` client may read by ID without owner checks. |
+| `GET /ai-systems/registered?page=0&size=100` | Configured integration client (default `ms-macert-soc`) | List only registered AI systems with `aiId`, `name`, `version`, and validated `riskClass`. |
 | `GET /ai-systems/queue`, `POST /ai-systems/{id}/claim` | AGENT_AGENCE | Browse and claim review work. |
 | `GET /ai-systems/{id}/risk-classification`, `POST /ai-systems/{id}/risk-classification/validate` | Owner or agent / AGENT_AGENCE | Inspect or validate/override the proposed class; override needs justification. |
 | `POST /ai-systems/{id}/impact-analyses`, `PATCH /ai-systems/{id}/impact-analyses/{analysisId}` | AGENT_AGENCE | Record high-risk impact analysis and simulated CNDP opinion. |
@@ -65,6 +66,7 @@ Interactive OpenAPI UI is `/docs`; the specification is `/v3/api-docs` when docs
 | `IDENTITY_ISSUER` | `http://localhost:8001` | Required JWT issuer. |
 | `JWT_AUDIENCE` | `platform-api` | Required JWT audience. |
 | `EUREKA_URL` | `http://localhost:8761/eureka/` | Eureka service URL. |
+| `AI_GRC_INTEGRATION_CLIENTS` | `ms-macert-soc` | Comma-separated JWT `sub` values allowed for read-only integration lookups and the registered-AI list. Other routes remain role-protected. |
 | `DECLARATION_DEADLINE_DAYS` | `15` | Incomplete declaration deadline. |
 | `EXPIRY_JOB_CRON` | `0 0 * * * *` | Expiry job schedule (hourly by default). |
 | `DOCS_PUBLIC` | `false` | Permit public OpenAPI UI/spec routes; dev profile defaults to true. |

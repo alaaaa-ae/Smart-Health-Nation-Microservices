@@ -20,9 +20,4 @@ public class TopicBRejected extends RuntimeException {
     public String source() {
         return source;
     }
-
-    /** The audit {@code reason}. */
-    public String reason() {
-        return INVALID_EVENT;
-    }
 }

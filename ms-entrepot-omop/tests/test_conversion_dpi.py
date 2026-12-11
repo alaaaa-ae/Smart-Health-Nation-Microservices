@@ -141,6 +141,7 @@ def test_tension_deux_lignes_systolique_diastolique(resultat_complet):
     assert diastolique["value_as_number"] == 90
     assert systolique["unit_source_value"] == "mmHg"
     assert systolique["measurement_id"] != diastolique["measurement_id"]
+    assert systolique["value_source_value"] == diastolique["value_source_value"] == "140/90 mmHg"
 
 
 def test_value_string_non_numerique_une_ligne(resultat_complet):
@@ -149,6 +150,7 @@ def test_value_string_non_numerique_une_ligne(resultat_complet):
               if ligne["measurement_source_value"] == "http://loinc.org|33756-8"]
     assert len(libres) == 1
     assert libres[0]["value_as_number"] is None
+    assert libres[0]["value_source_value"] == "Note de suivi sans donnée nominative"
 
 
 def test_tension_format_non_reconnu_une_ligne():
@@ -163,7 +165,46 @@ def test_tension_format_non_reconnu_une_ligne():
     lignes = _lignes(resultat, "region_rabat", "measurement")
     assert len(lignes) == 1
     assert lignes[0]["value_as_number"] is None
+    assert lignes[0]["value_source_value"] == "tension mal formée"
     assert lignes[0]["measurement_source_value"] == "http://loinc.org|85354-9"
+
+
+@pytest.mark.parametrize(
+    ("champs", "texte", "nombre", "unite"),
+    [
+        ({"valueString": "<5"}, "<5", None, None),
+        ({"valueString": ">10"}, ">10", None, None),
+        ({"valueString": "  Positif  "}, "  Positif  ", None, None),
+        ({"valueString": "é" * 1024}, "é" * 1024, None, None),
+        ({"valueQuantity": {"value": 7.2, "unit": "%"}}, None, 7.2, "%"),
+        ({}, None, None, None),
+        ({"valueString": ""}, None, None, None),
+        ({"valueString": " \t "}, None, None, None),
+        ({"valueString": {"text": "Positif"}}, None, None, None),
+        ({"valueString": "ab\x00c"}, None, None, None),
+        ({"valueString": "\ud800"}, None, None, None),
+    ],
+    ids=["inferieur", "superieur", "libre", "texte_long", "quantitatif", "absent",
+         "vide", "blanc", "non_chaine", "nul_postgresql", "unicode_invalide"],
+)
+def test_valeur_mesure_et_liens(champs, texte, nombre, unite):
+    observation = {
+        "resourceType": "Observation", "id": "obs-valeur",
+        "code": {"coding": [{"system": "http://loinc.org", "code": "4548-4"}]},
+        "encounter": {"reference": "Encounter/e1"},
+        "effectiveDateTime": "2026-01-10T09:20:00+01:00",
+        **champs,
+    }
+    resultat = _convertir(_bundle(_patient(), _organisation(), _encounter(), observation))
+    region = resultat.par_region["region_rabat"]
+    mesure, = region["measurement"]
+    assert mesure["value_source_value"] == texte
+    assert mesure["value_as_number"] == nombre
+    assert mesure["unit_source_value"] == unite
+    assert mesure["measurement_source_value"] == "http://loinc.org|4548-4"
+    assert mesure["person_id"] == region["person"][0]["person_id"]
+    assert mesure["visit_occurrence_id"] == region["visit_occurrence"][0]["visit_occurrence_id"]
+    assert mesure["measurement_datetime"] == observation["effectiveDateTime"]
 
 
 # --- condition -----------------------------------------------------------------
@@ -200,11 +241,72 @@ def test_dispensation_medicament_propre_quantity_et_fin(resultat_complet):
     prescrit, delivre = prescrits[0], delivres[0]
     assert delivre["drug_source_value"] == "http://www.whocc.no/atc|A10BB12"
     assert delivre["quantity"] == 90
-    assert prescrit.get("quantity") is None  # quantity seulement sur la dispensation
+    assert prescrit["quantity"] is None  # la prescription de cette fixture ne porte pas de quantité
     assert delivre["drug_exposure_start_datetime"] == "2026-01-10T11:00:00+01:00"
     assert delivre["drug_exposure_end_datetime"].startswith("2026-02-09")  # +30 jours
     assert prescrit["drug_exposure_end_datetime"].startswith("2026-02-09")
     assert delivre["visit_occurrence_id"] is None  # dispensation hors consultation
+
+
+@pytest.mark.parametrize(
+    ("quantite", "attendue"),
+    [
+        ({"value": 30, "unit": "comprimé"}, 30),
+        ({"value": 12.5, "unit": "mL"}, 12.5),
+        (None, None),
+        ({"unit": "mL"}, None),
+        ({"value": None}, None),
+        ({"value": 0}, None),
+        ({"value": -1}, None),
+        ({"value": True}, None),
+        ({"value": "30"}, None),
+        ({"value": float("inf")}, None),
+        ({"value": float("nan")}, None),
+        (30, None),
+    ],
+    ids=["entier", "decimal", "absente", "incomplete", "nulle", "zero",
+         "negative", "booleen", "chaine", "infini", "nan", "objet_invalide"],
+)
+def test_quantite_prescrite_et_substitution(quantite, attendue):
+    dispense_request = {"expectedSupplyDuration": {"value": 7, "unit": "jours"}}
+    if quantite is not None:
+        dispense_request["quantity"] = quantite
+    prescription = {
+        "resourceType": "MedicationRequest", "id": "pres-1", "status": "active",
+        "medicationCodeableConcept": {
+            "coding": [{"system": "http://www.whocc.no/atc", "code": "A10BA02"}]},
+        "authoredOn": "2026-01-10T09:00:00+01:00",
+        "encounter": {"reference": "Encounter/e1"},
+        "dispenseRequest": dispense_request,
+    }
+    delivrance = {
+        "resourceType": "MedicationDispense", "id": "disp-1", "status": "completed",
+        "medicationCodeableConcept": {
+            "coding": [{"system": "http://www.whocc.no/atc", "code": "A10BB12"}]},
+        "authorizingPrescription": [{"reference": "MedicationRequest/pres-1"}],
+        "quantity": {"value": 20},
+        "whenHandedOver": "2026-01-11T11:00:00+01:00",
+        "daysSupply": {"value": 5, "unit": "jours"},
+    }
+
+    ressources = (_patient(), _organisation(), _encounter(), prescription)
+    region = _convertir(_bundle(*ressources, delivrance)).par_region["region_rabat"]
+    lignes = {ligne["drug_type_concept_id"]: ligne for ligne in region["drug_exposure"]}
+    prescrit = lignes[DRUG_TYPE_PRESCRIT]
+    delivre = lignes[DRUG_TYPE_DELIVRE]
+    assert prescrit["quantity"] == attendue
+    assert prescrit["drug_source_value"] == "http://www.whocc.no/atc|A10BA02"
+    assert prescrit["days_supply"] == 7
+    assert prescrit["drug_exposure_start_datetime"] == prescription["authoredOn"]
+    assert prescrit["drug_exposure_end_datetime"] == "2026-01-17T09:00:00+01:00"
+    assert prescrit["person_id"] == delivre["person_id"] == region["person"][0]["person_id"]
+    assert prescrit["visit_occurrence_id"] == region["visit_occurrence"][0]["visit_occurrence_id"]
+    assert delivre["quantity"] == 20
+    assert delivre["days_supply"] == 5
+    assert delivre["drug_source_value"] == "http://www.whocc.no/atc|A10BB12"
+    assert delivre["visit_occurrence_id"] is None
+    avant, = _convertir(_bundle(*ressources)).par_region["region_rabat"]["drug_exposure"]
+    assert prescrit == avant
 
 
 def test_dispensation_repli_sur_le_medicament_de_la_prescription():

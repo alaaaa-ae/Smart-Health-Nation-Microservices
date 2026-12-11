@@ -20,7 +20,7 @@ public class DocumentReferenceMapper {
     /** Where an attached file is served (FileReadController): the URL of a DocumentReference is this plus its key. */
     public static final String FILES_URL = "/fhir/v1/mdp/files/";
 
-    private static final Set<String> TYPES = Set.of("lab_report", "imaging", "ordonnance_pdf", "compte_rendu_pdf",
+    static final Set<String> TYPES = Set.of("lab_report", "imaging", "ordonnance_pdf", "compte_rendu_pdf",
             "other");
     private static final Pattern ENCOUNTER_REFERENCE = Pattern.compile("Encounter/([A-Za-z0-9.-]{1,64})");
     private static final int MAX_DESCRIPTION = 500;
@@ -41,7 +41,8 @@ public class DocumentReferenceMapper {
                 document.description(),
                 List.of(new FhirDocumentReference.Content(new FhirTypes.Attachment(
                         FhirMappingSupport.mimeTypeForFormat(document.format()),
-                        FILES_URL + document.storageKey(),
+                        // A document Topic B sent without a file we can store has no URL.
+                        document.storageKey() == null ? null : FILES_URL + document.storageKey(),
                         document.description()))),
                 encounterId == null
                         ? null
@@ -101,7 +102,7 @@ public class DocumentReferenceMapper {
                 description == null || description.isBlank() ? null : description.trim());
     }
 
-    private static String typeCode(FhirTypes.CodeableConcept type) {
+    static String typeCode(FhirTypes.CodeableConcept type) {
         if (type == null) {
             return null;
         }

@@ -47,6 +47,22 @@ public class ExchangeRequestController {
         return service.create(body, contextResolver.resolve(jwt, activeHospitalId, true));
     }
 
+    @PostMapping("/requests/emergency")
+    public ExchangeRequestResponse createEmergency(
+            @Valid @RequestBody CreateExchangeRequestRequest body,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = "X-Active-Hospital-Id", required = false) String activeHospitalId) {
+        return service.createEmergency(body, contextResolver.resolve(jwt, activeHospitalId, true));
+    }
+
+    @PostMapping("/requests/{requestId}/consent-email/retry")
+    public ExchangeRequestResponse retryConsentEmail(
+            @PathVariable Long requestId,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = "X-Active-Hospital-Id", required = false) String activeHospitalId) {
+        return service.retryConsentEmail(requestId, contextResolver.resolve(jwt, activeHospitalId, true));
+    }
+
     @GetMapping("/requests")
     public List<ExchangeRequestResponse> list(
             @RequestParam(required = false) ExchangeRequestStatus status,

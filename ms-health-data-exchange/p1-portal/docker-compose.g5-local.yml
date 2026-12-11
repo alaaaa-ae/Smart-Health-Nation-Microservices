@@ -1,95 +1,26 @@
 # G5 demonstration on an isolated Docker network. Never use with real patient data.
 name: g5-local
 services:
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${G5_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${G5_SMTP_UI_PORT:-8025}:8025"
+
   mysql:
     image: mysql:8.0
     environment:
       MYSQL_ROOT_PASSWORD: ${G5_MYSQL_ROOT_PASSWORD:?Set G5_MYSQL_ROOT_PASSWORD in g5.env.local}
       MYSQL_ROOT_HOST: "%"
     volumes:
-      - g5_mysql_data:/var/lib/mysql
-      - ./sql/local-g5-setup.sql:/docker-entrypoint-initdb.d/001-g5-local.sql:ro
-      - ../../ms-hospital-discharge/sql/migrations/V1__durable_discharge_documents_and_invoices.sql:/docker-entrypoint-initdb.d/002-discharge-v1.sql:ro
-      - ../../ms-hospital-discharge/sql/migrations/V2__prepared_final_discharge_bundle.sql:/docker-entrypoint-initdb.d/003-discharge-v2.sql:ro
-      - ../../ms-hospital-discharge/sql/migrations/V3__discharge_bundle_preparation_inputs.sql:/docker-entrypoint-initdb.d/004-discharge-v3.sql:ro
-      - ../../ms-hospital-discharge/sql/migrations/V4__final_bundle_kafka_outbox.sql:/docker-entrypoint-initdb.d/005-discharge-v4.sql:ro
-      - ../../ms-hospital-discharge/sql/migrations/V5__bundle_publication_statuses.sql:/docker-entrypoint-initdb.d/006-discharge-v5.sql:ro
+      - g5_exchange_mysql_data:/var/lib/mysql
+      - ./sql/local-exchange-only.sql:/docker-entrypoint-initdb.d/001-g5-exchange.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
       timeout: 5s
       retries: 30
       start_period: 30s
-
-  kafka:
-    image: apache/kafka:3.9.1
-    ports:
-      - "127.0.0.1:${G5_KAFKA_PORT:-9092}:9094"
-    environment:
-      KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
-      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:${G5_KAFKA_PORT:-9092}
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      KAFKA_NUM_PARTITIONS: 1
-      KAFKA_LOG_DIRS: /var/lib/kafka/data
-    volumes:
-      - g5_kafka_data:/var/lib/kafka/data
-
-  discharge:
-    build:
-      context: ../../ms-hospital-discharge
-    environment:
-      SPRING_PROFILES_ACTIVE: mysql
-      MYSQL_URL: jdbc:mysql://mysql:3306/discharge_db?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
-      MYSQL_USER: root
-      MYSQL_PASSWORD: ${G5_MYSQL_ROOT_PASSWORD:?Set G5_MYSQL_ROOT_PASSWORD in g5.env.local}
-      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
-      EUREKA_URL: http://host.docker.internal:8761/eureka/
-      IDENTITY_ISSUER: http://localhost:8001
-      IDENTITY_JWK_SET_URI: http://host.docker.internal:8001/oauth2/jwks
-      JWT_AUDIENCE: platform-api
-      DISCHARGE_AUTH_MODE: g1
-      DISCHARGE_G4_MODE: fhir
-      G4_DPI_BASE_URL: http://host.docker.internal:8012/fhir/v1/mdp
-      DISCHARGE_SCRIBE_ENABLED: "true"
-      SCRIBE_BASE_URL: http://scribe:8015
-      DISCHARGE_KAFKA_ENABLED: "true"
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    depends_on:
-      mysql:
-        condition: service_healthy
-      kafka:
-        condition: service_started
-
-  scribe:
-    build:
-      context: ../../ms-medical-scribe
-    environment:
-      SPRING_PROFILES_ACTIVE: local
-      SERVER_ADDRESS: 0.0.0.0
-      SCRIBE_DB_URL: jdbc:mysql://mysql:3306/scribe_db?useUnicode=true&serverTimezone=UTC
-      SCRIBE_DB_USER: root
-      SCRIBE_DB_PASSWORD: ${G5_MYSQL_ROOT_PASSWORD:?Set G5_MYSQL_ROOT_PASSWORD in g5.env.local}
-      SCRIBE_EXCHANGE_ENABLED: "true"
-      HEALTH_DATA_EXCHANGE_URL: http://portal:8013
-      SCRIBE_AI_MODE: real
-      GROQ_API_KEY: ${GROQ_API_KEY:?Set GROQ_API_KEY in g5.env.local}
-      SCRIBE_AUTH_MODE: g1
-      G1_ISSUER_URI: http://localhost:8001
-      G1_JWKS_URI: http://host.docker.internal:8001/oauth2/jwks
-      G1_AUDIENCE: platform-api
-    depends_on:
-      mysql:
-        condition: service_healthy
 
   portal:
     build:
@@ -99,30 +30,27 @@ services:
       - "127.0.0.1:${G5_PORTAL_PORT:-8013}:8013"
     environment:
       SPRING_PROFILES_ACTIVE: local
-      APP_AUTH_MODE: oidc
-      APP_G4_MODE: fhir
-      G4_BASE_URL: http://host.docker.internal:8012/fhir/v1/mdp
-      G1_ISSUER_URI: http://localhost:8001
-      G1_JWKS_URI: http://host.docker.internal:8001/oauth2/jwks
-      G1_AUDIENCE: platform-api
-      G1_CLIENT_ID: ${G1_CLIENT_ID:-g1-portal}
+      # Standalone Exchange demo: these adapters are explicitly simulated and use only fake data.
+      APP_AUTH_MODE: mock
+      APP_G4_MODE: mock
+      APP_EXCHANGE_EMERGENCY_ENABLED: "true"
+      APP_EXCHANGE_EMERGENCY_AUTHORIZATION_MINUTES: "5"
+      APP_EXCHANGE_MOCK_PATIENT_EMAIL: ${G5_TEST_PATIENT_EMAIL:-patient.demo@example.test}
       G1_REDIRECT_URI: http://localhost:${G5_PORTAL_PORT:-8013}/oauth2/callback
-      G1_AUTHORIZATION_ENDPOINT: http://localhost:8081/oauth2/authorize
-      G1_TOKEN_ENDPOINT: http://host.docker.internal:8081/oauth2/token
-      G1_REVOCATION_ENDPOINT: http://host.docker.internal:8081/oauth2/revoke
       DATABASE_URL: jdbc:mysql://mysql:3306/exchange_db?useUnicode=true&serverTimezone=UTC
       DATABASE_USERNAME: root
       DATABASE_PASSWORD: ${G5_MYSQL_ROOT_PASSWORD:?Set G5_MYSQL_ROOT_PASSWORD in g5.env.local}
-      DISCHARGE_BASE_URL: http://discharge:8014
-      SCRIBE_BASE_URL: http://scribe:8015
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_AUTH: "false"
+      SMTP_STARTTLS: "false"
+      APP_EXCHANGE_MAIL_FROM: no-reply@smart-health.test
+      APP_EXCHANGE_PUBLIC_BASE_URL: http://localhost:${G5_PORTAL_PORT:-8013}
     depends_on:
       mysql:
         condition: service_healthy
-      discharge:
-        condition: service_started
-      scribe:
+      mailpit:
         condition: service_started
 
 volumes:
-  g5_mysql_data:
-  g5_kafka_data:
+  g5_exchange_mysql_data:

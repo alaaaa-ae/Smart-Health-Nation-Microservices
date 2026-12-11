@@ -32,7 +32,13 @@ On the identity side (ms-identite-ins `.env`), the selector's URLs must be regis
 2. Back on `/auth/callback?code=…&state=…`: the state is checked and the code exchanged at `POST <gateway>/oauth2/token`. Tokens are kept in `sessionStorage` (this tab only); the access token under the key `token`.
 3. A minute before the access token expires (15 min), it is renewed with the refresh token (`grant_type=refresh_token&client_id=g1-portal`). The refresh token is rotated (each works once). A refused refresh (expired after 8 h unused, account deactivated) shows "Connexion requise" again.
 4. **Se déconnecter** revokes the refresh token, then calls `<gateway>/connect/logout` to end the identity session, and comes back to `/`. The identity server then ends the user's sessions on every frontend (single logout).
-5. The same logout runs when:
+5. **Inspecteur AMO tab (g1-portal-ui):** it never gets a refresh token. It asks this tab for a token (`amo:session-demandee`):
+   - when it opens;
+   - about 30 s before its access token expires;
+   - after a 401, then it replays the call.
+
+   This tab answers each time with a valid token, renewed first if needed, or with `amo:session-absente` when logged out. If this tab is closed, the portal shows "Session expirée" with a link back here.
+6. The same logout runs when:
    - g1-portal-ui's **Se déconnecter** sends `amo:deconnexion`. It is accepted only from the portal window this tab opened, on its origin. This tab holds the id_token, so it ends the session.
    - admin-ui comes back here on `/?logout=1` after its own logout, so this tab does not keep showing the previous user.
 

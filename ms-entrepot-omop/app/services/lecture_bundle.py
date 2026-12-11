@@ -273,6 +273,7 @@ def _garde_medication_request(ressource: dict) -> dict:
         "medication_codings": _codings(med),
         "medication_text": med.get("text"),
         "authored_on": ressource.get("authoredOn"),
+        "prescribed_quantity": _valeur_objet(dispense.get("quantity")),
         "expected_supply_duration": _valeur_objet(dispense.get("expectedSupplyDuration")),
         "encounter_ref": _reference(ressource, "encounter"),
     }

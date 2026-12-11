@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Activity, FileHeart, ShieldCheck, UserCheck } from 'lucide-react';
+import { Activity, FileHeart, LogOut, ShieldCheck, UserCheck } from 'lucide-react';
+import { isOidcConfigured, logout } from '../auth/oidc';
 
 export const Navbar: React.FC = () => {
   return (
@@ -33,11 +34,17 @@ export const Navbar: React.FC = () => {
           </NavLink>
         </nav>
 
-        <div className="nav-actor">
+        <div className="nav-actor" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <span className="actor-badge">
             <ShieldCheck size={14} />
             <strong>Espace Patient</strong>
           </span>
+          {isOidcConfigured() && (
+            <button type="button" className="btn-secondary" onClick={() => void logout()}>
+              <LogOut size={14} />
+              Déconnexion
+            </button>
+          )}
         </div>
       </div>
     </header>

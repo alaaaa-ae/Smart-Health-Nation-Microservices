@@ -1,0 +1,23 @@
+# Adds G5's real ms-hospital-discharge to compose.yml (check.py g5). Their code, built unchanged.
+# Spring profile "local" gives an in-memory H2 database; the G4 and auth modes below replace its mocks
+# with real calls to us and real ms-identite-ins tokens. No Scribe (so no external AI), no MySQL, no portal.
+services:
+  discharge:
+    build: ../../ms-hospital-discharge
+    image: g4-verify-ms-hospital-discharge
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      DISCHARGE_G4_MODE: fhir
+      DISCHARGE_AUTH_MODE: g1
+      DISCHARGE_SCRIBE_ENABLED: "false"
+      DISCHARGE_KAFKA_ENABLED: "true"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      G4_DPI_BASE_URL: http://ms-mdp-clinique:8012/fhir/v1/mdp
+      IDENTITY_ISSUER: http://ms-identite-ins:8001
+      IDENTITY_JWK_SET_URI: http://ms-identite-ins:8001/oauth2/jwks
+      JWT_AUDIENCE: platform-api
+    ports: ["127.0.0.1:8014:8014"]
+    depends_on:
+      ms-identite-ins: {condition: service_started}
+      ms-mdp-clinique: {condition: service_started}
+      kafka-init: {condition: service_completed_successfully}

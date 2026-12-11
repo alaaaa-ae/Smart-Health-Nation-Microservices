@@ -61,11 +61,14 @@ import static org.mockito.Mockito.doThrow;
 })
 @EmbeddedKafka(partitions = 1, topics = {
         DispensationConsumerIntegrationTest.TOPIC, DispensationConsumerIntegrationTest.DEAD_LETTERS,
+        DispensationConsumerIntegrationTest.PUBLIC_TOPIC, DispensationConsumerIntegrationTest.PUBLIC_DEAD_LETTERS,
         DispensationConsumerIntegrationTest.TOPIC_A})
 class DispensationConsumerIntegrationTest extends AbstractMongoIntegrationTest {
 
-    static final String TOPIC = "g2.dispensation.completed";
-    static final String DEAD_LETTERS = "g2.dispensation.completed.dlq";
+    static final String TOPIC = "g2.dispensation.private.completed";
+    static final String DEAD_LETTERS = "g2.dispensation.private.completed.dlq";
+    static final String PUBLIC_TOPIC = "g4.dispensation.public.completed";
+    static final String PUBLIC_DEAD_LETTERS = "g4.dispensation.public.completed.dlq";
     static final String TOPIC_A = "g4.dossier.research-consented";
     private static final Instant START = Instant.parse("2026-12-05T09:00:00Z");
     private static final Duration PATIENCE = Duration.ofSeconds(30);
@@ -154,6 +157,26 @@ class DispensationConsumerIntegrationTest extends AbstractMongoIntegrationTest {
         assertThat(consultations.findById("cons-001").orElseThrow().prescriptions().get(0).dispensations())
                 .extracting(Consultation.Dispensation::id).containsExactly("disp-pres108-03", "disp-pres108-04");
         assertThat(onlyDispensation("cons-002", "pres-200").id()).isEqualTo("disp-pres200-01");
+    }
+
+    // --- the public sector's topic -------------------------------------------------------------------------
+
+    @Test
+    void aPublicPharmacysDispensationIsRecordedToo() {
+        kafka.send(PUBLIC_TOPIC, "k1", message("g2-0001", "pres-108")).join();
+
+        awaitAudits(1);
+        assertThat(onlyDispensation("cons-001", "pres-108").identifier()).isEqualTo("g2-0001");
+    }
+
+    @Test
+    void aRejectedPublicMessageGoesToThePublicDeadLetterTopic() {
+        String payload = message("g2-0001", "pres-999");
+        kafka.send(PUBLIC_TOPIC, "unknown-public", payload).join();
+
+        assertThat(deadLetter(PUBLIC_DEAD_LETTERS, "unknown-public").value()).isEqualTo(payload);
+        awaitAudits(1);
+        assertThat(storedDispensations()).isZero();
     }
 
     // --- replay --------------------------------------------------------------------------------------------
@@ -339,18 +362,26 @@ class DispensationConsumerIntegrationTest extends AbstractMongoIntegrationTest {
     }
 
     private ConsumerRecord<String, String> deadLetter(String key) {
+        return deadLetter(DEAD_LETTERS, key);
+    }
+
+    private ConsumerRecord<String, String> deadLetter(String topic, String key) {
         long deadline = System.nanoTime() + PATIENCE.toNanos();
         while (System.nanoTime() < deadline) {
-            List<ConsumerRecord<String, String>> found = deadLettersWithKey(key);
+            List<ConsumerRecord<String, String>> found = deadLettersWithKey(topic, key);
             if (!found.isEmpty()) {
                 return found.get(0);
             }
         }
-        throw new AssertionError("nothing on " + DEAD_LETTERS + " for key " + key);
+        throw new AssertionError("nothing on " + topic + " for key " + key);
+    }
+
+    private List<ConsumerRecord<String, String>> deadLettersWithKey(String key) {
+        return deadLettersWithKey(DEAD_LETTERS, key);
     }
 
     /** Reads the whole dead-letter topic once, from the start, with a consumer of its own. */
-    private List<ConsumerRecord<String, String>> deadLettersWithKey(String key) {
+    private List<ConsumerRecord<String, String>> deadLettersWithKey(String topic, String key) {
         Map<String, Object> config = Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, broker.getBrokersAsString(),
                 ConsumerConfig.GROUP_ID_CONFIG, "dlq-reader-" + UUID.randomUUID(),
@@ -359,7 +390,7 @@ class DispensationConsumerIntegrationTest extends AbstractMongoIntegrationTest {
         List<ConsumerRecord<String, String>> matching = new ArrayList<>();
         try (Consumer<String, String> reader = new DefaultKafkaConsumerFactory<>(config,
                 new StringDeserializer(), new StringDeserializer()).createConsumer()) {
-            reader.subscribe(List.of(DEAD_LETTERS));
+            reader.subscribe(List.of(topic));
             for (int polls = 0; polls < 6; polls++) {
                 reader.poll(Duration.ofMillis(500)).forEach(record -> {
                     if (key.equals(record.key())) {

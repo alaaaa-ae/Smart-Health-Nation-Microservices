@@ -15,9 +15,9 @@ import org.springframework.util.backoff.FixedBackOff;
  * the {@code KafkaTemplate} (String keys and values) from {@code spring.kafka.*}; a bean of this type is applied
  * to every listener container.
  *
- * <p>A refused message ({@link DispensationRejected}, {@link TopicBRejected}) goes straight to {@code <topic>.dlq}, on the same
- * partition. Any other failure (MongoDB briefly down...) is retried, then also dead-lettered, so that one bad
- * message never blocks the partition.
+ * <p>A refused message ({@link DispensationRejected}, {@link TopicBRejected}) goes straight to {@code <topic>.dlq},
+ * on the same partition. Any other failure (MongoDB briefly down...) is retried, then also dead-lettered, so that one
+ * bad message never blocks the partition.
  */
 @Configuration
 public class KafkaConfig {

@@ -114,6 +114,9 @@ public class ReadPermissionFilter extends OncePerRequestFilter {
             clinical("Condition", Operation.CLINICAL_READ, "condition.read"),
             clinical("AllergyIntolerance", Operation.ALLERGY_READ, "allergies.read"),
             clinical("MedicationRequest", Operation.MEDICATION_REQUEST_READ, "prescriptions.read"),
+            // The same read at the path G2's pharmacy calls: same roles, same narrowing, same audit.
+            route("/fhir/v1/mdp/fhir/MedicationRequest", Kind.BY_PATIENT_PARAMETER, Operation.MEDICATION_REQUEST_READ,
+                    "MedicationRequest", "prescriptions.read", null),
             clinical("MedicationDispense", Operation.CLINICAL_READ, "dispensations.read"),
             clinical("DiagnosticReport", Operation.CLINICAL_READ, "diagnosticreport.read"),
             clinical("DocumentReference", Operation.CLINICAL_READ, "documentreference.read"),

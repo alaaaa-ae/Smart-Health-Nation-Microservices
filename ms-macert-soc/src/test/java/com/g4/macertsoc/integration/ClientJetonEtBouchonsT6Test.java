@@ -199,13 +199,13 @@ class ClientJetonEtBouchonsT6Test {
         // S4 : pagination FHIR Bundle + conversion en AccesM4
         RestClient.Builder builderS4 = builderJeton.clone();
         MockRestServiceServer serveurS4 = MockRestServiceServer.bindTo(builderS4).build();
-        serveurS4.expect(requestTo("http://s4.local:8012/fhir/v1/mdp/AuditEvent?agent=1042&date=ge2026-12-03T00:00:00Z&date=le2026-12-03T10:00:00Z&_count=100"))
+        serveurS4.expect(requestTo("http://s4.local:8012/fhir/v1/mdp/AuditEvent?agent=1042&date=ge2026-12-03T00%3A00%3A00Z&date=le2026-12-03T10%3A00%3A00Z&_count=100"))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer jeton-sys"))
                 .andRespond(withSuccess("""
                         {
                           "resourceType": "Bundle",
                           "type": "searchset",
-                          "link": [{"relation": "next", "url": "http://s4.local:8012/fhir/v1/mdp/AuditEvent?page=2"}],
+                          "link": [{"relation": "next", "url": "http://s4.local:8012/fhir/v1/mdp/AuditEvent?page=2&date=ge2026-12-03T00%3A00%3A00%2B01%3A00"}],
                           "entry": [{
                             "resource": {
                               "recorded": "2026-12-03T03:12:44Z",
@@ -217,7 +217,7 @@ class ClientJetonEtBouchonsT6Test {
                           }]
                         }
                         """, MediaType.APPLICATION_JSON));
-        serveurS4.expect(requestTo("http://s4.local:8012/fhir/v1/mdp/AuditEvent?page=2"))
+        serveurS4.expect(requestTo("http://s4.local:8012/fhir/v1/mdp/AuditEvent?page=2&date=ge2026-12-03T00%3A00%3A00%2B01%3A00"))
                 .andRespond(withSuccess("""
                         {
                           "resourceType": "Bundle",
@@ -259,6 +259,42 @@ class ClientJetonEtBouchonsT6Test {
         serveurS2.verify();
         serveurS4.verify();
         serveurS4Ko.verify();
+    }
+
+    /**
+     * Bug trouvé par S4 : le lien {@code next} (déjà encodé) était ré-encodé ({@code %3A} → {@code %253A}), et un
+     * identifiant de compte avec un espace l'était dès la première page. Chaque valeur doit partir encodée une seule fois.
+     */
+    @Test
+    void clientS4EncodeUneSeuleFoisLaPremierePageEtLeLienNext() {
+        serveurG1.expect(requestTo("http://g1.local:8001/oauth2/token"))
+                .andRespond(withSuccess(
+                        "{\"access_token\":\"jeton-sys\",\"token_type\":\"Bearer\",\"expires_in\":300}",
+                        MediaType.APPLICATION_JSON));
+
+        RestClient.Builder builderS4 = builderJeton.clone();
+        MockRestServiceServer serveurS4 = MockRestServiceServer.bindTo(builderS4).build();
+        String page1 = "http://s4.local:8012/fhir/v1/mdp/AuditEvent?agent=compte%20test%2B1"
+                + "&date=ge2026-12-03T00%3A00%3A00Z&date=le2026-12-03T10%3A00%3A00Z&_count=100";
+        // Lien next tel que S4 le renvoie : dates avec décalage, déjà encodées (%3A, %2B), compte avec espace (%20)
+        String page2 = "http://s4.local:8012/fhir/v1/mdp/AuditEvent?_count=100&_page=2&agent=compte%20test%2B1"
+                + "&date=ge2026-12-03T01%3A00%3A00%2B01%3A00&date=le2026-12-03T11%3A00%3A00%2B01%3A00";
+        serveurS4.expect(requestTo(page1))
+                .andRespond(withSuccess("""
+                        {"resourceType": "Bundle", "link": [{"relation": "next", "url": "%s"}],
+                         "entry": [{"resource": {"recorded": "2026-12-03T03:12:44Z", "action": "R"}}]}
+                        """.formatted(page2), MediaType.APPLICATION_JSON));
+        serveurS4.expect(requestTo(page2))
+                .andRespond(withSuccess("""
+                        {"resourceType": "Bundle",
+                         "entry": [{"resource": {"recorded": "2026-12-03T03:13:00Z", "action": "R"}}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        List<AccesM4> acces = creerClientS4(builderS4.build()).rechercherAcces(
+                "compte test+1", Instant.parse("2026-12-03T00:00:00Z"), Instant.parse("2026-12-03T10:00:00Z"));
+
+        assertThat(acces).hasSize(2);
+        serveurS4.verify();
     }
 
     private ClientRegistreIaS1 creerClientS1(RestClient rest) {

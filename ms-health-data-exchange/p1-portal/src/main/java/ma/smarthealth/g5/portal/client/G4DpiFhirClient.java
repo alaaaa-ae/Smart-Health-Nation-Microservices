@@ -17,6 +17,11 @@ public interface G4DpiFhirClient {
 
     Optional<PatientIdentity> getPatientByIns(String ins, UserContext user);
 
+    /** Returns a contact address only if the caller may read the patient's full FHIR record. */
+    default Optional<String> getConsentEmail(PatientIdentity patient, UserContext user) {
+        return Optional.empty();
+    }
+
     List<EncounterSummary> getEncountersByIns(String ins, UserContext user);
 
     PatientClinicalSummary getClinicalSummaryByIns(String ins, UserContext user);

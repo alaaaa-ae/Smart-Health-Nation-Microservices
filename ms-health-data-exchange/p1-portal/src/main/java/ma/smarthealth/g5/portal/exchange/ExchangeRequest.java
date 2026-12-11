@@ -44,6 +44,28 @@ public class ExchangeRequest {
     private String reason;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "request_mode", nullable = false, length = 20)
+    private ExchangeRequestMode requestMode = ExchangeRequestMode.NORMAL;
+
+    @Column(name = "document_category", nullable = false, length = 64)
+    private String documentCategory;
+
+    @Column(name = "consent_token_hash", length = 64, columnDefinition = "char(64)")
+    private String consentTokenHash;
+
+    @Column(name = "consent_expires_at")
+    private LocalDateTime consentExpiresAt;
+
+    @Column(name = "consent_decided_at")
+    private LocalDateTime consentDecidedAt;
+
+    @Column(name = "authorization_expires_at")
+    private LocalDateTime authorizationExpiresAt;
+
+    @Column(name = "email_delivery_status", nullable = false, length = 20)
+    private String emailDeliveryStatus = "NOT_REQUIRED";
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     private ExchangeRequestStatus status;
 
@@ -62,13 +84,17 @@ public class ExchangeRequest {
             String requestingDoctorInpe,
             String sourceHospitalId,
             String targetHospitalId,
-            String reason) {
+            String reason,
+            String documentCategory,
+            ExchangeRequestMode requestMode) {
         this.patientIns = patientIns;
         this.encounterId = encounterId;
         this.requestingDoctorInpe = requestingDoctorInpe;
         this.sourceHospitalId = sourceHospitalId;
         this.targetHospitalId = targetHospitalId;
         this.reason = reason;
+        this.documentCategory = documentCategory;
+        this.requestMode = requestMode;
         this.status = ExchangeRequestStatus.PENDING;
     }
 
@@ -92,10 +118,22 @@ public class ExchangeRequest {
     public String targetHospitalId() { return targetHospitalId; }
     public String documentReference() { return documentReference; }
     public String reason() { return reason; }
+    public String documentCategory() { return documentCategory; }
+    public ExchangeRequestMode requestMode() { return requestMode; }
+    public String consentTokenHash() { return consentTokenHash; }
+    public Instant consentExpiresAt() { return consentExpiresAt == null ? null : consentExpiresAt.toInstant(ZoneOffset.UTC); }
+    public Instant consentDecidedAt() { return consentDecidedAt == null ? null : consentDecidedAt.toInstant(ZoneOffset.UTC); }
+    public Instant authorizationExpiresAt() { return authorizationExpiresAt == null ? null : authorizationExpiresAt.toInstant(ZoneOffset.UTC); }
+    public String emailDeliveryStatus() { return emailDeliveryStatus; }
     public ExchangeRequestStatus status() { return status; }
     public Instant createdAt() { return createdAt == null ? null : createdAt.toInstant(ZoneOffset.UTC); }
     public Instant updatedAt() { return updatedAt == null ? null : updatedAt.toInstant(ZoneOffset.UTC); }
     public LocalDateTime createdAtUtc() { return createdAt; }
     public void setStatus(ExchangeRequestStatus status) { this.status = status; }
     public void setDocumentReference(String documentReference) { this.documentReference = documentReference; }
+    public void setConsentTokenHash(String consentTokenHash) { this.consentTokenHash = consentTokenHash; }
+    public void setConsentExpiresAt(LocalDateTime consentExpiresAt) { this.consentExpiresAt = consentExpiresAt; }
+    public void setConsentDecidedAt(LocalDateTime consentDecidedAt) { this.consentDecidedAt = consentDecidedAt; }
+    public void setAuthorizationExpiresAt(LocalDateTime authorizationExpiresAt) { this.authorizationExpiresAt = authorizationExpiresAt; }
+    public void setEmailDeliveryStatus(String emailDeliveryStatus) { this.emailDeliveryStatus = emailDeliveryStatus; }
 }

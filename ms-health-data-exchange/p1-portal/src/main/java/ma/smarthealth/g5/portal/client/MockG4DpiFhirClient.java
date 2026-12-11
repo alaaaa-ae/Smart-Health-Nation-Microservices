@@ -20,9 +20,10 @@ import tools.jackson.databind.node.JsonNodeFactory;
 @ConditionalOnProperty(name = "app.g4.mode", havingValue = "mock", matchIfMissing = true)
 public class MockG4DpiFhirClient implements G4DpiFhirClient {
     private static final String RABAT = "HOSPITAL-RABAT";
+    private static final String CASA = "HOSPITAL-CASA";
     private static final PatientIdentity PATIENT_1 = new PatientIdentity(
             "patient-fhir-demo-1001", "INS-DEMO-001", "Amine", "Exemple",
-            "1985-04-12", "male", RABAT);
+            "1985-04-12", "male", CASA);
     private static final PatientIdentity PATIENT_2 = new PatientIdentity(
             "patient-fhir-demo-1002", "INS-DEMO-002", "Nadia", "Fictive",
             "1978-09-23", "female", RABAT);
@@ -158,7 +159,13 @@ public class MockG4DpiFhirClient implements G4DpiFhirClient {
     }
 
     private boolean canAccess(PatientIdentity patient, UserContext user) {
-        return user.activeHospitalId().equals(patient.currentHospitalId());
+        if (PATIENT_1.patientReference().equals(patient.patientReference())) {
+            // Explicit fictitious DPI grant: the demo physician at Rabat may view this Casa patient.
+            return "INPE-DEMO-001".equals(user.professionalId())
+                    && RABAT.equals(user.activeHospitalId());
+        }
+        return RABAT.equals(user.activeHospitalId())
+                && RABAT.equals(patient.currentHospitalId());
     }
 
     private void verifyAccess(PatientIdentity patient, UserContext user) {

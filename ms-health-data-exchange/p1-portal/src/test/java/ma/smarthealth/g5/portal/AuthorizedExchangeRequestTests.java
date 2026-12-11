@@ -75,7 +75,9 @@ class AuthorizedExchangeRequestTests {
                         .header("X-Active-Hospital-Id", "HOSPITAL-RABAT"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[2].eventType").value("DOCUMENT_REFERENCE_AVAILABLE"))
-                .andExpect(jsonPath("$[3].eventType").value("DOCUMENT_ACCESSED"));
+                .andExpect(jsonPath("$[3].eventType").value("DOCUMENT_CATALOGUE_ACCESSED"))
+                .andExpect(jsonPath("$[4].eventType").value("DOCUMENT_READ"))
+                .andExpect(jsonPath("$[5].eventType").value("DOCUMENT_ACCESSED"));
     }
 
     private String login() throws Exception {

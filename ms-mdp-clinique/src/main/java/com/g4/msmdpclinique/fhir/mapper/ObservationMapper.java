@@ -80,8 +80,9 @@ public class ObservationMapper {
     }
 
     /**
-     * The stored entry as returned after a create. A write-side projection: to be
-     * merged with the read side.
+     * The stored entry as returned after a create. It differs from {@link #toFhir},
+     * the read projection: no LOINC {@code system}, and the date is formatted
+     * differently.
      */
     public FhirObservation toFhirSummary(Consultation.Observation observation, String consultationId,
             String patientId) {

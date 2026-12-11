@@ -1,0 +1,86 @@
+# Take 3: layered after ../verify/compose.g5.yml (G5's discharge service). Its reads of our dossier go
+# through G1's gateway, and it trusts the same issuer as everyone else here.
+# Also G3's research warehouse: its database (its own init scripts) and its Kafka consumer, wired as in
+# the root docker-compose.yml. Their code, built unchanged; dev secrets.
+# Also G2's pharmacy: its database, API and web app. It reads our prescriptions through G1's gateway and
+# publishes its dispensations on its two sector topics; demo.py adds the pharmacist, the office and the stock.
+services:
+  pharmacy-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: pharmacy
+      POSTGRES_USER: pharmacy
+      POSTGRES_PASSWORD: pharmacy-dev-only
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pharmacy", "-d", "pharmacy"]
+      interval: 5s
+      retries: 20
+  pharmacy-api:
+    build: ../../ms-pharmacy-sentinel
+    image: mdp-demo-pharmacy-api
+    environment:
+      PHARMACY_DB_URL: jdbc:postgresql://pharmacy-db:5432/pharmacy
+      PHARMACY_DB_PASSWORD: pharmacy-dev-only
+      IDENTITY_ISSUER: http://localhost:8080
+      IDENTITY_JWK_SET_URI: http://api-gateway:8080/oauth2/jwks
+      PHARMACY_IDENTITY_URL: http://api-gateway:8080
+      PHARMACY_DPI_URL: http://api-gateway:8080
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EUREKA_CLIENT_ENABLED: "false"
+    ports: ["127.0.0.1:8004:8004"]
+    depends_on:
+      pharmacy-db: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+  pharmacy-web:
+    build: ../../ms-pharmacy-sentinel/frontend   # its default build arguments are the localhost addresses used here
+    image: mdp-demo-pharmacy-web
+    ports: ["127.0.0.1:5173:80"]
+    depends_on:
+      pharmacy-api: {condition: service_started}
+  discharge:
+    environment:
+      IDENTITY_ISSUER: http://localhost:8080
+      G4_DPI_BASE_URL: http://api-gateway:8080/fhir/v1/mdp
+      EUREKA_CLIENT_ENABLED: "true"
+      EUREKA_URL: http://service-registry:8761/eureka/
+  data-hub-postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: hdh
+      POSTGRES_PASSWORD: hdh-dev-only
+      POSTGRES_DB: hdh
+      COLLECTE_HDH_PASSWORD: collecte-dev-only
+      RECHERCHE_RO_PASSWORD: recherche-dev-only
+    tmpfs: [/var/lib/postgresql/data]
+    volumes:
+      - ../../ms-entrepot-omop/db/omop_schema.sql:/docker-entrypoint-initdb.d/00_omop_schema.sql:ro
+      - ../../ms-entrepot-omop/db/01_supervision_dwh.sh:/docker-entrypoint-initdb.d/01_supervision_dwh.sh:ro
+      - ../../ms-entrepot-omop/db/02_roles_readonly.sql:/docker-entrypoint-initdb.d/02_roles_readonly.sql:ro
+      - ../../ms-entrepot-omop/db/init/10_recherche_vues.sh:/docker-entrypoint-initdb.d/10_recherche_vues.sh:ro
+      - ../../ms-entrepot-omop/db/migrations/004_analytics.sql:/docker-entrypoint-initdb.d/20_analytics.sql:ro
+    healthcheck:
+      # Over TCP: the temporary server that runs the init scripts listens on a socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "hdh", "-d", "hdh"]
+      interval: 5s
+      retries: 20
+  kafka-g3-init:
+    image: apache/kafka:4.4.0
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic g4.dossier.research-consented.dlq --partitions 1 --replication-factor 1
+    depends_on:
+      kafka: {condition: service_healthy}
+  ms-entrepot-omop-kafka:
+    build: ../../ms-entrepot-omop
+    image: mdp-demo-entrepot-omop
+    command: ["python", "-m", "app.kafka_consumer"]
+    environment:
+      DATABASE_URL: postgresql://hdh:hdh-dev-only@data-hub-postgres:5432/hdh
+      PSEUDONYM_KEY: demo-only-pseudonym-key
+      INS_FHIR_SYSTEM: urn:ma:ins
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      data-hub-postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+      kafka-g3-init: {condition: service_completed_successfully}

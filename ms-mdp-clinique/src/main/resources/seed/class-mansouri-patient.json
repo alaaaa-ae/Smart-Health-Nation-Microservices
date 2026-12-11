@@ -1,0 +1,14 @@
+{
+  "id": "pat-ins-55901122",
+  "ins": "INS-MA-2026-55901122",
+  "cin": "GH456789",
+  "active": true,
+  "nom": "Mansouri",
+  "prenom": "Nadia",
+  "gender": "F",
+  "birthDate": "1981-03-19",
+  "insurance": {"organisme": "CNOPS", "statut": "suspendu", "ald": {"actif": false}},
+  "allergies": [],
+  "conditions": [],
+  "research_consent": {"granted": false, "updated_at": "2026-12-11T00:00:00Z", "updated_by": "system"}
+}

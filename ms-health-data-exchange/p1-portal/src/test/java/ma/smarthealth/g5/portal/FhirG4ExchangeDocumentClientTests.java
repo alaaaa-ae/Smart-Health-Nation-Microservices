@@ -8,6 +8,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import java.util.List;
 import ma.smarthealth.g5.portal.exchange.ExchangeRequest;
+import ma.smarthealth.g5.portal.exchange.ExchangeRequestMode;
 import ma.smarthealth.g5.portal.exchange.FhirG4ExchangeDocumentClient;
 import ma.smarthealth.g5.portal.security.UserContext;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,8 @@ class FhirG4ExchangeDocumentClientTests {
                 .andRespond(withSuccess(pdf, MediaType.APPLICATION_PDF));
 
         var request = new ExchangeRequest("INS-001", "cons-042", "INPE-001",
-                "CHU-SOURCE", "CHU-TARGET", "Continuité des soins");
+                "CHU-SOURCE", "CHU-TARGET", "Continuité des soins",
+                "compte_rendu_pdf", ExchangeRequestMode.NORMAL);
         var user = new UserContext("uid-42", "INPE-001", "Doctor", "MEDECIN", List.of("MEDECIN"),
                 List.of("CHU-TARGET"), "CHU-TARGET", "g1-user-token");
 

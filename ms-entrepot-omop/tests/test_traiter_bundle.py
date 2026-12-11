@@ -167,6 +167,16 @@ def _charger(nom: str) -> dict:
         return json.load(flux)
 
 
+def _dossier_remplacable() -> dict:
+    dossier = _charger("bundle_dpi_complet.json")
+    # Le jeu de lecture tolérante contient une visite non routable. On garde
+    # son organisation isolée pour vérifier qu'elle ne bloque pas le rejeu.
+    dossier["entry"] = [
+        entree for entree in dossier["entry"] if entree["resource"]["id"] != "cons-045"
+    ]
+    return dossier
+
+
 def faux_concept(code, systeme):
     return {
         "E11.9": 1, "44054006": 2, "8867-4": 3, "85354-9": 4, "33756-8": 5,
@@ -300,9 +310,10 @@ def test_rejeu_trois_fois_memes_comptages(schema):
     with psycopg.connect(schema, autocommit=True) as conn:
         avant = _nb_journaux(conn)
         for _ in range(3):
-            resultat = tb.traiter_bundle(_charger("bundle_dpi_complet.json"), conn, "kafka",
+            resultat = tb.traiter_bundle(_dossier_remplacable(), conn, "kafka",
                                          concept_fn=faux_concept, horloge=_horloge_fixe)
             assert resultat.statut == "accepte"
+            assert resultat.nb_anomalies == 1
         assert _nb_journaux(conn) == avant + 3
 
         for region, attendu in ATTENDU.items():
@@ -368,7 +379,7 @@ def test_sans_region_patient_deja_charge(schema):
     }
     with psycopg.connect(schema, autocommit=True) as conn:
         # Chargement initial du dossier complet.
-        assert tb.traiter_bundle(_charger("bundle_dpi_complet.json"), conn, "http",
+        assert tb.traiter_bundle(_dossier_remplacable(), conn, "http",
                                  concept_fn=faux_concept, horloge=_horloge_fixe).statut == "accepte"
         avant = _comptage_toutes_regions(conn, person_id)
 
@@ -415,30 +426,54 @@ def test_echec_ecriture_rollback_et_journal_erreur(schema):
 
 
 # ---------------------------------------------------------------------------
-# 6. Échec du journal après une écriture réussie -> ErreurJournal
+# 6. Échec du journal ou de ses anomalies -> rollback du dossier
 # ---------------------------------------------------------------------------
-def test_echec_journal_apres_ecriture_reussie(schema, monkeypatch):
-    pseudo, person_id = _pseudo_et_id(INS_COMPLET)
-
-    def _journal_ko(*args, **kwargs):
-        raise RuntimeError("journal indisponible")
-
-    monkeypatch.setattr(tb, "_ecrire_journal", _journal_ko)
+@pytest.mark.parametrize("table", ["journal_ingestion", "anomalies"])
+def test_echec_journal_annule_remplacement(schema, table):
+    ins = f"INS-T22-{table}"
+    pseudo, person_id = _pseudo_et_id(ins)
+    payload = _payload_ins(_dossier_remplacable(), ins)
     with psycopg.connect(schema, autocommit=True) as conn:
-        avant = _nb_journaux(conn)
-        with pytest.raises(tb.ErreurJournal):
-            tb.traiter_bundle(_charger("bundle_dpi_complet.json"), conn, "http",
-                              concept_fn=faux_concept, horloge=_horloge_fixe)
-        assert _nb_journaux(conn) == avant  # journal non écrit
-        # Les données sont CONSERVÉES (écriture déjà validée).
-        for region, attendu in ATTENDU.items():
-            comptage = _comptage_patient(conn, region, person_id)
-            for table, nb in attendu.items():
-                assert comptage[table] == nb, (region, table)
+        assert tb.traiter_bundle(payload, conn, "http", concept_fn=faux_concept).statut == "accepte"
+        mesures = (
+            "SELECT measurement_id, value_as_number FROM region_tanger.measurement "
+            "WHERE person_id = %s ORDER BY measurement_id"
+        )
+        avant = conn.execute(mesures, (person_id,)).fetchall()
+        comptages = _comptage_toutes_regions(conn, person_id)
+        nb_anomalies = conn.execute("SELECT count(*) FROM admin.anomalies").fetchone()[0]
+        observation = next(e["resource"] for e in payload["entry"]
+                           if "valueQuantity" in e["resource"])
+        observation["valueQuantity"]["value"] = 137
+
+        # Le journal de succès et sa première anomalie sont tous deux écrits
+        # dans la transaction clinique. Si seuls les succès sont bloqués, une
+        # trace d'erreur indépendante reste possible.
+        definition = "statut <> 'accepte'" if table == "journal_ingestion" else "false"
+        conn.execute(sql.SQL("ALTER TABLE admin.{} ADD CONSTRAINT test_t22 CHECK ({}) NOT VALID")
+                     .format(sql.Identifier(table), sql.SQL(definition)))
+        try:
+            with pytest.raises(tb.ErreurJournal) as exc:
+                tb.traiter_bundle(payload, conn, "http", concept_fn=faux_concept)
+            assert isinstance(exc.value.__cause__, psycopg.errors.CheckViolation)
+            assert conn.execute(mesures, (person_id,)).fetchall() == avant
+            assert _comptage_toutes_regions(conn, person_id) == comptages
+            assert conn.execute("SELECT count(*) FROM admin.anomalies").fetchone()[0] == nb_anomalies
+            assert conn.execute(
+                "SELECT statut, erreur FROM admin.journal_ingestion WHERE pseudonyme = %s ORDER BY id",
+                (pseudo,),
+            ).fetchall() == [("accepte", None), ("erreur", "CheckViolation")]
+        finally:
+            conn.execute(sql.SQL("ALTER TABLE admin.{} DROP CONSTRAINT test_t22")
+                         .format(sql.Identifier(table)))
+
+        assert tb.traiter_bundle(payload, conn, "http", concept_fn=faux_concept).statut == "accepte"
+        assert 137 in {row[1] for row in conn.execute(mesures, (person_id,))}
+        assert _comptage_toutes_regions(conn, person_id) == comptages
 
 
 # ---------------------------------------------------------------------------
-# 6bis. Échec de l'écriture ET du journal -> ErreurJournal chaînée, sans donnée
+# 6bis. L'échec du journal d'erreur préserve la cause clinique initiale
 # ---------------------------------------------------------------------------
 def test_echec_ecriture_et_journal_chaine(schema, monkeypatch):
     ins = "INS-5B-DOUBLE-ECHEC"
@@ -451,20 +486,15 @@ def test_echec_ecriture_et_journal_chaine(schema, monkeypatch):
 
     monkeypatch.setattr(tb, "_ecrire_journal", _journal_ko)
     with psycopg.connect(schema, autocommit=True) as conn:
-        with pytest.raises(tb.ErreurJournal) as exc:
+        with pytest.raises(tb.ErreurTraitement) as exc:
             tb.traiter_bundle(payload, conn, "http", concept_fn=faux_concept,
                               horloge=_horloge_fixe)
-        assert str(exc.value) == tb._MESSAGE_JOURNAL
+        assert str(exc.value) == tb._MESSAGE_ERREUR
         assert ins not in str(exc.value)
-        # __cause__ = échec du JOURNAL (B4) ; l'erreur d'ÉCRITURE reste accessible
-        # dans la chaîne via le contexte de cette cause.
-        cause = exc.value.__cause__
-        assert isinstance(cause, RuntimeError)
-        assert "journal indisponible" in str(cause)
-        ecriture = cause.__context__
+        ecriture = exc.value.__cause__
         assert isinstance(ecriture, tb.ErreurEcriture)
-        # Aucune donnée sensible nulle part dans la chaîne d'exceptions.
-        for erreur in (exc.value, cause, ecriture):
+        assert isinstance(ecriture.__cause__, psycopg.errors.UniqueViolation)
+        for erreur in (exc.value, ecriture):
             assert ins not in (str(erreur) or "")
 
 
@@ -612,6 +642,50 @@ def test_autocommit_false_refuse_avant_ecriture(schema):
             assert _comptage_patient(conn, region, person_id)["person"] == 0, region
 
 
+def test_transaction_ouverte_refuse_avant_ecriture(schema):
+    with psycopg.connect(schema, autocommit=True) as conn, conn.transaction():
+        avant = _nb_journaux(conn)
+        with pytest.raises(ValueError, match="sans transaction ouverte"):
+            tb.traiter_bundle(_dossier_remplacable(), conn, "kafka", concept_fn=faux_concept)
+        assert _nb_journaux(conn) == avant
+
+
+def test_rejeu_apres_echec_commit_kafka(schema, monkeypatch):
+    from app import kafka_consumer
+
+    ins = "INS-T22-REJEU-OFFSET"
+    pseudo, person_id = _pseudo_et_id(ins)
+    message = type("Message", (), {
+        "value": lambda self: json.dumps(_payload_ins(_dossier_remplacable(), ins)).encode(),
+        "partition": lambda self: 0,
+        "offset": lambda self: 42,
+    })()
+    commits = []
+
+    class Consommateur:
+        def commit(self, *, message, asynchronous):
+            assert not asynchronous
+            # Connexion indépendante : le succès SQL doit déjà être visible
+            # quand le worker tente de confirmer l'offset.
+            with psycopg.connect(schema, autocommit=True) as conn:
+                assert conn.execute(
+                    "SELECT statut FROM admin.journal_ingestion WHERE pseudonyme = %s ORDER BY id DESC LIMIT 1",
+                    (pseudo,),
+                ).fetchone() == ("accepte",)
+                commits.append(_comptage_toutes_regions(conn, person_id))
+            if len(commits) == 1:
+                raise RuntimeError("Échec de confirmation Kafka")
+            return []
+
+    monkeypatch.setattr(kafka_consumer, "get_ingest_connection",
+                        lambda: psycopg.connect(schema, autocommit=True))
+    consommateur = Consommateur()
+    assert kafka_consumer.consommer_message(consommateur, None, message) == kafka_consumer.RESULTAT_ARRET
+    assert kafka_consumer.consommer_message(consommateur, None, message) == kafka_consumer.RESULTAT_POURSUIVRE
+    assert commits[0] == commits[1]
+    assert commits[1]["region_rabat"] == ATTENDU["region_rabat"]
+
+
 def test_succes_commite_journal_et_donnees(schema):
     payload = _payload_ins(_charger("bundle_dpi_complet.json"), "INS-5B-COMMIT")
     pseudo, person_id = _pseudo_et_id("INS-5B-COMMIT")
@@ -632,7 +706,7 @@ def test_succes_commite_journal_et_donnees(schema):
 
 def test_remplacement_dossier_complet_purge_region_absente(schema):
     pseudo, person_id = _pseudo_et_id(INS_COMPLET)
-    complet = _charger("bundle_dpi_complet.json")
+    complet = _dossier_remplacable()
 
     # 2e dépôt = dossier COMPLET ACTUALISÉ : plus aucune ressource de Tanger.
     ids_tanger = {"HOP-TNG-01", "cons-043", "cons-044",
@@ -664,6 +738,37 @@ def test_remplacement_dossier_complet_purge_region_absente(schema):
         # Rabat reste conforme au dossier actuel.
         for table, nb in ATTENDU["region_rabat"].items():
             assert _comptage_patient(conn, "region_rabat", person_id)[table] == nb, table
+
+
+@pytest.mark.parametrize("defaut", ("etablissement", "observation_orpheline", "entree_invalide"))
+def test_remplacement_incomplet_preserve_dossier_multiregional(schema, defaut):
+    ins = f"INS-5B-T16-{defaut}"
+    pseudo, person_id = _pseudo_et_id(ins)
+    complet = _payload_ins(_dossier_remplacable(), ins)
+    degrade = _payload_ins(complet, ins)
+    ressources = {e["resource"]["id"]: e["resource"] for e in degrade["entry"]}
+    if defaut == "etablissement":
+        ressources["HOP-TNG-01"]["identifier"][0]["value"] = "HOP-ZZZ-99"
+    elif defaut == "observation_orpheline":
+        ressources["obs-cons042-01"]["encounter"]["reference"] = "Encounter/absent"
+    else:
+        degrade["entry"].append({"resource": None})
+
+    with psycopg.connect(schema, autocommit=True) as conn:
+        premier = tb.traiter_bundle(complet, conn, "http", concept_fn=faux_concept)
+        assert premier.statut == "accepte"
+        avant = _comptage_toutes_regions(conn, person_id)
+        assert avant["region_tanger"]["visit_occurrence"] == 2
+        assert avant["region_rabat"]["visit_occurrence"] == 1
+
+        resultat = tb.traiter_bundle(degrade, conn, "kafka", concept_fn=faux_concept)
+        assert (resultat.statut, resultat.code_http) == ("rejete", 422)
+        assert resultat.inseres == resultat.supprimes == {}
+        assert _comptage_toutes_regions(conn, person_id) == avant
+        assert _dernier_journal(conn)[:4] == (
+            resultat.journal_id, "rejete", pseudo, "remplacement_incomplet",
+        )
+        assert resultat.nb_anomalies >= 1
 
 
 def test_sans_region_conserve_ressources_ecartees(schema):

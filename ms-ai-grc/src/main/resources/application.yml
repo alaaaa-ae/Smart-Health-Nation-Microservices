@@ -55,6 +55,8 @@ info:
 app:
   declaration-deadline-days: ${DECLARATION_DEADLINE_DAYS:15}
   expiry-job-cron: ${EXPIRY_JOB_CRON:0 0 * * * *}
+  integration:
+    clients: ${AI_GRC_INTEGRATION_CLIENTS:ms-macert-soc}
 docs:
   public: ${DOCS_PUBLIC:false}
 

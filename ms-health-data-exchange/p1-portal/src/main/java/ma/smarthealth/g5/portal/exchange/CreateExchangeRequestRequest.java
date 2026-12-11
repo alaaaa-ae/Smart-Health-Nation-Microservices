@@ -9,6 +9,6 @@ public record CreateExchangeRequestRequest(
         @NotBlank @Pattern(regexp = "[A-Za-z0-9._:-]{1,100}") String patientReference,
         @Pattern(regexp = "[A-Za-z0-9._:-]{1,100}") String encounterId,
         @NotBlank @Pattern(regexp = "[A-Za-z0-9._:-]{1,64}") String sourceHospitalId,
-        @NotBlank @Pattern(regexp = "[A-Z0-9_]{2,64}") String documentCategory,
+        @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{2,64}") String documentCategory,
         @NotBlank @Size(min = 10, max = 500) String reason) {
 }

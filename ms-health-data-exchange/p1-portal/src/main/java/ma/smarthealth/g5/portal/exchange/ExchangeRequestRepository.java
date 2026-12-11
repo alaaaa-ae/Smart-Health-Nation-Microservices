@@ -3,7 +3,9 @@ package ma.smarthealth.g5.portal.exchange;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -31,6 +33,12 @@ public interface ExchangeRequestRepository extends JpaRepository<ExchangeRequest
     Optional<ExchangeRequest> findByIdAndRequestingDoctorInpeAndTargetHospitalId(
             Long id, String requestingDoctorInpe, String targetHospitalId);
 
+    Optional<ExchangeRequest> findByConsentTokenHash(String consentTokenHash);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT request FROM ExchangeRequest request WHERE request.consentTokenHash = :tokenHash")
+    Optional<ExchangeRequest> findByConsentTokenHashForUpdate(@Param("tokenHash") String tokenHash);
+
     boolean existsByPatientInsAndEncounterIdAndRequestingDoctorInpeAndTargetHospitalIdAndSourceHospitalIdAndStatusIn(
             String patientIns,
             String encounterId,
@@ -41,4 +49,9 @@ public interface ExchangeRequestRepository extends JpaRepository<ExchangeRequest
 
     List<ExchangeRequest> findByStatusInAndCreatedAtBefore(
             List<ExchangeRequestStatus> statuses, LocalDateTime createdAt);
+
+    List<ExchangeRequest> findByStatusInAndAuthorizationExpiresAtBefore(
+            List<ExchangeRequestStatus> statuses, LocalDateTime expiresAt);
+
+    List<ExchangeRequest> findByConsentTokenHashIsNotNullAndConsentExpiresAtBefore(LocalDateTime expiresAt);
 }

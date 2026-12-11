@@ -3,11 +3,15 @@ interface StatusBadgeProps {
 }
 
 const GREEN = new Set(['CERTIFIED', 'MAINTAINED', 'FINALIZED', 'COMPLETED', 'REGISTERED', 'ACQUITTE']);
-const ORANGE = new Set(['SUSPENDED', 'COMPLEMENT_REQUESTED', 'CONFIRMED', 'MEDIUM', 'EN_ATTENTE', 'PRE_CLASSIFIED']);
+const ORANGE = new Set(['SUSPENDED', 'COMPLEMENT_REQUESTED', 'CONFIRMED', 'MEDIUM', 'EN_ATTENTE', 'PRE_CLASSIFIED', 'INCOMPLETE']);
 const RED = new Set(['REJECTED', 'EXPIRED', 'WITHDRAWN', 'FAILED', 'HIGH', 'ECHEC', 'ABANDONED']);
 const BLUE = new Set([
   'DRAFT',
   'SUBMITTED',
+  'ASSIGNED',
+  'CLASSIFIED',
+  'IMPACT_ANALYSIS',
+  'REQUIREMENTS_REVIEW',
   'UNDER_REVIEW',
   'IN_EVALUATION',
   'EVALUATED',
@@ -47,10 +51,16 @@ const LABELS: Record<string, string> = {
   RECERTIFICATION: 'Recertification',
   REGISTERED: 'Enregistré',
   PRE_CLASSIFIED: 'Pré-classé',
+  INCOMPLETE: 'À compléter',
+  ASSIGNED: 'Réclamé par un agent',
+  CLASSIFIED: 'Classe validée',
+  IMPACT_ANALYSIS: 'Analyse d’impact',
+  REQUIREMENTS_REVIEW: 'Vérification des exigences',
+  INCOMPLETE_DECLARATION: 'Déclaration incomplète',
+  CERTIFICATION_INVITATION: 'Invitation à la certification',
   EN_ATTENTE: 'En attente',
   ACQUITTE: 'Acquitté',
   ECHEC: 'Échec',
-  ABANDONED: 'Abandonné',
   MANUAL: 'Manuelle',
   AUTOMATED: 'Automatisée',
 };

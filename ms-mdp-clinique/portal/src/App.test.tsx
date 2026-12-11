@@ -128,14 +128,17 @@ describe('Portal Phase 4b', () => {
     const jwt = makeJwt({ sub: 'pat-001', ins: 'INS-0000000001', roles: ['PATIENT'] });
     window.history.replaceState({}, '', `/consent?token=${jwt}`);
 
-    const fetchMock = vi.fn().mockResolvedValue({
+    // GET on load answers false (nothing stored), the PUT answers true
+    const fetchMock = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => ({
       ok: true,
-      json: async () => ({ ins: 'INS-0000000001', granted: true }),
-    });
+      json: async () => ({ ins: 'INS-0000000001', granted: init?.method === 'PUT' }),
+    }));
     vi.stubGlobal('fetch', fetchMock);
 
     renderAt('/consent');
-    fireEvent.click(screen.getByLabelText('Consentement à la recherche'));
+    const toggle = screen.getByLabelText('Consentement à la recherche');
+    await waitFor(() => expect(toggle).toBeEnabled());
+    fireEvent.click(toggle);
 
     await waitFor(() =>
       expect(screen.getByText(/Consentement activé/i)).toBeInTheDocument()
@@ -147,6 +150,39 @@ describe('Portal Phase 4b', () => {
         body: JSON.stringify({ granted: true }),
       })
     );
+  });
+
+  it('shows the stored consent when the page opens', async () => {
+    const jwt = makeJwt({ sub: 'pat-001', ins: 'INS-0000000001', roles: ['PATIENT'] });
+    window.history.replaceState({}, '', `/consent?token=${jwt}`);
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ins: 'INS-0000000001', granted: true }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderAt('/consent');
+
+    await waitFor(() => expect(screen.getByLabelText('Consentement à la recherche')).toBeChecked());
+    expect(screen.getByText('Activé')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/fhir/v1/mdp/patient/INS-0000000001/research-consent',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: `Bearer ${jwt}` }),
+      })
+    );
+  });
+
+  it('keeps the toggle disabled when the stored consent cannot be read', async () => {
+    const jwt = makeJwt({ sub: 'pat-001', ins: 'INS-0000000001', roles: ['PATIENT'] });
+    window.history.replaceState({}, '', `/consent?token=${jwt}`);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503, json: async () => ({}) }));
+
+    renderAt('/consent');
+
+    await waitFor(() => expect(screen.getByText('Indisponible')).toBeInTheDocument());
+    expect(screen.getByLabelText('Consentement à la recherche')).toBeDisabled();
+    expect(screen.queryByText('Désactivé')).not.toBeInTheDocument();
   });
 
   it('shows unauthenticated notice when no token is present', () => {

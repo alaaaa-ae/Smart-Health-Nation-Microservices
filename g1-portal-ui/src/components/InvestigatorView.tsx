@@ -4,6 +4,7 @@ import {
   getSessionToken, listFraudCases, submitFraudDecision, submitFraudDemo,
   type CaseDecision, type CaseStatus, type FraudCase,
 } from '../api';
+import { demanderJeton, expiration, oublierSource, origineSelecteur, SessionExpiree, vientDuSelecteur } from '../sessionAmo';
 
 const labels: Record<CaseStatus, string> = {
   PENDING_REVIEW: 'En revue', APPROVED: 'Approuvé', REJECTED: 'Rejeté', AUTO_APPROVED: 'Approuvé automatiquement',
@@ -22,8 +23,9 @@ const risk = (dossier: FraudCase) => dossier.evaluation.scoring?.risk_score ?? d
 const couleur = (score?: number) => score == null ? 'neutral' : score < 0.4 ? 'success' : score < 0.7 ? 'warning' : 'danger';
 const message = (error: unknown) => error instanceof Error ? error.message : 'Une erreur est survenue.';
 /** space-selector-ui: it opened this tab and handed over the session. */
-const selecteur = () => new URL(import.meta.env.VITE_SPACE_SELECTOR_URL ||
-  (import.meta.env.DEV ? `${location.protocol}//${location.hostname}:5174` : location.origin));
+const selecteur = origineSelecteur;
+/** Renew the token this long before it expires. */
+const MARGE_RENOUVELLEMENT_MS = 30_000;
 
 export function InvestigatorView() {
   const [token, setToken] = useState(getSessionToken);
@@ -38,24 +40,45 @@ export function InvestigatorView() {
   const [confirmation, setConfirmation] = useState('');
   const [actualisation, setActualisation] = useState(0);
   const [deconnecte, setDeconnecte] = useState(false);
+  const [expiree, setExpiree] = useState(false);
+  const connecte = Boolean(token);
 
+  function signaler(error: unknown) {
+    if (error instanceof SessionExpiree) setExpiree(true);
+    else setErreur(message(error));
+  }
+
+  // Session handed over by the selector when this tab opens.
   useEffect(() => {
-    const origine = selecteur().origin;
-    const ouvreur: Window | null = window.opener;
-    if (!ouvreur) return;
-    function recevoir(event: MessageEvent) {
-      if (event.origin !== origine || event.source !== ouvreur || event.data?.type !== 'amo:session'
-          || typeof event.data.jeton !== 'string') return;
-      sessionStorage.setItem('token', event.data.jeton);
-      setToken(event.data.jeton);
-    }
-    window.addEventListener('message', recevoir);
-    ouvreur.postMessage('amo:session-demandee', origine);
-    return () => window.removeEventListener('message', recevoir);
+    if (!window.opener) return;
+    let actif = true;
+    void demanderJeton().then((jeton) => {
+      if (actif && jeton) setToken(jeton);
+    });
+    return () => { actif = false; };
   }, []);
 
+  // Renewal: shortly before the access token expires, ask the selector for a fresh one.
   useEffect(() => {
-    if (!token) return;
+    if (!token || !vientDuSelecteur()) return;
+    const fin = expiration(token);
+    if (!fin) return;
+    const minuteur = window.setTimeout(() => {
+      void demanderJeton().then((jeton) => {
+        if (jeton) {
+          setToken(jeton);
+          setExpiree(false);
+        } else {
+          setExpiree(true);
+        }
+      });
+    }, Math.max(fin - Date.now() - MARGE_RENOUVELLEMENT_MS, 5_000));
+    return () => window.clearTimeout(minuteur);
+  }, [token]);
+
+  // Cases: loaded once connected and on "Actualiser" (not on each token renewal).
+  useEffect(() => {
+    if (!connecte) return;
     const controle = new AbortController();
     setChargement(true);
     setErreur('');
@@ -64,12 +87,12 @@ export function InvestigatorView() {
       .catch((error) => {
         if (!controle.signal.aborted) {
           setDossiers([]);
-          setErreur(message(error));
+          signaler(error);
         }
       })
       .finally(() => { if (!controle.signal.aborted) setChargement(false); });
     return () => controle.abort();
-  }, [token, actualisation]);
+  }, [connecte, actualisation]);
 
   const liste = dossiers.filter((dossier) => filtre === 'ALL' || dossier.statut === filtre);
   const actif = liste.find((dossier) => dossier.id === selection) ?? liste[0];
@@ -102,7 +125,7 @@ export function InvestigatorView() {
       const suivants = await listFraudCases();
       setDossiers(suivants);
     } catch (error) {
-      setErreur(message(error));
+      signaler(error);
     } finally {
       setOperation(false);
     }
@@ -118,6 +141,7 @@ export function InvestigatorView() {
     if (ouvreur && !ouvreur.closed) ouvreur.postMessage('amo:deconnexion', selecteur().origin);
     sessionStorage.removeItem('token');
     localStorage.removeItem('token');
+    oublierSource();
     setToken(null);
     setDossiers([]);
     setBrouillon(undefined);
@@ -140,6 +164,9 @@ export function InvestigatorView() {
             onClick={() => setActualisation((valeur) => valeur + 1)}><RefreshCw size={16} /> Actualiser</button>
           {token && <button className="btn btn-outline" onClick={seDeconnecter}><LogOut size={16} /> Se déconnecter</button>}
         </div>
+        {expiree && !deconnecte && <p className="investigator-message" role="alert">
+          Session expirée. <a href={selecteur().href}>Rouvrir l’espace depuis le choix de l’espace</a>
+        </p>}
         {deconnecte && <p className="investigator-message" role="status">
           Vous êtes déconnecté. <a href={selecteur().href}>Retour au choix de l’espace</a>
         </p>}
@@ -149,6 +176,7 @@ export function InvestigatorView() {
             const valeur = saisie.trim();
             if (!valeur) return;
             sessionStorage.setItem('token', valeur);
+            oublierSource();
             setSaisie('');
             setToken(valeur);
             setBrouillon(undefined);

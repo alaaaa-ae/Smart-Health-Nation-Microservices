@@ -13,7 +13,12 @@ import { MyDossiersPage } from './features/certification/pages/MyDossiersPage';
 import { PublicRegistryPage } from './features/certification/pages/PublicRegistryPage';
 import { SuspensionCasesPage } from './features/certification/pages/SuspensionCasesPage';
 import { TestSetsPage } from './features/certification/pages/TestSetsPage';
-import { AiGrcPlaceholderPage } from './features/ai-grc/pages/AiGrcPlaceholderPage';
+import { AiGrcResearcherPage } from './features/ai-grc/pages/AiGrcResearcherPage';
+import { AiGrcReviewQueuePage } from './features/ai-grc/pages/AiGrcReviewQueuePage';
+import { AiGrcReviewDetailPage } from './features/ai-grc/pages/AiGrcReviewDetailPage';
+import { AiGrcRegistryPage } from './features/ai-grc/pages/AiGrcRegistryPage';
+import { AiGrcNotificationsPage } from './features/ai-grc/pages/AiGrcNotificationsPage';
+import { AuthCallbackPage } from './features/auth/pages/AuthCallbackPage';
 
 /** Signed-in users land on their task board; visitors on the public registry. */
 function StartPage() {
@@ -26,6 +31,7 @@ export function AppRoutes() {
     <AppShell>
       <Routes>
         <Route path="/" element={<StartPage />} />
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route
           path="/accueil"
           element={
@@ -113,10 +119,7 @@ export function AppRoutes() {
           path="/ai-grc/my-ais"
           element={
             <RoleGuard roles={[ROLES.CHERCHEUR]}>
-              <AiGrcPlaceholderPage
-                title="Mes systèmes d’IA"
-                description="Déclaration des systèmes d’IA et analyse d’impact."
-              />
+              <AiGrcResearcherPage />
             </RoleGuard>
           }
         />
@@ -124,12 +127,21 @@ export function AppRoutes() {
           path="/ai-grc/review"
           element={
             <RoleGuard roles={[ROLES.AGENT_AGENCE]}>
-              <AiGrcPlaceholderPage
-                title="Classification des risques"
-                description="Validation de la classe de risque des systèmes d’IA déclarés."
-              />
+              <AiGrcReviewQueuePage />
             </RoleGuard>
           }
+        />
+        <Route
+          path="/ai-grc/review/:id"
+          element={<RoleGuard roles={[ROLES.AGENT_AGENCE]}><AiGrcReviewDetailPage /></RoleGuard>}
+        />
+        <Route
+          path="/ai-grc/registry"
+          element={<RoleGuard roles={[ROLES.CHERCHEUR, ROLES.AGENT_AGENCE]}><AiGrcRegistryPage /></RoleGuard>}
+        />
+        <Route
+          path="/ai-grc/notifications"
+          element={<RoleGuard roles={[ROLES.CHERCHEUR, ROLES.AGENT_AGENCE]}><AiGrcNotificationsPage /></RoleGuard>}
         />
 
         <Route path="*" element={<StartPage />} />

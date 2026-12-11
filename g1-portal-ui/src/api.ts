@@ -6,6 +6,7 @@ import {
   MergeResponse,
   PatientCard,
 } from './types';
+import { demanderJeton, SessionExpiree, vientDuSelecteur } from './sessionAmo';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '';
 
@@ -64,10 +65,17 @@ const CASES = '/api/v1/fraud/cases';
 async function fraudRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getSessionToken();
   if (!token) throw new Error('Connectez-vous avec un jeton AMO valide.');
-  const response = await fetch(`${API_BASE}${path}`, {
+  const envoyer = (jeton: string) => fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jeton}` },
   });
+  let response = await envoyer(token);
+  if (response.status === 401 && vientDuSelecteur()) {
+    // expired token: ask the selector for a fresh one, then retry once
+    const nouveau = await demanderJeton();
+    if (!nouveau) throw new SessionExpiree();
+    response = await envoyer(nouveau);
+  }
   if (response.status === 401) throw new Error('Session expirée ou jeton invalide.');
   if (response.status === 403) throw new Error('Un compte Inspecteur AMO est requis.');
   const body = await response.json().catch(() => null);

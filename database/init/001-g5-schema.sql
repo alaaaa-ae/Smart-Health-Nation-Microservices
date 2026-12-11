@@ -5,7 +5,7 @@
 -- G4 reste proprietaire du DPI : pas de table patients / encounters / prescriptions.
 -- G1 reste proprietaire de la facturation officielle ; le snapshot de facture G5
 -- est ajoute a discharge_db par la migration versionnee du service.
--- G5 ne gere pas le registre des consentements de recherche.
+-- Les consentements de partage interhospitalier sont liés aux demandes Exchange.
 -- Toutes les dates/heure applicatives sont stockees en UTC.
 -- Ne pas utiliser ce script en production sans revue et migrations versionnees.
 -- ============================================================================
@@ -34,6 +34,13 @@ CREATE TABLE IF NOT EXISTS exchange_requests (
     target_hospital_id       VARCHAR(64) NOT NULL,
     document_reference       VARCHAR(255) NULL,
     reason                   VARCHAR(500) NOT NULL,
+    request_mode             VARCHAR(20) NOT NULL DEFAULT 'NORMAL',
+    document_category        VARCHAR(64) NOT NULL,
+    consent_token_hash       CHAR(64) NULL,
+    consent_expires_at        DATETIME(3) NULL,
+    consent_decided_at        DATETIME(3) NULL,
+    authorization_expires_at DATETIME(3) NULL,
+    email_delivery_status    VARCHAR(20) NOT NULL DEFAULT 'NOT_REQUIRED',
     status                   ENUM(
                                  'PENDING',
                                  'AWAITING_AUTHORIZATION',
@@ -49,7 +56,10 @@ CREATE TABLE IF NOT EXISTS exchange_requests (
     PRIMARY KEY (id),
     INDEX idx_exchange_patient (patient_ins),
     INDEX idx_exchange_doctor_hospital (requesting_doctor_inpe, target_hospital_id, status),
-    INDEX idx_exchange_status_created (status, created_at)
+    INDEX idx_exchange_status_created (status, created_at),
+    UNIQUE INDEX uq_exchange_consent_token (consent_token_hash),
+    INDEX idx_exchange_consent_expiry (status, consent_expires_at),
+    INDEX idx_exchange_authorization_expiry (status, authorization_expires_at)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS exchange_request_events (

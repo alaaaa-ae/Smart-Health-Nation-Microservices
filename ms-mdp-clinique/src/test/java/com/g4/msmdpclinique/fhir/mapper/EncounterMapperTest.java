@@ -105,6 +105,8 @@ class EncounterMapperTest {
         assertThat(fhir.serviceProvider().reference()).isEqualTo("Organization/CHU-RAB-01");
         assertThat(fhir.participant()).hasSize(1);
         assertThat(fhir.participant().get(0).individual().reference()).isEqualTo("Practitioner/INPE-000001");
+        assertThat(fhir.participant().get(0).individual().identifier())
+                .isEqualTo(new FhirEncounter.Identifier("urn:ma:inpe", "INPE-000001"));
         assertThat(fhir.period().start()).isEqualTo("2026-11-20T08:00:00Z");
         assertThat(fhir.period().end()).isEqualTo("2026-11-20T08:25:00Z");
         assertThat(fhir.reasonCode().get(0).text()).isEqualTo("Contrôle de la tension artérielle");

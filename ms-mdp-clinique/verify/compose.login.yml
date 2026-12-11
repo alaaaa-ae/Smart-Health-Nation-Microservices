@@ -1,0 +1,65 @@
+# Override of compose.yml for the browser login rehearsal: adds the real api-gateway (+ Redis) and the
+# BUILT portal container. G1's services are configured only through environment settings. Dev secrets,
+# tmpfs only. Project name: g4-login.
+#
+#   docker compose -p g4-login -f compose.yml -f compose.login.yml up -d --build
+#   node login.mjs
+#   docker compose -p g4-login -f compose.yml -f compose.login.yml down
+#
+# portal.lan and gateway.lan exist only inside the Chrome that login.mjs starts (mapped to 127.0.0.1),
+# so the browser is on a plain-http, non-localhost origin, as on the deployment LAN.
+services:
+  ms-identite-ins:
+    environment:
+      # As deployed: the issuer is the gateway's public URL.
+      IDENTITY_ISSUER: http://gateway.lan:8080
+      # Lets the rehearsal be rerun on the same stack without waiting for a new code.
+      OTP_RESEND_COOLDOWN: 1s
+      # Registers mdp-portal (public client, PKCE) next to G1's own clients. The access token lives
+      # 70 s so the portal, which renews 60 s before expiry, renews about every 10 s.
+      SPRING_APPLICATION_JSON: >-
+        {"identity":{"frontend-clients":{"mdp-portal":{
+        "client-id":"mdp-portal",
+        "redirect-uris":["http://portal.lan:5174/auth/callback"],
+        "post-logout-redirect-uris":["http://portal.lan:5174/"],
+        "access-token-ttl":"70s","refresh-token-ttl":"8h"}}}}
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    tmpfs: [/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+  api-gateway:
+    build: ../../api-gateway
+    image: g4-verify-api-gateway
+    environment:
+      EUREKA_CLIENT_ENABLED: "false"
+      IDENTITY_SERVICE_URI: http://ms-identite-ins:8001
+      IDENTITY_ISSUER: http://gateway.lan:8080
+      IDENTITY_JWK_SET_URI: http://ms-identite-ins:8001/oauth2/jwks
+      JWT_AUDIENCE: platform-api
+      REDIS_HOST: redis
+      CORS_ALLOWED_ORIGINS: http://portal.lan:5174
+      # Callers whose requests get X-Forwarded-Host, so identity redirects to the gateway and not to
+      # itself. Under Docker the browser arrives from a private bridge address.
+      GATEWAY_TRUSTED_PROXIES: '10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|127\.0\.0\.1'
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      redis: {condition: service_healthy}
+      ms-identite-ins: {condition: service_started}
+  ms-mdp-clinique:
+    environment:
+      IDENTITY_ISSUER: http://gateway.lan:8080
+  portal:
+    build:
+      context: ../portal
+      args:
+        VITE_OIDC_AUTHORITY: http://gateway.lan:8080
+        VITE_OIDC_CLIENT_ID: mdp-portal
+        VITE_OIDC_SCOPE: openid profile
+    image: g4-verify-portal
+    ports: ["127.0.0.1:5174:80"]
+    depends_on:
+      ms-mdp-clinique: {condition: service_started}

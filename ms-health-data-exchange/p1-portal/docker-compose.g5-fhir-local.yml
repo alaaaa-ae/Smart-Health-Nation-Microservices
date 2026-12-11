@@ -1,0 +1,27 @@
+# Overlay for the isolated G5 stack: real G1 OIDC and real G4 FHIR on fictional G4 seed data.
+# Use together with docker-compose.g5-local.yml. Keeps the same G5 MySQL volume and Mailpit.
+services:
+  mysql:
+    ports:
+      - "127.0.0.1:${G5_FHIR_MYSQL_PORT:-3308}:3306"
+
+  portal:
+    environment:
+      APP_AUTH_MODE: oidc
+      APP_G4_MODE: fhir
+      APP_EXCHANGE_CONSENT_ENABLED: "true"
+      APP_EXCHANGE_EMERGENCY_ENABLED: ${APP_EXCHANGE_EMERGENCY_ENABLED:-true}
+      APP_G4_EMERGENCY_SUPPORTED: ${APP_G4_EMERGENCY_SUPPORTED:-true}
+      G1_ISSUER_URI: http://localhost:8001
+      G1_JWKS_URI: http://host.docker.internal:8001/oauth2/jwks
+      G1_AUDIENCE: platform-api
+      G1_AUTHORIZATION_ENDPOINT: http://localhost:8001/oauth2/authorize
+      G1_TOKEN_ENDPOINT: http://host.docker.internal:8001/oauth2/token
+      G1_REVOCATION_ENDPOINT: http://host.docker.internal:8001/oauth2/revoke
+      G1_CLIENT_ID: ${G1_CLIENT_ID:-g1-portal}
+      G1_REDIRECT_URI: http://localhost:${G5_PORTAL_PORT:-8013}/oauth2/callback
+      G4_BASE_URL: http://host.docker.internal:8012/fhir/v1/mdp
+      # G4's fictional seed contains docs for CHU-RAB-01. The authenticated doctor must
+      # select a different active establishment in G1 for this inter-hospital request.
+      APP_EXCHANGE_HOSPITAL_IDS: ${G5_FHIR_SOURCE_HOSPITAL_IDS:-CHU-RAB-01}
+      APP_EXCHANGE_DOCUMENT_CATEGORIES: ${G5_FHIR_DOCUMENT_CATEGORIES:-lab_report,imaging,ordonnance_pdf,compte_rendu_pdf,other}

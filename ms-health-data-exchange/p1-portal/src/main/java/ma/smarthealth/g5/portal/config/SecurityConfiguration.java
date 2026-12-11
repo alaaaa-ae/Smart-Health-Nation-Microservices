@@ -120,6 +120,7 @@ public class SecurityConfiguration {
                                 "/api/v1/auth/config", "/favicon.ico").permitAll()
                         .requestMatchers("/api/v1/auth/mock-login").permitAll()
                         .requestMatchers("/api/v1/auth/oidc/token", "/api/v1/auth/oidc/refresh", "/api/v1/auth/oidc/logout", "/oauth2/callback").permitAll()
+                        .requestMatchers("/consent/**", "/api/v1/public/consent/**").permitAll()
                         .requestMatchers("/api/v1/auth/me").authenticated()
                         .requestMatchers("/api/v1/scribe/**", "/api/v1/discharge/**").hasRole("MEDECIN")
                         .requestMatchers("/api/reception/**").hasRole("RECEPTIONNISTE")

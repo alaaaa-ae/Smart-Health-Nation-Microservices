@@ -20,6 +20,7 @@ import java.time.Instant;
 public interface AiSystemRepository extends JpaRepository<AiSystemEntity, UUID> {
     Page<AiSystemEntity> findAllByOwnerUidOrderByDeclaredAtDesc(String ownerUid, Pageable pageable);
     Page<AiSystemEntity> findAllByStatusOrderByDeclaredAtAsc(AiSystemStatus status, Pageable pageable);
+    Page<AiSystemEntity> findAllByStatusOrderByRegisteredAtDesc(AiSystemStatus status, Pageable pageable);
     Page<AiSystemEntity> findAllByStatusIn(java.util.Collection<AiSystemStatus> statuses, Pageable pageable);
     Page<AiSystemEntity> findAllByStatusAndAssignedAgentUid(AiSystemStatus status, String assignedAgentUid, Pageable pageable);
     Page<AiSystemEntity> findAllByStatus(AiSystemStatus status, Pageable pageable);

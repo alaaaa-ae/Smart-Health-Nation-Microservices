@@ -1,0 +1,28 @@
+# Override of compose.yml + compose.login.yml: adds G1's space-selector-ui, BUILT unchanged, so that its
+# « Mon dossier médical » link can be followed to our portal. G1's code is configured only through build
+# arguments and environment settings. Project name: g4-login.
+#
+#   docker compose -p g4-login -f compose.yml -f compose.login.yml -f compose.selector.yml up -d --build
+#   node selector-login.mjs
+#   docker compose -p g4-login -f compose.yml -f compose.login.yml -f compose.selector.yml down
+#
+# The selector's own dev and preview servers use port 5174, as our portal does: here it is published on 5173.
+services:
+  ms-identite-ins:
+    environment:
+      # The selector's login client (g1-portal), with its address in this stack.
+      G1_PORTAL_REDIRECT_URIS: http://selector.lan:5173/auth/callback
+      G1_PORTAL_POST_LOGOUT_REDIRECT_URIS: http://selector.lan:5173/
+      # Short, like mdp-portal's, so that the selector renews within seconds and shows whether it still can.
+      G1_PORTAL_ACCESS_TOKEN_TTL: 70s
+  api-gateway:
+    environment:
+      CORS_ALLOWED_ORIGINS: http://portal.lan:5174,http://selector.lan:5173
+  selector:
+    build:
+      context: ../../space-selector-ui
+      args:
+        VITE_GATEWAY_URL: http://gateway.lan:8080
+        VITE_MDP_PORTAL_URL: http://portal.lan:5174/
+    image: g4-verify-selector
+    ports: ["127.0.0.1:5173:80"]

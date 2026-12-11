@@ -1,0 +1,25 @@
+# Adds G5's real ms-health-data-exchange to compose.yml. Their code and Dockerfile, built unchanged, from their
+# folder. APP_G4_MODE=fhir replaces its mocks with calls to us, with the user's real ms-identite-ins token.
+# Its exchange_db lives on the identity stack's MySQL, created by G5's own local setup script. No Scribe, no portal.
+services:
+  mysql:
+    volumes:
+      - ../../ms-health-data-exchange/p1-portal/sql/local-g5-setup.sql:/docker-entrypoint-initdb.d/g5-exchange.sql:ro
+  hde:
+    build: ../../ms-health-data-exchange/p1-portal
+    image: g4-verify-ms-health-data-exchange
+    environment:
+      APP_AUTH_MODE: oidc
+      APP_G4_MODE: fhir
+      G4_BASE_URL: http://ms-mdp-clinique:8012/fhir/v1/mdp
+      G1_ISSUER_URI: http://ms-identite-ins:8001
+      G1_JWKS_URI: http://ms-identite-ins:8001/oauth2/jwks
+      G1_AUDIENCE: platform-api
+      DATABASE_URL: "jdbc:mysql://mysql:3306/exchange_db?useUnicode=true&serverTimezone=UTC"
+      DATABASE_USERNAME: root
+      DATABASE_PASSWORD: root-dev-only
+    ports: ["127.0.0.1:8013:8013"]
+    depends_on:
+      mysql: {condition: service_healthy}
+      ms-identite-ins: {condition: service_started}
+      ms-mdp-clinique: {condition: service_started}
