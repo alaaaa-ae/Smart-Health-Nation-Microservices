@@ -94,11 +94,8 @@ Volume des fichiers :
 | `drugs.csv` | 7 210 | 20 867 | 13 373 | 284 | 0 |
 
 **Nettoyage** (`dedupliquer`, `vider_date_fin`) : suppression des doublons exacts ; suppression des dates incohérentes (fin < début) ; aucune valeur manquante n'est imputée.
-
-**Signalements `measurements.csv`** (colonne à `1`, ligne non supprimée) :
-`valeur_hors_bornes = 3` (LDL `18262-6` : 9,73 / 9,74 ; HDL `2085-9` : 4,98), `unite_inattendue = 476` (débit de filtration `33914-3` avec unité `mL/min` au lieu de `mL/min/{1.73_m2}`).
-
-**à vérifier** : les compteurs d'exclusion `exclu_avant` (658) et `exclu_suivi` (76), soit 1 107 diagnostics éligibles, proviennent de la sortie console du script et ne sont pas reconstituables depuis les CSV seuls.
+ 
+**Signalements `measurements.csv`** (colonne à `1`, ligne non supprimée) : `valeur_hors_bornes = 3` (LDL `18262-6` : 9,73 / 9,74 ; HDL `2085-9` : 4,98), `unite_inattendue = 476` (débit de filtration `33914-3` avec unité `mL/min` au lieu de `mL/min/{1.73_m2}`).
 
 ## 5. Utiliser les CSV sans base (pour M2)
 
