@@ -28,7 +28,6 @@ Items noted for later (`implementation-plan.md` §11, rule 6).
 |---|---|
 | G5 | Make `eventId` unique; turn the publisher on (`DISCHARGE_KAFKA_ENABLED`) on the deployment; close the stay at discharge |
 | G2 | Nothing blocking. When convenient: remove the second `fhir` in the prescriptions URL, so that we can drop our second route (Topic C) |
-| Whoever runs the Kafka broker (`scripts/create-kafka-topics.sh`) | Create the two dispensation topics and their `.dlq`: the script only creates the old `g2.dispensation.completed` (Topic C) |
 | G1 | SMTP on the server, so patients receive their login code |
 | S1 | The registry (`GET /api/v1/ai-grc/registry`) answers 500 when the search is empty: `cast(:q as string)` in `AiSystemRepository.searchRegistry` |
 | S2 | The upload field on the dossier page lists TXT and MD, which the service refuses, and leaves out DOCX and ZIP |
@@ -116,7 +115,6 @@ Seen in `main` `eb0fe1f` (2026-12-10), not run. It simulates us by default (`USE
 **G2's prescription read: we answer it where they ask.** Their path is `/fhir/v1/mdp/fhir/MedicationRequest`, a constant (`DispensationClients.FHIR_PATH`); we serve that second path too, with the same permissions and audit as ours. Drop it once they remove the second `fhir`.
 
 **Left, not ours:**
-- The broker creates no topic by itself, and `scripts/create-kafka-topics.sh` creates only `g2.dispensation.completed`: the two sector topics and their `.dlq` (same partition count) are missing from the deployment.
 - The root compose sets `PHARMACY_DISPENSATION_TOPIC`, which G2's code does not read (harmless: its defaults are the two names above).
 - `ms-facturation-amo` (G1) is listed as a consumer of Topic C: it should be told the topics are now two.
 

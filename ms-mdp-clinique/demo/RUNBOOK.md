@@ -181,8 +181,6 @@ their code only.
 
 - **G2:** nothing blocking. When convenient, remove the second `fhir` in `/fhir/v1/mdp/fhir/...`
   (`DispensationClients.FHIR_PATH`), so that we can drop our second route.
-- **Whoever runs the Kafka broker:** add `g2.dispensation.private.completed` and `g4.dispensation.public.completed`
-  to `scripts/create-kafka-topics.sh` (it creates only the old single topic).
 - **S1 (`ms-ai-grc`):** the registry (`GET /api/v1/ai-grc/registry`) answers 500 whenever the search box is empty
   (`lower(bytea) does not exist`): in `AiSystemRepository.searchRegistry`, write `cast(:q as string)` for `:q`.
 - **G5:** fix the mis-encoded title; make `eventId` unique; turn the publisher on for the deployment; close the stay
