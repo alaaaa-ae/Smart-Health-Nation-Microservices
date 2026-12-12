@@ -5,6 +5,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI
 
 from app.config import get_collecte_intervalle_min, get_sources_stats
+from app.eureka_client import maintenir_inscription_eureka
 from app.routers.ingest import router as ingest_router
 from app.routers.quality import router as quality_router
 from app.routers.supervision import router as supervision_router
@@ -29,26 +30,27 @@ def _executer_collecte_securisee() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    scheduler: BackgroundScheduler | None = None
-    if get_sources_stats():
-        scheduler = BackgroundScheduler()
-        scheduler.add_job(
-            _executer_collecte_securisee,
-            trigger="interval",
-            minutes=get_collecte_intervalle_min(),
-            id="collecte_periodique",
-            max_instances=1,
-            coalesce=True,
-        )
-        scheduler.start()
-        logger.info("Planificateur de collecte démarré (intervalle: %d min).", get_collecte_intervalle_min())
-    app.state.scheduler = scheduler
-    try:
-        yield
-    finally:
-        if scheduler is not None:
-            scheduler.shutdown(wait=False)
-            logger.info("Planificateur de collecte arrêté.")
+    async with maintenir_inscription_eureka():
+        scheduler: BackgroundScheduler | None = None
+        if get_sources_stats():
+            scheduler = BackgroundScheduler()
+            scheduler.add_job(
+                _executer_collecte_securisee,
+                trigger="interval",
+                minutes=get_collecte_intervalle_min(),
+                id="collecte_periodique",
+                max_instances=1,
+                coalesce=True,
+            )
+            scheduler.start()
+            logger.info("Planificateur de collecte démarré (intervalle: %d min).", get_collecte_intervalle_min())
+        app.state.scheduler = scheduler
+        try:
+            yield
+        finally:
+            if scheduler is not None:
+                scheduler.shutdown(wait=False)
+                logger.info("Planificateur de collecte arrêté.")
 
 
 app = FastAPI(title="ms-entrepot-omop", lifespan=lifespan)
