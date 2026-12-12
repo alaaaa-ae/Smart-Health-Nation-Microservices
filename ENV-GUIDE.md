@@ -105,7 +105,21 @@ G1's own LXC (`172.16.1.221`) runs two Compose files from the repository root:
 | `deploy-compose.g1-frontends.yml` | space-selector-ui, g1-portal-ui, admin-ui (static files served by nginx; the portal forwards `/api/` to the gateway) | 5174, 5173, 5178 |
 | `deploy-compose.g1-backends.yml` | ms-facturation-amo and ms-ia-fraude, each with its PostgreSQL (not published); optional fraud Kafka worker (`--profile kafka`) | 8002, 8003 |
 
-Each one: `docker compose -f <file> up -d --build`. The backends default to the plan's control-plane addresses (registry, identity, gateway issuer, Kafka) and advertise `172.16.1.221` to Eureka; set their database passwords (`FACTURATION_DB_PASSWORD`, `FRAUDE_POSTGRES_PASSWORD`) before the first start. The frontends' addresses are baked in when their images are built: after changing one (`G1_HOST`, `GATEWAY_URL`), build again.
+Every address defaults to the deployment plan. On the G1 LXC, from the repository root, after the control plane is up:
+
+```bash
+cp deploy-g1.env.example .env      # then fill FACTURATION_DB_PASSWORD and FRAUDE_POSTGRES_PASSWORD
+docker compose -f deploy-compose.g1-backends.yml up -d --build
+docker compose -f deploy-compose.g1-frontends.yml up -d --build
+```
+
+- **The root `.env` comes from `deploy-g1.env.example`, never from the root `.env.example`.** Compose reads the root `.env` automatically. The root `.env.example` is for the local all-in-one `docker-compose.yml`, and its `IDENTITY_ISSUER` / `EUREKA_URL` / `KAFKA_BOOTSTRAP_SERVERS` would replace the plan addresses: tokens would be rejected and Eureka unreachable, with no clear error.
+- **Database passwords:** set both before the first start. Each database keeps the password it was created with.
+- **Frontends have no `.env` of their own.** Their `VITE_*` values are build args, filled in by `deploy-compose.g1-frontends.yml` from `G1_HOST`, `GATEWAY_URL` and the partner URLs (plan addresses by default), and baked into the JavaScript when the image is built. After changing one, build again (`up -d --build`). Only g1-portal-ui also reads `GATEWAY_URL` at run time, for its nginx `/api/` proxy.
+- **Checks:**
+  - `http://172.16.1.241:8761` lists `MS-FACTURATION-AMO` and `MS-IA-FRAUDE` at `172.16.1.221`;
+  - `http://172.16.1.221:8002/actuator/health` and `http://172.16.1.221:8003/health` answer `UP`;
+  - `http://172.16.1.221:5174` shows the login button.
 
 Each LXC runs `setup-env.sh` itself: no secret has to be copied between LXCs (the identity secrets and keystore are only used on `.243`, the gateway only needs its own Redis password, the registry has none). Then check, in this order:
 

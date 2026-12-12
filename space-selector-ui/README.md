@@ -21,7 +21,12 @@ To work on the design without the backend: `VITE_USE_MOCK_TOKEN=true npm run dev
 | `VITE_GATEWAY_URL` | same host as the page, port `8080` | Public URL of the platform (api-gateway) |
 | `VITE_OIDC_CLIENT_ID` | `g1-portal` | Login client in ms-identite-ins |
 | `VITE_G1_PORTAL_URL` | dev: same host, port `5173` | g1-portal-ui (Inspecteur AMO space) |
+| `VITE_G1_ADMIN_URL` | `http://172.16.1.221:5178` (dev: same host, `5178`) | admin-ui, the SUPER_ADMIN "Gestion des comptes" tile |
+| `VITE_RECHERCHE_UI_URL` | `http://172.16.1.223:5177` (dev: same host, `5177`) | G3 recherche-ui, the Chercheur / Comité tiles |
+| `VITE_PHARMACY_SENTINEL_URL`, `VITE_SUPERVISION_URL`, `VITE_MACERT_SOC_URL`, `VITE_MDP_PORTAL_URL`, `VITE_G5_PORTAL_URL` | the plan's addresses | Other groups' frontends (plain links, new tab) |
 | `VITE_USE_MOCK_TOKEN` | `false` | See above |
+
+These are build-time values (no `.env` in the container): in Docker they come from `deploy-compose.g1-frontends.yml`, see ENV-GUIDE.md.
 
 On the identity side (ms-identite-ins `.env`), the selector's URLs must be registered exactly:
 `G1_PORTAL_REDIRECT_URIS=http://<selector host>/auth/callback` and `G1_PORTAL_POST_LOGOUT_REDIRECT_URIS=http://<selector host>/`. The selector's origin must also be in the gateway's `CORS_ALLOWED_ORIGINS`.

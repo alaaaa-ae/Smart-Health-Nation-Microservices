@@ -5,9 +5,10 @@
 #
 #   docker compose -f deploy-compose.g1-frontends.yml up -d --build
 #
-# Addresses default to the shared deployment plan; override any of them in the shell or in a .env
-# file next to this one (G1_HOST, GATEWAY_URL). The frontends' VITE_* values are baked in at build
-# time: after changing one, rebuild (up -d --build).
+# No .env per frontend: the VITE_* values below are build args, baked into the JavaScript at build time
+# (after changing one, rebuild: up -d --build). They default to the shared deployment plan; override
+# G1_HOST, GATEWAY_URL or a partner URL in the shell or in the root .env (template: deploy-g1.env.example,
+# never the root .env.example).
 
 name: g1
 

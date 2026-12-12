@@ -7,9 +7,11 @@
 #   docker compose -f deploy-compose.g1-backends.yml up -d --build
 #   docker compose -f deploy-compose.g1-backends.yml --profile kafka up -d --build   # + fraud Kafka worker
 #
-# Settings: the shell or a .env next to this file (read by compose for the ${...} below);
-# ms-facturation-amo/.env is also passed to that container if present. Set FACTURATION_DB_PASSWORD and
-# FRAUDE_POSTGRES_PASSWORD before the first start: each database keeps the password it was created with.
+# Settings: cp deploy-g1.env.example .env (repository root), then set FACTURATION_DB_PASSWORD and
+# FRAUDE_POSTGRES_PASSWORD before the first start (each database keeps the password it was created with).
+# Never use the root .env.example for this: its IDENTITY_ISSUER / EUREKA_URL / KAFKA_BOOTSTRAP_SERVERS are
+# for the local all-in-one docker-compose.yml and would replace the plan addresses below.
+# ms-facturation-amo/.env is also passed to that container if present.
 # Same LXC: deploy-compose.g1-frontends.yml (frontends). Control plane: deploy-compose.control.yml.
 
 name: g1-backends
