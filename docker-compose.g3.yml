@@ -1,0 +1,323 @@
+# =============================================================================
+# Groupe 3 — Health Data Hub : pile G3 autonome
+# =============================================================================
+# Démarre UNIQUEMENT les 3 services de G3 et leurs dépendances :
+#   ms-entrepot-omop (+ son worker Kafka)   -> API d'ingestion FHIR R4 (8006)
+#   ms-recherche                            -> application chercheur (8007)
+#   ms-ia-complications                     -> modèle de risque (8008)
+#   data-hub-postgres                       -> entrepôt OMOP
+#   recherche-postgres                      -> base dédiée ms-recherche
+#   kafka + kafka-entrepot-omop-init        -> topic d'ingestion + DLQ
+#   service-registry                        -> registre Eureka
+#
+# Utilisation, depuis la racine du dépôt :
+#   docker compose -f docker-compose.g3.yml up -d --build
+#   docker compose -f docker-compose.g3.yml ps
+#   docker compose -f docker-compose.g3.yml logs -f ms-ia-complications
+#   docker compose -f docker-compose.g3.yml down
+#
+# Ce fichier partage le projet Compose « health-data-hub », le réseau
+# smart-health-net et les volumes nommés avec docker-compose.yml : les
+# conteneurs et les données déjà initialisées (entrepôt OMOP seedé) sont donc
+# réutilisés tels quels, sans recréer de volume vide.
+#
+# Si la pile plateforme (docker-compose.yml) tourne déjà, Compose signale les
+# conteneurs « orphelins » des autres groupes : c'est un avertissement sans
+# effet. Ne JAMAIS lancer ce fichier avec --remove-orphans.
+#
+# Dépendances externes, non démarrées ici :
+#   - ms-identite-ins / api-gateway (G1) : jettons JWT RS256 (JWKS) et sources
+#     HTTP de supervision ; sans G1, les endpoints métier répondent 401.
+#   - ms-ia-fraude (G1) : source déclarée dans DATA_HUB_SOURCES_STATS.
+# =============================================================================
+
+name: health-data-hub
+
+# Groupe 3 : entrée commune API + worker Kafka du microservice OMOP (même image).
+x-entrepot-runtime: &entrepot-runtime
+  image: health-data-hub/ms-entrepot-omop:local
+  build: ./ms-entrepot-omop
+
+services:
+  # Registre Netflix Eureka : les trois services G3 s'y enregistrent, la
+  # gateway y résout ses routes lb://<service-name>.
+  service-registry:
+    build: ./service-registry
+    container_name: service-registry
+    ports:
+      - "8761:8761"
+    restart: unless-stopped
+    networks:
+      - smart-health-net
+
+  kafka:
+    image: apache/kafka:4.4.0
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+      # Alignement explicite de la taille max des messages avec KAFKA_MAX_MESSAGE_BYTES
+      # (consommateur ET producteur DLQ de ms-entrepot-omop utilisent la même valeur).
+      KAFKA_MESSAGE_MAX_BYTES: "${KAFKA_MAX_MESSAGE_BYTES:-1048576}"
+      KAFKA_REPLICA_FETCH_MAX_BYTES: "${KAFKA_MAX_MESSAGE_BYTES:-1048576}"
+    volumes:
+      - kafka-broker-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 5s
+      timeout: 8s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - smart-health-net
+
+  # Initialisation des topics Kafka du microservice OMOP : topic d'ingestion et DLQ.
+  # Service indépendant, idempotent grâce à --if-not-exists.
+  kafka-entrepot-omop-init:
+    image: apache/kafka:4.4.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_TOPIC_INGEST: ${KAFKA_TOPIC_INGEST:-g4.dossier.research-consented}
+      KAFKA_TOPIC_DLQ: ${KAFKA_TOPIC_DLQ:-g4.dossier.research-consented.dlq}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for topic in "$$KAFKA_TOPIC_INGEST" "$$KAFKA_TOPIC_DLQ"; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+    networks:
+      - smart-health-net
+
+  # Entrepôt OMOP. Le schéma (5 tables x 3 schémas régionaux), vocab, admin,
+  # dwh, recherche_vues et les rôles en lecture seule ne sont créés qu'au
+  # premier démarrage, sur un volume vide.
+  data-hub-postgres:
+    image: postgres:16
+    container_name: data-hub-postgres
+    environment:
+      POSTGRES_USER: ${DATA_HUB_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${DATA_HUB_POSTGRES_PASSWORD}
+      POSTGRES_DB: ${DATA_HUB_POSTGRES_DB}
+      # Mot de passe du rôle collecte_hdh (supervision : schémas dwh et admin).
+      COLLECTE_HDH_PASSWORD: ${DATA_HUB_COLLECTE_PASSWORD}
+      # Mot de passe du rôle ms_recherche_ro (lecture seule des vues recherche_vues).
+      RECHERCHE_RO_PASSWORD: ${DATA_HUB_RECHERCHE_RO_PASSWORD}
+      # Mots de passe des rôles en lecture seule : entrepot_readonly (ms-ia-complications
+      # historique) et complications_ro (ms-ia-complications, vues recherche_vues).
+      PGOPTIONS: "-c app.readonly_password=${DATA_HUB_READONLY_PASSWORD:-change_me_readonly} -c app.complications_ro_password=${DATA_HUB_COMPLICATIONS_READONLY_PASSWORD:-change_me_readonly}"
+    # Port publié pour le développement local uniquement : à retirer en production.
+    ports:
+      - "${DATA_HUB_POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - data-hub-pgdata:/var/lib/postgresql/data
+      # Scripts d'initialisation, exécutés dans l'ordre de leur nom
+      # (00 -> 01 -> 02 -> 10 -> 20 -> 30), sur un volume vide. Le 30_ est
+      # indispensable : le rôle complications_ro doit être créé APRÈS le
+      # schéma recherche_vues (10_) pour en recevoir le SELECT.
+      - ./ms-entrepot-omop/db/omop_schema.sql:/docker-entrypoint-initdb.d/00_omop_schema.sql:ro
+      - ./ms-entrepot-omop/db/01_supervision_dwh.sh:/docker-entrypoint-initdb.d/01_supervision_dwh.sh:ro
+      - ./ms-entrepot-omop/db/02_roles_readonly.sql:/docker-entrypoint-initdb.d/02_roles_readonly.sql:ro
+      - ./ms-entrepot-omop/db/init/10_recherche_vues.sh:/docker-entrypoint-initdb.d/10_recherche_vues.sh:ro
+      - ./ms-entrepot-omop/db/migrations/004_analytics.sql:/docker-entrypoint-initdb.d/20_analytics.sql:ro
+      - ./ms-ia-complications/db/01_roles_readonly.sql:/docker-entrypoint-initdb.d/30_complications_ro.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - smart-health-net
+
+  ms-entrepot-omop:
+    <<: *entrepot-runtime
+    container_name: ms-entrepot-omop
+    ports:
+      - "${MS_ENTREPOT_OMOP_PORT:-8006}:8006"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: ${DATA_HUB_DATABASE_URL}
+      COLLECTE_DATABASE_URL: postgresql://collecte_hdh:${DATA_HUB_COLLECTE_PASSWORD}@data-hub-postgres:5432/${DATA_HUB_POSTGRES_DB}
+      PSEUDONYM_KEY: ${DATA_HUB_PSEUDONYM_KEY}
+      INS_FHIR_SYSTEM: ${DATA_HUB_INS_FHIR_SYSTEM:-urn:ma:ins}
+      SOURCES_STATS: ${DATA_HUB_SOURCES_STATS:-}
+      # Depuis le conteneur, la gateway est joignable via host.docker.internal.
+      HUB_TOKEN_URL: ${DATA_HUB_HUB_TOKEN_URL:-http://host.docker.internal:8080/oauth2/token}
+      HUB_CLIENT_ID: ${DATA_HUB_HUB_CLIENT_ID:-}
+      HUB_CLIENT_SECRET: ${DATA_HUB_HUB_CLIENT_SECRET:-}
+      STATS_SCOPE: ${DATA_HUB_STATS_SCOPE:-stats.read}
+      # Validation JWT RS256 (contrats G1 ms-identite-ins) : variable G3 dédiée
+      # (ne pas hériter du 8080 de ms-ia-fraude).
+      IDENTITY_ISSUER: ${DATA_HUB_IDENTITY_ISSUER:-http://localhost:8001}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8080/oauth2/jwks}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+      ROLES_CLAIM: ${ROLES_CLAIM:-roles}
+      ROLE_SUPERVISION: ${ROLE_SUPERVISION:-SUPER_ADMIN}
+      COLLECTE_TIMEOUT_CONNEXION_S: ${DATA_HUB_COLLECTE_TIMEOUT_CONNEXION_S:-5}
+      COLLECTE_TIMEOUT_LECTURE_S: ${DATA_HUB_COLLECTE_TIMEOUT_LECTURE_S:-10}
+      COLLECTE_TAILLE_MAX_OCTETS: ${DATA_HUB_COLLECTE_TAILLE_MAX_OCTETS:-1048576}
+      COLLECTE_INTERVALLE_MIN: ${DATA_HUB_COLLECTE_INTERVALLE_MIN:-60}
+    depends_on:
+      data-hub-postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - smart-health-net
+
+  # Consommateur Kafka d'ingestion (worker séparé, même image que l'API).
+  # Aucun port : il appelle traiter_bundle(source="kafka") et publie les messages
+  # en échec sur la DLQ (métadonnées techniques non sensibles uniquement).
+  ms-entrepot-omop-kafka:
+    <<: *entrepot-runtime
+    command: ["python", "-m", "app.kafka_consumer"]
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATA_HUB_DATABASE_URL}
+      PSEUDONYM_KEY: ${DATA_HUB_PSEUDONYM_KEY}
+      INS_FHIR_SYSTEM: ${DATA_HUB_INS_FHIR_SYSTEM:-urn:ma:ins}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      KAFKA_TOPIC_INGEST: ${KAFKA_TOPIC_INGEST:-g4.dossier.research-consented}
+      KAFKA_TOPIC_DLQ: ${KAFKA_TOPIC_DLQ:-g4.dossier.research-consented.dlq}
+      KAFKA_GROUP_ID: ${KAFKA_GROUP_ID:-ms-entrepot-omop-ingest}
+      KAFKA_MAX_MESSAGE_BYTES: ${KAFKA_MAX_MESSAGE_BYTES:-1048576}
+      KAFKA_RETRY_MAX: ${KAFKA_RETRY_MAX:-3}
+      KAFKA_DLQ_FLUSH_S: ${KAFKA_DLQ_FLUSH_S:-10.0}
+      KAFKA_AUTO_OFFSET_RESET: ${KAFKA_AUTO_OFFSET_RESET:-earliest}
+    depends_on:
+      data-hub-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      kafka-entrepot-omop-init:
+        condition: service_completed_successfully
+    networks:
+      - smart-health-net
+
+  # Base dédiée à ms-recherche (projets, décisions du comité, audit), séparée de
+  # data-hub-postgres. Tables créées par Flyway au démarrage.
+  recherche-postgres:
+    image: postgres:16
+    container_name: recherche-postgres
+    environment:
+      POSTGRES_DB: ${RECHERCHE_POSTGRES_DB:-recherche_db}
+      POSTGRES_USER: ${RECHERCHE_POSTGRES_USER:-recherche}
+      POSTGRES_PASSWORD: ${RECHERCHE_POSTGRES_PASSWORD:-recherche-dev}
+    ports:
+      - "${RECHERCHE_POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - recherche-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - smart-health-net
+
+  ms-recherche:
+    build: ./ms-recherche
+    container_name: ms-recherche
+    ports:
+      - "${MS_RECHERCHE_PORT:-8007}:8007"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Profil dev par défaut : décodeur JWT HS256 hors-ligne, démarre sans
+      # ms-identite-ins ni gateway. Pour l'intégration plateforme, définir
+      # SPRING_PROFILES_ACTIVE dans le .env racine.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      # Dans le réseau Docker, la base est joignable par son nom de service.
+      RECHERCHE_DB_URL: "jdbc:postgresql://recherche-postgres:5432/${RECHERCHE_POSTGRES_DB:-recherche_db}"
+      RECHERCHE_POSTGRES_USER: ${RECHERCHE_POSTGRES_USER:-recherche}
+      RECHERCHE_POSTGRES_PASSWORD: ${RECHERCHE_POSTGRES_PASSWORD:-recherche-dev}
+      # Entrepôt OMOP : lecture directe des vues recherche_vues, rôle en lecture seule.
+      ENTREPOT_DB_URL: "jdbc:postgresql://data-hub-postgres:5432/${DATA_HUB_POSTGRES_DB:-hdh}"
+      ENTREPOT_DB_USER: ms_recherche_ro
+      ENTREPOT_DB_PASSWORD: ${DATA_HUB_RECHERCHE_RO_PASSWORD:-}
+      # Validation des jetons INS (profil non-dev) : JWKS de ms-identite-ins vu via l'hôte.
+      # iss attendu : variable G3 dédiée (ne pas hériter du 8080 de ms-ia-fraude).
+      IDENTITY_ISSUER: ${DATA_HUB_IDENTITY_ISSUER:-http://localhost:8001}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      recherche-postgres:
+        condition: service_healthy
+      data-hub-postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - smart-health-net
+
+  ms-ia-complications:
+    build: ./ms-ia-complications
+    image: health-data-hub/ms-ia-complications:local
+    container_name: ms-ia-complications
+    ports:
+      - "${MS_IA_COMPLICATIONS_PORT:-8008}:8008"
+    environment:
+      SERVICE_PORT: "8008"
+      DOCS_ENABLED: ${DOCS_ENABLED:-true}
+      # iss attendu : variable G3 dédiée (ne pas hériter du 8080 de ms-ia-fraude).
+      IDENTITY_ISSUER: ${DATA_HUB_IDENTITY_ISSUER:-http://localhost:8001}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+      ROLES_CLAIM: ${ROLES_CLAIM:-roles}
+      ROLE_PREDICT: ${ROLE_PREDICT:-medecin}
+      ROLE_MODELS_READ: ${ROLE_MODELS_READ:-medecin}
+      ROLE_MODELS_TRAIN: ${ROLE_MODELS_TRAIN:-SUPER_ADMIN}
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_URL: ${EUREKA_URL:-http://service-registry:8761/eureka/}
+      # Valeur figée exprès : le hostName annoncé à Eureka doit rester le nom de
+      # ce service, sinon la gateway lb://ms-ia-complications ne le résout pas.
+      EUREKA_INSTANCE_HOSTNAME: ms-ia-complications
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: ${EUREKA_INSTANCE_PREFER_IP_ADDRESS:-false}
+      # Rôle complications_ro (lecture seule des vues recherche_vues), créé par
+      # db/01_roles_readonly.sql monté dans data-hub-postgres en 30_.
+      DATABASE_URL_READONLY: ${DATA_HUB_COMPLICATIONS_READONLY_URL:-postgresql://complications_ro:change_me_readonly@data-hub-postgres:5432/${DATA_HUB_POSTGRES_DB:-hdh}}
+    volumes:
+      # Dossier hôte : le modèle livré (modele/model_v1_*) reste visible et les
+      # modèles entraînés (POST /models/train) persistent entre deux recréations.
+      - ./ms-ia-complications/modele:/app/modele
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      service-registry:
+        condition: service_started
+      data-hub-postgres:
+        condition: service_healthy
+    networks:
+      - smart-health-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8008/health', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+networks:
+  smart-health-net:
+    driver: bridge
+
+volumes:
+  data-hub-pgdata:
+  recherche-pgdata:
+  kafka-broker-data:
