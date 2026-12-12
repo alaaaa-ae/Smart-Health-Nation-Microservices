@@ -5,16 +5,17 @@
 #   ms-entrepot-omop (+ son worker Kafka)   -> API d'ingestion FHIR R4 (8006)
 #   ms-recherche                            -> application chercheur (8007)
 #   ms-ia-complications                     -> modèle de risque (8008)
+#   supervision-dashboard                   -> frontend de supervision (5179)
 #   data-hub-postgres                       -> entrepôt OMOP
 #   recherche-postgres                      -> base dédiée ms-recherche
 #   kafka + kafka-entrepot-omop-init        -> topic d'ingestion + DLQ
 #   service-registry                        -> registre Eureka
 #
 # Utilisation, depuis la racine du dépôt :
-#   docker compose -f docker-compose.g3.yml up -d --build
-#   docker compose -f docker-compose.g3.yml ps
-#   docker compose -f docker-compose.g3.yml logs -f ms-ia-complications
-#   docker compose -f docker-compose.g3.yml down
+#   docker compose -f deploy-compose.g3.yml up -d --build
+#   docker compose -f deploy-compose.g3.yml ps
+#   docker compose -f deploy-compose.g3.yml logs -f ms-ia-complications
+#   docker compose -f deploy-compose.g3.yml down
 #
 # Ce fichier partage le projet Compose « health-data-hub », le réseau
 # smart-health-net et les volumes nommés avec docker-compose.yml : les
@@ -168,6 +169,15 @@ services:
       JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
       ROLES_CLAIM: ${ROLES_CLAIM:-roles}
       ROLE_SUPERVISION: ${ROLE_SUPERVISION:-SUPER_ADMIN}
+      # Enregistrement Eureka (nom de service ms-entrepot-omop, port 8006, bail 30 s).
+      # Noms de variables propres au client Python (cf. app/config.py) : ils diffèrent
+      # de ceux de ms-ia-complications (Java, EUREKA_URL / EUREKA_INSTANCE_HOSTNAME).
+      # EUREKA_INSTANCE_IP_ADDRESS doit être une IP valide et joignable par la gateway,
+      # sinon l'inscription est ignorée (log "Configuration Eureka invalide").
+      # Le worker ms-entrepot-omop-kafka ne s'enregistre pas : il est sans FastAPI.
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: ${EUREKA_URL:-http://172.16.1.241:8761/eureka/}
+      EUREKA_INSTANCE_IP_ADDRESS: ${EUREKA_INSTANCE_IP_ADDRESS:-}
       COLLECTE_TIMEOUT_CONNEXION_S: ${DATA_HUB_COLLECTE_TIMEOUT_CONNEXION_S:-5}
       COLLECTE_TIMEOUT_LECTURE_S: ${DATA_HUB_COLLECTE_TIMEOUT_LECTURE_S:-10}
       COLLECTE_TAILLE_MAX_OCTETS: ${DATA_HUB_COLLECTE_TAILLE_MAX_OCTETS:-1048576}
@@ -205,6 +215,29 @@ services:
         condition: service_healthy
       kafka-entrepot-omop-init:
         condition: service_completed_successfully
+    networks:
+      - smart-health-net
+
+  # Frontend de supervision (React + Vite) servi par Nginx. Le SPA appelle l'API
+  # en chemin relatif, que Nginx relaie vers ms-entrepot-omop:8006 (même rôle
+  # que le proxy du serveur de développement Vite).
+  # Réservé au rôle SUPER_ADMIN : la connexion OIDC+PKCE passe par la gateway G1.
+  supervision-dashboard:
+    build:
+      context: ./ms-entrepot-omop/supervision-dashboard
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1/entrepot}
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
+        VITE_GATEWAY_URL: ${VITE_GATEWAY_URL:-http://localhost:8080}
+        VITE_OIDC_CLIENT_ID: ${VITE_OIDC_CLIENT_ID:-supervision-dashboard}
+    image: health-data-hub/supervision-dashboard:local
+    container_name: supervision-dashboard
+    ports:
+      - "${DATA_HUB_SUPERVISION_DASHBOARD_PORT:-5179}:80"
+    depends_on:
+      ms-entrepot-omop:
+        condition: service_started
+    restart: unless-stopped
     networks:
       - smart-health-net
 
