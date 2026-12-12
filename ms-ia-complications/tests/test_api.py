@@ -1,15 +1,33 @@
-"""Tests de l'API FastAPI ms-ia-complications (M5)."""
+"""Tests de l'API FastAPI ms-ia-complications (M5).
+
+Les routes métier sont servies sous le préfixe /api/v1/complications et
+protégées par JWT + rôle. Ces tests neutralisent la vérification du jeton via
+``app.dependency_overrides`` (les cas 401 / 403 et le contrôle des rôles sont
+couverts par tests/test_securite.py).
+"""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
+from app.config import ROUTE_PREFIX
+from app.features.construire import ENTREE_DEFAUT
 from app.main import app, get_registry
 from app.registry import ModelRegistry
+from app.security.jwt_auth import verify_jwt
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _authentification_neutralisee():
+    """Court-circuite la vérification JWT en injectant directement les claims."""
+    app.dependency_overrides[verify_jwt] = lambda: {"roles": ["medecin", "SUPER_ADMIN"]}
+    yield
+    app.dependency_overrides.pop(verify_jwt, None)
 
 
 def test_health_et_docs() -> None:
@@ -25,7 +43,7 @@ def test_health_et_docs() -> None:
 
 
 def test_get_models_liste_model_v1() -> None:
-    resp = client.get("/models")
+    resp = client.get(f"{ROUTE_PREFIX}/models")
     assert resp.status_code == 200
     body = resp.json()
     assert body["total"] >= 1
@@ -49,7 +67,7 @@ def test_predict_nominal_sur_model_v1() -> None:
             "atcd_hypertension": 1,
         },
     }
-    resp = client.post("/predict", json=payload)
+    resp = client.post(f"{ROUTE_PREFIX}/predict", json=payload)
     assert resp.status_code == 200
     body = resp.json()
     assert body["patient_id"] == "PAT-TEST-01"
@@ -63,43 +81,45 @@ def test_predict_nominal_sur_model_v1() -> None:
 def test_predict_validation_entrees() -> None:
     # Variable inconnue
     resp_inconnue = client.post(
-        "/predict",
+        f"{ROUTE_PREFIX}/predict",
         json={"features": {"age": 60, "colonne_inventee": 1.0}},
     )
     assert resp_inconnue.status_code == 422
 
     # Âge hors bornes
     resp_age = client.post(
-        "/predict",
+        f"{ROUTE_PREFIX}/predict",
         json={"features": {"age": 150}},
     )
     assert resp_age.status_code == 422
 
     # Sexe invalide
     resp_sexe = client.post(
-        "/predict",
+        f"{ROUTE_PREFIX}/predict",
         json={"features": {"sexe_homme": 3}},
     )
     assert resp_sexe.status_code == 422
 
     # Dictionnaire vide
-    resp_vide = client.post("/predict", json={"features": {}})
+    resp_vide = client.post(f"{ROUTE_PREFIX}/predict", json={"features": {}})
     assert resp_vide.status_code == 422
 
     # Version introuvable
     resp_version = client.post(
-        "/predict",
+        f"{ROUTE_PREFIX}/predict",
         json={"version_modele": "model_v999", "features": {"age": 60}},
     )
     assert resp_version.status_code == 404
 
 
 def test_train_et_versionnage_isole(tmp_path: Path) -> None:
+    if not ENTREE_DEFAUT.exists():
+        pytest.skip(f"Dataset M1 absent ({ENTREE_DEFAUT}) : entraînement réel non exécutable ici.")
     registre_temp = ModelRegistry(models_dir=tmp_path)
     app.dependency_overrides[get_registry] = lambda: registre_temp
     try:
         resp_train_1 = client.post(
-            "/models/train",
+            f"{ROUTE_PREFIX}/models/train",
             json={
                 "cible": "cible_simulee",
                 "algorithme": "logistic_regression",
@@ -114,7 +134,7 @@ def test_train_et_versionnage_isole(tmp_path: Path) -> None:
         assert "AUC" in m1["metriques_test"]
 
         resp_train_2 = client.post(
-            "/models/train",
+            f"{ROUTE_PREFIX}/models/train",
             json={
                 "cible": "cible_simulee",
                 "algorithme": "random_forest",
@@ -127,16 +147,16 @@ def test_train_et_versionnage_isole(tmp_path: Path) -> None:
         assert m2["version"] == "model_v2"
         assert m2["actif"] is True
 
-        resp_list = client.get("/models")
+        resp_list = client.get(f"{ROUTE_PREFIX}/models")
         assert resp_list.status_code == 200
         assert resp_list.json()["total"] == 2
         assert resp_list.json()["modele_actif"] == "model_v2"
 
         resp_pred = client.post(
-            "/predict",
+            f"{ROUTE_PREFIX}/predict",
             json={"version_modele": "model_v1", "features": {"age": 58, "hba1c_derniere": 7.4}},
         )
         assert resp_pred.status_code == 200
         assert resp_pred.json()["version_modele"] == "model_v1"
     finally:
-        app.dependency_overrides.clear()
+        app.dependency_overrides.pop(get_registry, None)

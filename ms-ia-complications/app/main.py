@@ -1,13 +1,36 @@
-"""Point d'entrée FastAPI du microservice ms-ia-complications (M5)."""
+"""Point d'entrée HTTP de ms-ia-complications (FastAPI).
+
+Les endpoints métier sont servis sous le préfixe plateforme
+``/api/v1/complications`` (la gateway ne réécrit pas le chemin) et protégés par
+JWT + rôle :
+
+- ``POST /api/v1/complications/predict``      : rôle ROLE_PREDICT (medecin)
+- ``GET  /api/v1/complications/models``       : rôle ROLE_MODELS_READ (medecin)
+- ``POST /api/v1/complications/models/train`` : rôle ROLE_MODELS_TRAIN (SUPER_ADMIN)
+
+``/health``, ``/ready`` et ``/info`` restent publics (healthcheck Docker +
+Eureka, sans JWT). Le cycle de vie enregistre le service auprès d'Eureka au
+démarrage et le désenregistre proprement à l'arrêt.
+"""
 
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pandas as pd
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, status
 
+from app.config import (
+    APP_NAME,
+    ROUTE_PREFIX,
+    get_docs_enabled,
+    get_role_models_read,
+    get_role_models_train,
+    get_role_predict,
+)
+from app.eureka import register as enregistrer_eureka
 from app.explainer import expliquer_prediction
 from app.registry import DEFAULT_MODELS_DIR, ModelNotFoundError, ModelRegistry
 from app.schemas import (
@@ -18,6 +41,7 @@ from app.schemas import (
     TrainRequest,
     TrainResponse,
 )
+from app.security.roles import require_role
 from app.trainer import entrainer_modele
 
 
@@ -27,16 +51,33 @@ def get_registry() -> ModelRegistry:
     return ModelRegistry(models_dir=models_dir)
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Enregistre le service auprès d'Eureka, puis le désenregistre à l'arrêt."""
+    enregistrement = enregistrer_eureka()
+    try:
+        yield
+    finally:
+        if enregistrement is not None:
+            enregistrement.stop()
+
+
 app = FastAPI(
-    title="ms-ia-complications",
+    title=APP_NAME,
     description=(
         "Microservice G3 — Prédiction du risque de complication clinique chez le patient "
         "diabétique, gestion des versions de modèles et explicabilité des facteurs."
     ),
     version="1.0.0",
-    docs_url="/docs",
-    openapi_url="/openapi.json",
+    # DOCS_ENABLED=false en production : /docs, /redoc et /openapi.json sont désactivés.
+    docs_url="/docs" if get_docs_enabled() else None,
+    redoc_url="/redoc" if get_docs_enabled() else None,
+    openapi_url="/openapi.json" if get_docs_enabled() else None,
+    lifespan=lifespan,
 )
+
+
+# --- Endpoints d'exploitation : publics, sans JWT ---------------------------
 
 
 @app.get("/health", response_model=HealthResponse, tags=["Supervision"])
@@ -50,8 +91,28 @@ def health(registry: ModelRegistry = Depends(get_registry)) -> HealthResponse:
     )
 
 
-@app.get("/models", response_model=ModelsListResponse, tags=["Modèles"])
-def list_models(registry: ModelRegistry = Depends(get_registry)) -> ModelsListResponse:
+@app.get("/ready", tags=["Supervision"])
+def ready() -> dict[str, str]:
+    """Sonde de disponibilité (healthcheck Docker)."""
+    return {"status": "READY", "service": APP_NAME}
+
+
+@app.get("/info", tags=["Supervision"])
+def info() -> dict[str, str]:
+    """Page d'information (statusPageUrl Eureka)."""
+    return {"service": APP_NAME}
+
+
+# --- Endpoints métier : préfixe plateforme + JWT + rôle ---------------------
+
+router = APIRouter(prefix=ROUTE_PREFIX)
+
+
+@router.get("/models", response_model=ModelsListResponse, tags=["Modèles"])
+def list_models(
+    _claims: dict = Depends(require_role(get_role_models_read)),
+    registry: ModelRegistry = Depends(get_registry),
+) -> ModelsListResponse:
     """Liste toutes les versions de modèles disponibles et indique le modèle actif."""
     modeles = registry.list_models()
     return ModelsListResponse(
@@ -61,7 +122,7 @@ def list_models(registry: ModelRegistry = Depends(get_registry)) -> ModelsListRe
     )
 
 
-@app.post(
+@router.post(
     "/models/train",
     response_model=TrainResponse,
     status_code=status.HTTP_201_CREATED,
@@ -69,6 +130,7 @@ def list_models(registry: ModelRegistry = Depends(get_registry)) -> ModelsListRe
 )
 def train_model(
     requete: TrainRequest,
+    _claims: dict = Depends(require_role(get_role_models_train)),
     registry: ModelRegistry = Depends(get_registry),
 ) -> TrainResponse:
     """Lance un entraînement depuis le pipeline M2 et enregistre une nouvelle version."""
@@ -95,9 +157,10 @@ def _niveau_risque(probabilite: float, seuil: float) -> str:
     return "FAIBLE"
 
 
-@app.post("/predict", response_model=PredictResponse, tags=["Prédiction"])
+@router.post("/predict", response_model=PredictResponse, tags=["Prédiction"])
 async def predict(
     requete: PredictRequest,
+    _claims: dict = Depends(require_role(get_role_predict)),
     registry: ModelRegistry = Depends(get_registry),
 ) -> PredictResponse:
     """Prédit le risque de complication d'un patient à partir de ses variables cliniques."""
@@ -156,3 +219,6 @@ async def predict(
         facteurs_explicatifs=facteurs,
         avertissement=avertissement,
     )
+
+
+app.include_router(router)
