@@ -30,7 +30,7 @@ x-fraude-runtime: &fraude-runtime
   restart: unless-stopped
   environment: &fraude-environment
     FRAUDE_DATABASE_URL: "host=postgres-fraude port=5432 dbname=db_ia_fraude user=fraude"
-    PGPASSWORD: ${FRAUDE_POSTGRES_PASSWORD:-fraude-dev}
+    PGPASSWORD: ${FRAUDE_POSTGRES_PASSWORD:?Renseigner FRAUDE_POSTGRES_PASSWORD dans .env}
     # Tokens: issuer = the platform's public URL (gateway), keys fetched from identity.
     IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://172.16.1.242:8080}
     IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://172.16.1.243:8001/oauth2/jwks}
@@ -58,7 +58,7 @@ services:
     environment:
       POSTGRES_DB: facturation_amo
       POSTGRES_USER: facturation
-      POSTGRES_PASSWORD: ${FACTURATION_DB_PASSWORD:-facturation}
+      POSTGRES_PASSWORD: ${FACTURATION_DB_PASSWORD:-${FACTURATION_POSTGRES_PASSWORD:?Renseigner FACTURATION_DB_PASSWORD dans .env}}
     volumes:
       - facturation-amo-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -82,7 +82,7 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres-facturation:5432/facturation_amo
       DB_USERNAME: facturation
-      DB_PASSWORD: ${FACTURATION_DB_PASSWORD:-facturation}
+      DB_PASSWORD: ${FACTURATION_DB_PASSWORD:-${FACTURATION_POSTGRES_PASSWORD:?Renseigner FACTURATION_DB_PASSWORD dans .env}}
       # Tokens: issuer = the platform's public URL (gateway), keys fetched from identity.
       IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://172.16.1.242:8080}
       IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://172.16.1.243:8001/oauth2/jwks}
@@ -95,6 +95,8 @@ services:
       # Kafka (control-plane broker); the consumers stay off unless enabled.
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-172.16.1.244:9092}
       FACTURATION_KAFKA_ENABLED: ${FACTURATION_KAFKA_ENABLED:-false}
+      KAFKA_TOPIC_PAIEMENT_ORDONNE_DLT: paiement.ordonne.dlq
+      KAFKA_TOPIC_PARTITIONS: ${KAFKA_TOPIC_PARTITIONS:-1}
     ports:
       - "8002:8002"
     logging: *logging
@@ -107,7 +109,7 @@ services:
     environment:
       POSTGRES_DB: db_ia_fraude
       POSTGRES_USER: fraude
-      POSTGRES_PASSWORD: ${FRAUDE_POSTGRES_PASSWORD:-fraude-dev}
+      POSTGRES_PASSWORD: ${FRAUDE_POSTGRES_PASSWORD:?Renseigner FRAUDE_POSTGRES_PASSWORD dans .env}
     volumes:
       - fraude-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -123,7 +125,7 @@ services:
       postgres-fraude:
         condition: service_healthy
     environment:
-      PGPASSWORD: ${FRAUDE_POSTGRES_PASSWORD:-fraude-dev}
+      PGPASSWORD: ${FRAUDE_POSTGRES_PASSWORD:?Renseigner FRAUDE_POSTGRES_PASSWORD dans .env}
     volumes:
       - ./ms-ia-fraude/schema_historique.sql:/schema_historique.sql:ro
     command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-h", "postgres-fraude",
@@ -151,8 +153,27 @@ services:
       timeout: 3s
       retries: 10
 
-  # Optional (--profile kafka): consumes fse.validee from the control-plane broker. Its topics
-  # (fse.validee, fraude.alerte, paiement.ordonne) must exist there: the broker does not create topics.
+  # Initialise les topics G1 sur le broker du plan de contrôle.
+  g1-kafka-init:
+    profiles: ["kafka"]
+    image: apache/kafka:4.4.0
+    restart: "no"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-172.16.1.244:9092}
+      KAFKA_TOPIC_PARTITIONS: ${KAFKA_TOPIC_PARTITIONS:-1}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for topic in fse.validee fraude.alerte paiement.ordonne; do
+          for name in "$$topic" "$$topic.dlq"; do
+            /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$$KAFKA_BOOTSTRAP_SERVERS" \
+              --create --if-not-exists --topic "$$name" --partitions "$$KAFKA_TOPIC_PARTITIONS" \
+              --replication-factor 1
+          done
+        done
+    logging: *logging
+
+  # Consomme les FSE sur le broker du plan de contrôle.
   ms-ia-fraude-kafka:
     <<: *fraude-runtime
     container_name: ms-ia-fraude-kafka
@@ -160,8 +181,17 @@ services:
     depends_on:
       fraude-db-init:
         condition: service_completed_successfully
+      g1-kafka-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *fraude-environment
+      KAFKA_GROUP_ID: ${FRAUDE_KAFKA_GROUP_ID:-ms-ia-fraude-demo}
     command: ["python", "ms-ia-fraude/kafka_worker.py"]
 
 volumes:
   facturation-amo-postgres-data:
+    external: ${G1_POSTGRES_VOLUMES_EXTERNAL:-false}
+    name: ${FACTURATION_POSTGRES_VOLUME:-${COMPOSE_PROJECT_NAME}_facturation-amo-postgres-data}
   fraude-postgres-data:
+    external: ${G1_POSTGRES_VOLUMES_EXTERNAL:-false}
+    name: ${FRAUDE_POSTGRES_VOLUME:-${COMPOSE_PROJECT_NAME}_fraude-postgres-data}
