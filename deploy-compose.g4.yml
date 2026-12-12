@@ -1,0 +1,329 @@
+# G4 deployment (shared deployment plan): G4's LXC 172.16.1.224 on node pve-g4.
+#   ms-ai-grc :8009   ms-certification-dm-ia :8010   ms-macert-soc :8011   ms-mdp-clinique :8012
+#   mdp-portal :5174  macert-front :5176          (+ their databases and MinIO, not published)
+# The control plane (registry 172.16.1.241, gateway 172.16.1.242, identity 172.16.1.243, Kafka 172.16.1.244)
+# is deploy-compose.control.yml, run by G1. Kafka topics are created by G1 (this file creates none).
+#
+# On the G4 LXC, from the repository root:
+#   cp deploy-g4.env.example .env          # then fill in the secrets (see that file)
+#   docker compose -f deploy-compose.g4.yml up -d --build
+#
+# Rules of the plan: published port = port advertised to Eureka (same number inside and outside);
+# EUREKA_INSTANCE_IP_ADDRESS is the LXC's LAN IP (default below; export it in the shell to override);
+# sidecars (databases, MinIO) are on the internal network only and are never published.
+# Service-to-service calls inside G4 use the compose service names (same network, no gateway hop).
+# The frontends' VITE_* values are baked into the JavaScript at build time: after changing one, rebuild
+# (up -d --build). Never copy the root .env.example here: its addresses are for the local all-in-one
+# docker-compose.yml and would silently replace the plan addresses below.
+
+name: g4
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Chainguard's build of the maintained MinIO fork, pinned by digest (same pin as ms-mdp-clinique/docker-compose.yml).
+x-minio-image: &minio-image cgr.dev/chainguard/minio@sha256:7cba7a29c46ea160cf4680fec4071732fb46837c2ef403bd322cd8ed8a7c2589
+
+x-platform: &platform
+  EUREKA_INSTANCE_IP_ADDRESS: ${EUREKA_INSTANCE_IP_ADDRESS:-172.16.1.224}
+  EUREKA_URL: ${EUREKA_URL:-http://172.16.1.241:8761/eureka/}
+  EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: ${EUREKA_URL:-http://172.16.1.241:8761/eureka/}
+  # Token issuer = the gateway's public URL; the public keys are fetched from identity.
+  IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://172.16.1.242:8080}
+  IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://172.16.1.243:8001/oauth2/jwks}
+
+services:
+
+  # ------------------------------------------------------------------ ms-mdp-clinique (S4)
+  mdp-mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mdp-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  mdp-minio:
+    image: *minio-image
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+    volumes:
+      - mdp-minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # One shot: creates the bucket, then exits.
+  mdp-minio-init:
+    image: *minio-image
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - mc alias set s4 http://mdp-minio:9000 "$$ROOT_USER" "$$ROOT_PASSWORD" && mc mb --ignore-existing "s4/$$BUCKET"
+    environment:
+      ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+      BUCKET: s4-dossiers
+    depends_on:
+      mdp-minio:
+        condition: service_healthy
+
+  # Dev profile = seeded demo data (demo patient and class test patients). The token mint is OFF, so only
+  # real tokens from ms-identite-ins are accepted.
+  ms-mdp-clinique:
+    build: ./ms-mdp-clinique
+    image: smart-health/ms-mdp-clinique:${IMAGE_TAG:-latest}
+    container_name: ms-mdp-clinique
+    restart: unless-stopped
+    depends_on:
+      mdp-mongo:
+        condition: service_healthy
+      mdp-minio-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *platform
+      SPRING_PROFILES_ACTIVE: dev
+      MDP_DEV_TOKEN_MINT_ENABLED: "false"
+      SERVER_PORT: 8012
+      SPRING_DATA_MONGODB_URI: mongodb://mdp-mongo:27017/mdp
+      IDENTITY_AUDIENCE: platform-api
+      IDENTITY_TOKEN_URI: ${IDENTITY_TOKEN_URI:-http://172.16.1.242:8080/oauth2/token}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-172.16.1.244:9092}
+      KAFKA_TOPIC_A: g4.dossier.research-consented
+      KAFKA_TOPIC_B: g5.discharge.finalized
+      KAFKA_TOPIC_C: g2.dispensation.private.completed,g4.dispensation.public.completed
+      MINIO_ENDPOINT: http://mdp-minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+      MINIO_BUCKET: s4-dossiers
+      # Abnormal-access alerts to S3 (maCERT), straight to its container.
+      MDP_MACERT_ENABLED: "true"
+      MACERT_EVENTS_URL: http://ms-macert-soc:8011/api/v1/macert/evenements
+      S4_SERVICE_CLIENT_ID: ms-mdp-clinique
+      S4_SERVICE_CLIENT_SECRET: ${S4_SERVICE_CLIENT_SECRET:?set S4_SERVICE_CLIENT_SECRET in .env (from G1)}
+    ports:
+      - "8012:8012"
+    logging: *logging
+
+  # Patient portal. nginx forwards /fhir/ to ms-mdp-clinique:8012 (keep that service name).
+  mdp-portal:
+    build:
+      context: ./ms-mdp-clinique/portal
+      args:
+        VITE_OIDC_AUTHORITY: ${GATEWAY_URL:-http://172.16.1.242:8080}
+        VITE_OIDC_CLIENT_ID: mdp-portal
+        VITE_OIDC_SCOPE: ${VITE_OIDC_SCOPE:-}
+    image: smart-health/mdp-portal:${IMAGE_TAG:-latest}
+    container_name: mdp-portal
+    restart: unless-stopped
+    depends_on:
+      ms-mdp-clinique:
+        condition: service_started
+    ports:
+      # http://172.16.1.224:5174/auth/callback is registered for mdp-portal (MDP_PORTAL_REDIRECT_URIS).
+      - "5174:80"
+    logging: *logging
+
+  # ------------------------------------------------------------------ ms-ai-grc (S1)
+  ai-grc-postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ai_grc
+      POSTGRES_USER: ai_grc
+      POSTGRES_PASSWORD: ${AI_GRC_DB_PASSWORD:?set AI_GRC_DB_PASSWORD in .env}
+    volumes:
+      - ai-grc-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging: *logging
+
+  ms-ai-grc:
+    build: ./ms-ai-grc
+    image: smart-health/ms-ai-grc:${IMAGE_TAG:-latest}
+    container_name: ms-ai-grc
+    restart: unless-stopped
+    depends_on:
+      ai-grc-postgres:
+        condition: service_healthy
+    environment:
+      <<: *platform
+      SERVER_PORT: 8009
+      DB_URL: jdbc:postgresql://ai-grc-postgres:5432/ai_grc
+      DB_USERNAME: ai_grc
+      DB_PASSWORD: ${AI_GRC_DB_PASSWORD:?set AI_GRC_DB_PASSWORD in .env}
+      JWT_AUDIENCE: platform-api
+      DOCS_PUBLIC: "false"
+    ports:
+      - "8009:8009"
+    logging: *logging
+
+  # ------------------------------------------------------------------ ms-certification-dm-ia (S2)
+  cert-postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: certification_dm_ia
+      POSTGRES_USER: certification_dm_ia_app
+      POSTGRES_PASSWORD: ${CERT_DB_PASSWORD:?set CERT_DB_PASSWORD in .env}
+    volumes:
+      - cert-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    logging: *logging
+
+  # The service creates its two buckets (s2-dossier-documents, s2-sealed-test-sets) itself.
+  cert-minio:
+    image: *minio-image
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+    volumes:
+      - cert-minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # No dev profile: dev would serve its own JWKS instead of using identity's.
+  ms-certification-dm-ia:
+    build: ./ms-certification-dm-ia
+    image: smart-health/ms-certification-dm-ia:${IMAGE_TAG:-latest}
+    container_name: ms-certification-dm-ia
+    restart: unless-stopped
+    depends_on:
+      cert-postgres:
+        condition: service_healthy
+      cert-minio:
+        condition: service_healthy
+    environment:
+      <<: *platform
+      SERVER_PORT: 8010
+      DB_URL: jdbc:postgresql://cert-postgres:5432/certification_dm_ia
+      DB_USER: certification_dm_ia_app
+      DB_PASSWORD: ${CERT_DB_PASSWORD:?set CERT_DB_PASSWORD in .env}
+      JWKS_URI: ${IDENTITY_JWK_SET_URI:-http://172.16.1.243:8001/oauth2/jwks}
+      JWT_ISSUER: ${IDENTITY_ISSUER:-http://172.16.1.242:8080}
+      JWT_AUDIENCE: platform-api
+      MINIO_ENDPOINT: http://cert-minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY in .env}
+      # S1 (ms-ai-grc) and S3 (ms-macert-soc): straight to their containers; paths are appended by the code.
+      S1_BASE_URL: http://ms-ai-grc:8009
+      S3_BASE_URL: http://ms-macert-soc:8011
+      # Service token (client_credentials) used to send decisions to S3.
+      IDENTITY_TOKEN_URI: ${IDENTITY_TOKEN_URI:-http://172.16.1.242:8080/oauth2/token}
+      S2_CLIENT_ID: ms-certification-dm-ia
+      S2_CLIENT_SECRET: ${S2_CLIENT_SECRET:?set S2_CLIENT_SECRET in .env (from G1)}
+      S2_ENCRYPTION_KEY: ${S2_ENCRYPTION_KEY:?set S2_ENCRYPTION_KEY in .env (openssl rand -base64 32)}
+      EUREKA_ENABLED: "true"
+    ports:
+      - "8010:8010"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8010/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    logging: *logging
+
+  # ------------------------------------------------------------------ ms-macert-soc (S3)
+  macert-postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: macert_soc
+      POSTGRES_USER: macert
+      POSTGRES_PASSWORD: ${MACERT_DB_PASSWORD:?set MACERT_DB_PASSWORD in .env}
+      TZ: UTC
+    volumes:
+      - macert-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging: *logging
+
+  # MACERT_STUBS_ENABLED=false: the neighbours below are the real services, not the built-in stubs.
+  ms-macert-soc:
+    build: ./ms-macert-soc
+    image: smart-health/ms-macert-soc:${IMAGE_TAG:-latest}
+    container_name: ms-macert-soc
+    restart: unless-stopped
+    depends_on:
+      macert-postgres:
+        condition: service_healthy
+    environment:
+      <<: *platform
+      SERVER_PORT: 8011
+      DB_URL: jdbc:postgresql://macert-postgres:5432/macert_soc
+      DB_USERNAME: macert
+      DB_PASSWORD: ${MACERT_DB_PASSWORD:?set MACERT_DB_PASSWORD in .env}
+      JWT_AUDIENCE: platform-api
+      # Service token and read-only account lookups (G1), through the gateway like the token issuer.
+      IDENTITY_BASE_URL: ${IDENTITY_ISSUER:-http://172.16.1.242:8080}
+      MACERT_CLIENT_ID: ms-macert-soc
+      MACERT_CLIENT_SECRET: ${MACERT_CLIENT_SECRET:?set MACERT_CLIENT_SECRET in .env (from G1)}
+      MACERT_SCOPE_COMPTES: comptes.lecture
+      MACERT_STUBS_ENABLED: "false"
+      S1_BASE_URL: http://ms-ai-grc:8009
+      S2_BASE_URL: http://ms-certification-dm-ia:8010
+      S4_BASE_URL: http://ms-mdp-clinique:8012
+    volumes:
+      - macert-attachments:/app/data/pieces-jointes
+    ports:
+      - "8011:8011"
+    logging: *logging
+
+  # maCERT front (login client macert-soc). nginx forwards /api/v1/macert/ and /oauth2/ to the gateway.
+  macert-front:
+    build:
+      context: ./ms-macert-soc/ui
+      args:
+        VITE_G1_AUTHORIZE_URL: ${GATEWAY_URL:-http://172.16.1.242:8080}/oauth2/authorize
+        VITE_G1_REDIRECT_URI: http://${G4_HOST:-172.16.1.224}:5176/auth/callback
+        VITE_G1_CLIENT_ID: macert-soc
+    image: smart-health/macert-front:${IMAGE_TAG:-latest}
+    container_name: macert-front
+    restart: unless-stopped
+    environment:
+      GATEWAY_URL: ${GATEWAY_URL:-http://172.16.1.242:8080}
+    ports:
+      # http://172.16.1.224:5176/auth/callback is registered for macert-soc (MACERT_FRONT_REDIRECT_URIS).
+      - "5176:80"
+    logging: *logging
+
+volumes:
+  mdp-mongo-data:
+  mdp-minio-data:
+  ai-grc-postgres-data:
+  cert-postgres-data:
+  cert-minio-data:
+  macert-postgres-data:
+  macert-attachments:

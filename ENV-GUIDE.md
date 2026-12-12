@@ -161,7 +161,7 @@ Each LXC runs `setup-env.sh` itself: no secret has to be copied between LXCs (th
    - A 403 on the login form means the frontend or gateway origin is missing from `CORS_ALLOWED_ORIGINS`.
    - Landing on `<identity host>:8001` means `GATEWAY_TRUSTED_PROXIES` is wrong.
 
-5. **Kafka.** `scripts/create-kafka-topics.sh` lists the 3 topics of the plan and their `.dlq` (3 partitions, replication factor 1).
+5. **Kafka.** `scripts/create-kafka-topics.sh` lists the plan's 4 topics (A, B, and the two Topic C names `g2.dispensation.private.completed` and `g4.dispensation.public.completed`) and their `.dlq` (3 partitions, replication factor 1). It waits up to 60 s for the broker.
 
 After starting or restarting ms-identite-ins, the gateway can answer 503 for up to about a minute, until the registry has its new address (finding F3). Wait before testing again.
 
