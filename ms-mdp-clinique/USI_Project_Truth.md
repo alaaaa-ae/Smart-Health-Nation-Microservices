@@ -2,7 +2,7 @@
 
 > **Purpose**: This is the single source of truth for our group's project. It reflects the current, locked state of all decisions. It is updated as the project progresses.
 >
-> **Last updated**: Dec 9, 2026
+> **Last updated**: Dec 10, 2026
 >
 > **Companion documents**:
 > - `conventions_BPMN.md` — modeling conventions for the BPMN diagrams (notation, acteurs, colors, tool).
@@ -20,8 +20,8 @@
 | 2. Démarche d'urbanisation | ✅ Done (covered by course) |
 | 3. **Vision Stratégique** | ✅ **Complete** — 2 Ishikawas + descriptions + KPI SMART table delivered |
 | 4. **Vision Métier** | ✅ **Complete** — Nov 29: all 4 service BPMNs revised + 2 companion BPMNs (Pharmacie, Sortie hospitalière) created; scenarios finalized |
-| 5. **Vision Fonctionnelle** | 🚧 **In progress** — cartographie consolidée done, `DPI_Reference.md` at v2.2 |
-| 6. **Vision Applicative** | 🚧 **In progress** — stack / DB / Kafka / consent locked (Dec 3); dev kickoff next |
+| 5. **Vision Fonctionnelle** | 🚧 **In progress** — cartographie consolidée done, `DPI_Reference.md` at v2.5 |
+| 6. **Vision Applicative** | 🚧 **In progress** — stack / DB / Kafka / consent locked (Dec 3); S4 built and checked locally (Dec 10) |
 
 ### 1.2 Upcoming deadlines
 | Date | Event |
@@ -134,7 +134,7 @@ Morocco wants to transform its healthcare system through digital technology and 
 |---|---|
 | **Role** | Centralize and share each patient's medical record; maintain history of consultations, prescriptions, dispensations, lab results, allergies, vaccinations; keep an immutable access log of every access; hold the patient's research-reuse consent |
 | **APIs exposed** | FHIR R4 GETs (patient, encounter, observation, diagnostic report, document reference, medication request, composition), FHIR writes (clinical content), dispensation recorded from G2's Kafka event, file streaming for attached documents, patient-portal read endpoints. Full endpoint catalog + role-permission matrix in `DPI_Reference.md` §4. |
-| **Consumes** | Centralized auth service (Groupe D) for JWT validation only — insurance (AMO) data is owned and stored by S4; Kafka **Topic B** (owned by G5) for dossier updates after consultations / discharges, and **Topic C** (owned by G2) for pharmacy dispensations. Publishes **Topic A** (owned by G4) with the full dossier on every change touching a research-consented patient — `ms-entrepot-omop` (Groupe A) consumes. |
+| **Consumes** | Centralized auth service (Groupe D) for JWT validation only — insurance (AMO) data is owned and stored by S4; Kafka **Topic B** (owned by G5) for hospital discharges, and **Topic C** (owned by G2) for pharmacy dispensations. Publishes **Topic A** (owned by G4) with the full dossier on every change touching a research-consented patient — `ms-entrepot-omop` (Groupe A) consumes. |
 | **Data** | Voir `DPI_Reference.md` |
 | **Primary users** | Doctors (via Groupe E UI), Reception staff (via Groupe E UI), Patients (via our read-only interface), **Pharmaciens** (via Group B's Pharmacy service, scoped read) |
 | **KPI** | 70% of public hospitals equipped by 2030; interoperability score from 1.8/5 → 3.5/5; HL7 FHIR R4 compliance |
@@ -189,7 +189,7 @@ The seven end-to-end scenarios covering S1–S4 and their cross-group interactio
 - **S4 ↔ Groupe B Pharmacy Sentinel Network** : reads are synchronous FHIR GETs (active prescriptions). **Writes (decided 6 Dec 2026)**: Group B publishes the dispensation on **Kafka Topic C** once the medicine is handed over; S4 and Groupe D (Facturation) consume it independently. There is no REST write and S4 does not relay anything.
 - **S4 ↔ Groupe E (Exchange, Scribe, Discharge, Reception UI)** : two channels.
   - **Reads** : synchronous FHIR GETs on S4's API (Patient, Encounter, Observation, DiagnosticReport, DocumentReference, MedicationRequest, Composition).
-  - **Writes** : Groupe E publishes the updated dossier on **Kafka Topic B** after a consultation / discharge / scribe validation. S4 consumes and merges into MongoDB. `ms-facturation-amo` (Groupe D) consumes the same topic for billing — **S4 does not push anything to Facturation anymore**.
+  - **Writes** : content produced during a consultation goes through S4's FHIR write routes with the user's token; a hospital discharge arrives on **Kafka Topic B** once the patient has left. S4 consumes and merges it into MongoDB. `ms-facturation-amo` (Groupe D) is expected to consume the same topic for billing — **S4 does not push anything to Facturation anymore**.
 - **S1 + S2 ↔ Groupe A researcher identity**: the researcher is a single unified account across Group A's entrepôt platform and our S1/S2. The dashboard (listing data requests + AI models in development + public registry) is provisionally hosted on Group A's side and pulls our status.
 
 ### 5.3 Actors and centralized authentication
@@ -220,7 +220,7 @@ Group A's internal reviewers (data-release committee) and our reviewers (certifi
 | **Group B** | 3 + 4 | Pharmacy Sentinel Network · Multilingual Citizen Layer | Pharmacy Sentinel reads active prescriptions from S4 (FHIR GET) and publishes the dispensation on Kafka Topic C, consumed by S4 and Groupe D |
 | **Our group** | 1 + 2 | AI-GRC · Certification & Registre DM-IA · maCERT-Santé & SOC · **DPI Clinique** | — |
 | **Group D** (G1) | 1 + 2 | `ms-identite-ins` (INS + droits AMO + centralized auth + practitioner registry with INPE) · `ms-facturation-amo` (FSE + NGAP + TNR + `fse_consultation`) · `ms-ia-fraude` (détection de fraude pré-paiement) · `api-gateway` · `service-registry` (Eureka) | JWT for all our services; subscribes to Kafka Topic B for consultation FSEs and to Topic C for pharmacy dispensations |
-| **Group E** | 1 + 4 | Smart Health Data Exchange (fédération interhospitalière FHIR R4) · Smart Hospital Discharge (orchestration de sortie) · AI Medical Scribe (STT + NLP + IA générative) | Reads from S4 via FHIR GETs; publishes the updated dossier on Kafka Topic B after consultation / discharge / scribe validation (S4 + Facturation both consume) |
+| **Group E** | 1 + 4 | Smart Health Data Exchange (fédération interhospitalière FHIR R4) · Smart Hospital Discharge (orchestration de sortie) · AI Medical Scribe (STT + NLP + IA générative) | Reads from S4 via FHIR GETs; writes consultation content through S4's FHIR API and publishes each hospital discharge on Kafka Topic B (S4 consumes; Facturation expected to) |
 
 ---
 
@@ -296,7 +296,7 @@ Généralités → Démarche → Vision Stratégique → Vision Métier → Visi
 - **Backend** : Spring Boot **Java 21** across all 4 G4 services (matches the shared conventions already codified in `ms-identite-ins`, `ms-facturation-amo`, `api-gateway`).
 - **Database** : **MongoDB** for S4 (document-oriented, matches the dossier model) · **PostgreSQL** as the default for S1/S2/S3 (each service team confirms at kickoff) · 1 DB per service.
 - **FHIR (S4)** : hand-rolled FHIR R4 facade on top of MongoDB (lighter than HAPI, no Node dependency like Medplum). Serialization happens at the API boundary; internal storage keeps the dénormalized model from `DPI_Reference.md`.
-- **Messaging** : **Kafka** as a top-level service in the root `docker-compose.yml` (not G1's local Kafka under `ms-facturation-amo`). Topics A and B transport full dossiers (JSON).
+- **Messaging** : **Kafka** as a top-level service in the root `docker-compose.yml` (not G1's local Kafka under `ms-facturation-amo`). Topics A and B transport full dossiers as FHIR R4 Bundles (JSON).
 - **Object storage (S4)** : MinIO in an LXC container, accessed only via S4 (no signed URLs, S4 streams the bytes).
 - **Frontend** : TBD by the team owning the Patient portal (likely React to align with `g1-portal-ui`).
 - **Containerization** : Docker + docker-compose · **Deployment** : LXC containers on Proxmox.
@@ -365,19 +365,22 @@ Items not yet decided. Each question has enough context to be understood on its 
 **6 décembre**:
 - **✅ Dispensation par Kafka (Topic C)** — Resolved with Groupe B (G2) and Groupe D (G1): the pharmacist's sale is published as an event; S4 fills `dispensations[]` from it and `ms-facturation-amo` consumes the same event. Replaces `POST MedicationDispense`. The minimal fields S4 needs are in `DPI_Reference.md` §4.6.
 
+**7 décembre**:
+- **✅ CIN lookup for the pharmacy flow** — Not needed: G2 resolves the CIN to an INS with G1 first, then calls S4 with the INS. S4 has no CIN search.
+
+**8 décembre**:
+- **✅ Role names** — S4's permission matrix (`DPI_Reference.md` §4.3) uses the `roles` strings G1 emits, as they are; checked with real tokens.
+
 **9 décembre**:
 - **✅ Référentiel `etablissements.csv`** — Resolved for hospitals: Groupe A's `ms-entrepot-omop/data/etablissements.csv` is the reference (9 hospitals in Fès, Rabat and Tanger, format `{TYPE}-{VILLE}-{NUM}`). G1 emits these codes in `etablissement_actif`, G5 sends them as `Organization/{code}`, and S4 accepts exactly these in `organizations.json`. Pharmacies are not in the file.
 - **✅ Topic A** — Settled with Groupe A: `g4.dossier.research-consented`, keyed by the patient's INS.
+- **✅ Topic B** — Built to Groupe E's contract (10 Dec 2026): `g5.discharge.finalized`, their envelope with a FHIR R4 Bundle, published at hospital discharge. Run with their service locally the same day.
 
 ### 9.2 Partiellement résolues (information collectée, suite requise)
 
 **Q3 — Format JWT (Groupe D)**
-Centralization is locked (Q11). Exact JWT format and claim details now largely known via the recon (RS256, JWKS at `ms-identite-ins`, claims `uid`, `email`, `roles` (multi-valued), `etablissements`, `etablissement_actif`, soon `inpe`). Lifetime + rotation policy still to confirm with G1.
+Centralization is locked (Q11). Exact JWT format and claim details now largely known via the recon (RS256, JWKS at `ms-identite-ins`, claims `uid`, `email`, `roles` (multi-valued), `etablissements`, `etablissement_actif`, `inpe`, `ins`). Lifetimes are known (access token 15 min; refresh token 8 h, rotated at each use). Signing-key rotation still to confirm with G1.
 *Interlocuteur : Groupe D (G1)*
-
-**Q6 — Discharge & Medical Scribe (Groupe E)**
-Clinical flow fully clarified. The exact event payload on Kafka Topic B still needs alignment with G5 and G1 (common schema for consultation-based FSE on G1's side already exists — `fse_consultation` in `ms-facturation-amo`).
-*Interlocuteur : Groupe E + Groupe D*
 
 ### 9.3 Toujours ouvertes — à résoudre avant ou pendant implémentation
 
@@ -385,21 +388,9 @@ Clinical flow fully clarified. The exact event payload on Kafka Topic B still ne
 The researcher dashboard shows both data requests (Group A territory) and AI models in certification (our territory). Provisionally agreed: Group A hosts the dashboard and pulls our S1/S2 status via API. To confirm at implementation time.
 *Interlocuteur : Groupe A + équipe interne*
 
-**Topic naming + payload shape (Kafka B)**
-The topic name is TBD (candidate: `g5.dossier.updated`). The payload needs an agreed JSON envelope — our side will consume whatever G5 and G1 settle on (likely the full dossier plus message metadata — `patient_ins`, `encounter_id`, `event_type`, `version`).
-*Interlocuteur : Groupe E + Groupe D + nous*
-
-**CIN lookup for the pharmacy flow (proposed 6 Dec 2026)**
-Idea: G2 sends the patient's CIN straight to S4 instead of asking G1's `/ins/match` for the INS first. Not implemented. Our `cin` is optional and not unique, and G2 needs G1 for AMO rights anyway. Dropped if G1 says it needs the lookup or has already built it.
-*Interlocuteur : Groupe D (G1), puis Groupe B (G2)*
-
-**Role name alignment with G1's JWT**
-G1 emits a `roles` claim with specific uppercase strings (`MEDECIN`, `RECEPTIONNISTE`, `PHARMACIEN`, `AGENT_AMO`, …). Our permission matrix in `DPI_Reference.md` §4.3 uses those strings as emitted, without normalization. The exact string list from G1 must still be confirmed.
-*Interlocuteur : Groupe D (G1)*
-
 ### 9.4 Nouveaux items de scope (pas des questions)
 - **Patient read-only interface** : built by us (not Groupe E). Added scope on our side.
-- **Journal d'accès S4, modèle de données, contrat API FHIR, matrice de permissions** : specifiés dans `DPI_Reference.md` v2.2.
+- **Journal d'accès S4, modèle de données, contrat API FHIR, matrice de permissions** : specifiés dans `DPI_Reference.md`.
 - **Consent model** : opt-in explicite par le patient, UI = checkbox sur le portail patient. Gate le Topic A vers Groupe A.
 
 ---

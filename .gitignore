@@ -25,11 +25,10 @@ target/
 Thumbs.db
 
 ms-entrepot-omop/data/generated/
+ms-entrepot-omop/data/generated_600*/
 # Historique SQLite de la démo fraude
 /ms-ia-fraude/.demo-fraude.sqlite3*
 /ms-ia-fraude/.kafka-fraude.sqlite3*
 AGENTS.md
 
-# Documentation personnelle
-/ms-recherche/docs/espace-comite.md
 

@@ -15,6 +15,7 @@ import ma.healthnation.pharmacy.dto.TerritorialShortageStat;
 import ma.healthnation.pharmacy.entity.PharmacyTerritory;
 import ma.healthnation.pharmacy.entity.ShortageAvailability;
 import ma.healthnation.pharmacy.entity.TerritoryLevel;
+import ma.healthnation.pharmacy.entity.PharmacySector;
 import ma.healthnation.pharmacy.integration.TerritoryDirectory;
 import ma.healthnation.pharmacy.repository.ShortageReportRepository;
 import org.springframework.http.HttpStatus;
@@ -35,8 +36,11 @@ public class ShortageConsolidationService {
 
     @Transactional(readOnly = true)
     public ShortageConsolidationResponse consolidate(
-            Jwt jwt, TerritoryLevel level, String medicationSystem, String medicationCode) {
+            Jwt jwt, PharmacySector sector, TerritoryLevel level, String medicationSystem, String medicationCode) {
         requirePharmacyAdmin(jwt);
+        if (sector == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le secteur de consolidation est requis.");
+        }
         if ((medicationSystem == null) != (medicationCode == null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "medicationSystem et medicationCode doivent etre fournis ensemble");
@@ -44,7 +48,7 @@ public class ShortageConsolidationService {
 
         Map<ConsolidationKey, Counts> grouped = new HashMap<>();
         Set<String> unmappedPharmacies = new HashSet<>();
-        var activeReports = reports.findActiveForConsolidation(medicationSystem, medicationCode);
+        var activeReports = reports.findActiveForConsolidation(medicationSystem, medicationCode, sector);
         Set<String> pharmacyCodes = activeReports.stream()
                 .map(ShortageReportRepository.ActiveShortage::pharmacyCode)
                 .collect(Collectors.toSet());
@@ -81,7 +85,7 @@ public class ShortageConsolidationService {
                 .thenComparing(TerritorialShortageStat::medicationCode));
 
         return new ShortageConsolidationResponse(
-                Instant.now(), territories.sourceName(), unmappedPharmacies.size(), List.copyOf(results));
+                Instant.now(), territories.sourceName(), sector, unmappedPharmacies.size(), List.copyOf(results));
     }
 
     private void requirePharmacyAdmin(Jwt jwt) {

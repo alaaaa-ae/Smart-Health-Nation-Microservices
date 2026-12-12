@@ -10,11 +10,16 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       PHARMACY_DB_URL: jdbc:postgresql://pharmacy-db:5432/pharmacy
       PHARMACY_DB_PASSWORD: ${PHARMACY_DB_PASSWORD:?Set PHARMACY_DB_PASSWORD in .env}
-      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
-      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
-      PHARMACY_IDENTITY_URL: ${PHARMACY_IDENTITY_URL:-http://host.docker.internal:8001}
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8080}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8080/oauth2/jwks}
+      PHARMACY_IDENTITY_URL: ${PHARMACY_IDENTITY_URL:-http://host.docker.internal:8080}
+      PHARMACY_ASSIGNMENT_G1_CLIENT_ID: ${PHARMACY_ASSIGNMENT_G1_CLIENT_ID:-ms-pharmacy-sentinel}
+      PHARMACY_ASSIGNMENT_G1_CLIENT_SECRET: ${PHARMACY_ASSIGNMENT_G1_CLIENT_SECRET:-}
       PHARMACY_BILLING_URL: ${PHARMACY_BILLING_URL:-http://host.docker.internal:8002}
       PHARMACY_DPI_URL: ${PHARMACY_DPI_URL:-http://host.docker.internal:8012}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9092}
+      PHARMACY_DISPENSATION_PRIVATE_TOPIC: ${PHARMACY_DISPENSATION_PRIVATE_TOPIC:-g2.dispensation.private.completed}
+      PHARMACY_DISPENSATION_PUBLIC_TOPIC: ${PHARMACY_DISPENSATION_PUBLIC_TOPIC:-g4.dispensation.public.completed}
       PHARMACY_DEMO_INS: ${PHARMACY_DEMO_INS:-INS-MA-2026-77120345}
       PHARMACY_DEMO_PHARMACIST_UID: ${PHARMACY_DEMO_PHARMACIST_UID:-demo}
       PHARMACY_DEMO_PHARMACIST_UID_2: ${PHARMACY_DEMO_PHARMACIST_UID_2:-demo2}
@@ -41,6 +46,11 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        VITE_OAUTH_CLIENT_ID: ${VITE_OAUTH_CLIENT_ID:-pharmacy-sentinel}
+        VITE_IDENTITY_GATEWAY_URL: ${VITE_IDENTITY_GATEWAY_URL:-http://localhost:8080}
+        VITE_OAUTH_REDIRECT_URI: ${VITE_OAUTH_REDIRECT_URI:-http://localhost:${PHARMACY_WEB_PORT:-5173}/auth/callback}
+        VITE_OAUTH_POST_LOGOUT_REDIRECT_URI: ${VITE_OAUTH_POST_LOGOUT_REDIRECT_URI:-http://localhost:${PHARMACY_WEB_PORT:-5173}/}
     image: ms-pharmacy-sentinel-web:local
     container_name: ms-pharmacy-sentinel-web
     depends_on:

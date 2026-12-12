@@ -1,13 +1,13 @@
 # Topic A — FHIR Bundle (what S4 publishes to G3)
 
 > What each Kafka message on Topic A contains. Companion to `DPI_Reference.md` §4.4.
-> Last updated: 2026-12-07.
+> Last updated: 2026-12-10.
 
 ## The channel
 
 - **Topic**: `g4.dossier.research-consented` (Kafka, we own it) · **Key**: patient `INS`.
 - **One message = one patient's full dossier**, serialized as a **FHIR R4 Bundle**
-- **Gated on consent**: only patients with `research_consent.granted = true`. Republished on every durable change (direct write or Topic B update).
+- **Gated on consent**: only patients with `research_consent.granted = true`. Republished after each clinical write, Topic C dispensation and Topic B discharge. `POST` and `PATCH Encounter` publish nothing yet: their change goes with the next message.
 
 ## Envelope
 
@@ -32,14 +32,14 @@ Each `entry[].resource` is one FHIR resource below. A dossier has one `Patient` 
 | **Organization** | A hospital/lab/pharmacy | `id`, `identifier` (`system = urn:ma:etablissement`), `name`, `type` |
 | **Condition** | A chronic condition/history item **and** each visit diagnosis | `id`, `subject`, `clinicalStatus`, `code` (coding `system` = ICD-10 or SNOMED + `text`), `onsetDateTime`. Chronic: from `patient.conditions[]`, `category = problem-list-item`. Visit diagnosis: from `consultation.diagnoses[]`, `category = encounter-diagnosis`, with `encounter` ref, id `dx-{cons}-NN` |
 | **AllergyIntolerance** | An allergy | `id`, `patient`, `clinicalStatus`, `type`, `criticality`, `code` (`text`/coding) |
-| **Encounter** | A consultation/visit | `id`, `status`, `class`, `subject`, `period` (start/end), `reasonCode`, `serviceProvider` (→ Organization), `participant.individual` (the doctor) |
-| **Observation** | A measurement (vital/lab/exam) | `id`, `status`, `category`, `code` (coding `system` = LOINC), `subject`, `encounter`, `effectiveDateTime`, `valueQuantity` **or** `valueString` |
-| **Procedure** | An act performed | `id`, `status`, `code` (coding `system` = SNOMED + `text`), `subject`, `encounter`, `performedDateTime` |
-| **MedicationRequest** | A prescription | `id`, `status`, `intent`, `medicationCodeableConcept` (`text` = DCI + dose, ATC coding if available), `subject`, `encounter`, `authoredOn`, `requester`, `dispenseRequest.expectedSupplyDuration` (days, from `dureeTraitement`) |
+| **Encounter** | A consultation/visit | `id`, `status`, `class`, `type` (`text`), `subject`, `period` (start/end), `reasonCode`, `serviceProvider` (→ Organization), `participant.individual` (the doctor: `reference`, `identifier` with `system = urn:ma:inpe` and `value` = INPE, plus our additions `nom`, `prenom`, `specialite`) |
+| **Observation** | A measurement (vital/lab/exam) | `id`, `status`, `category`, `code` (coding `system` = LOINC), `subject`, `encounter`, `effectiveDateTime`, `valueQuantity` **or** `valueString` (which carries no unit) |
+| **Procedure** | An act performed | `id`, `status`, `code` (coding `system` = SNOMED + `text`), `subject`, `encounter`, `performedDateTime`, `note` |
+| **MedicationRequest** | A prescription | `id`, `status`, `intent`, `medicationCodeableConcept` (`text` = DCI + dose, ATC coding if available), `subject`, `encounter`, `authoredOn` (the visit start), `requester`, `dosageInstruction[0].text`, `dispenseRequest` (`validityPeriod`, `numberOfRepeatsAllowed`, `quantity`, `expectedSupplyDuration` in days) |
 | **MedicationDispense** | A dispensation at a pharmacy | `id`, `identifier` (`value` = the pharmacy's id of the dispensation, no `system`; may be absent), `status`, `medicationCodeableConcept` (dispensed med — **may differ from prescribed**; ATC if available), `subject`, `authorizingPrescription` (→ MedicationRequest), `performer` (→ Organization), `whenHandedOver`, `quantity` (`{value}`, no unit: Topic C does not carry one), `daysSupply` (`{value, unit:"jours"}`) |
-| **Composition** | The structured visit report | `id`, `status`, `type` (LOINC), `subject`, `encounter`, `date`, `author`, `section[]` (`title` + `text`) |
-| **DocumentReference** | A reference to an attached file | `id`, `type`, `status`, `subject`, `content.attachment` (`contentType`, `url` → `GET /files/{storage_key}`) — **reference only, no bytes** |
-| **DiagnosticReport** | Lab/imaging report (aggregate) | `id`, `status`, `code`, `subject`, `encounter`, `result` (→ Observations) |
+| **Composition** | The structured visit report | `id`, `status`, `type` (LOINC), `subject`, `encounter`, `date`, `author` (`reference` + `display`), `title`, `section[]` (`title`, `code` if any, `text` = `{status: "generated", div}`) |
+| **DocumentReference** | A reference to an attached file | `id`, `type.coding[0].code` (`lab_report`, `imaging`…), `status`, `subject`, `date`, `author`, `description`, `content.attachment` (`contentType`, `url` → `GET /fhir/v1/mdp/files/{storage_key}`, `title`), `context.encounter` — **reference only, no bytes** |
+| **DiagnosticReport** | Laboratory report: one per consultation that has a `laboratory` observation or a `lab_report` file | `id`, `status`, `category` (`LAB`), `code` (`11502-2`), `subject`, `encounter`, `effectiveDateTime`, `result` (→ the `laboratory` Observations), `presentedForm` (the `lab_report` files) |
 
 References between resources use `ResourceType/id` (e.g. `Encounter.subject = "Patient/pat-001"`).
 
@@ -52,12 +52,13 @@ References between resources use `ResourceType/id` (e.g. `Encounter.subject = "P
 
 ## Notes
 
+- **Date-times** are sent in UTC (`2026-11-20T08:00:00Z`).
 - **Blood pressure** is currently a single `valueString` (`"140/90"`, LOINC `85354-9`), not split into systolic/diastolic components. G3 confirmed 2026-12-07 the single value is fine; revisit only if they later need the two numeric components.
 - **Practitioner** is referenced (e.g. `MedicationRequest.requester`, `Encounter.participant`) by `Practitioner/{inpe}`; the master Practitioner record is G1-owned.
 
 ## Example — one consented patient (Salma)
 
-A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of each resource.
+A single Topic A message for the DPI_Reference §5 patient. Trimmed: not every resource of her dossier is shown. Her demo data has no visit report; the `Composition` shows the shape of one.
 
 ```json
 {
@@ -110,7 +111,9 @@ A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of ea
         "clinicalStatus": { "coding": [{ "code": "active" }] },
         "type": "allergy",
         "criticality": "high",
-        "code": { "text": "Pénicilline" }
+        "code": { "text": "Pénicilline" },
+        "recordedDate": "2024-07-15",
+        "reaction": [{ "manifestation": [{ "text": "Urticaire généralisée" }], "severity": "moderate" }]
       }
     },
     {
@@ -119,12 +122,13 @@ A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of ea
         "id": "cons-042",
         "status": "finished",
         "class": { "code": "AMB" },
+        "type": [{ "text": "Consultation de médecine générale" }],
         "subject": { "reference": "Patient/pat-001" },
-        "period": { "start": "2026-11-20T09:00:00+01:00", "end": "2026-11-20T09:25:00+01:00" },
+        "period": { "start": "2026-11-20T08:00:00Z", "end": "2026-11-20T08:25:00Z" },
         "reasonCode": [{ "text": "Contrôle de la tension artérielle" }],
         "serviceProvider": { "reference": "Organization/CHU-RAB-01" },
         "participant": [
-          { "individual": { "reference": "Practitioner/INPE000000001", "nom": "Bennani", "prenom": "Youssef", "specialite": "Médecine générale" } }
+          { "individual": { "reference": "Practitioner/INPE000000001", "identifier": { "system": "urn:ma:inpe", "value": "INPE000000001" }, "nom": "Bennani", "prenom": "Youssef", "specialite": "Médecine générale" } }
         ]
       }
     },
@@ -151,7 +155,7 @@ A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of ea
         "code": { "coding": [{ "system": "http://loinc.org", "code": "8867-4", "display": "Heart rate" }] },
         "subject": { "reference": "Patient/pat-001" },
         "encounter": { "reference": "Encounter/cons-042" },
-        "effectiveDateTime": "2026-11-20T09:05:00+01:00",
+        "effectiveDateTime": "2026-11-20T08:05:00Z",
         "valueQuantity": { "value": 72, "unit": "/min" }
       }
     },
@@ -164,8 +168,8 @@ A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of ea
         "code": { "coding": [{ "system": "http://loinc.org", "code": "85354-9", "display": "Blood pressure panel" }] },
         "subject": { "reference": "Patient/pat-001" },
         "encounter": { "reference": "Encounter/cons-042" },
-        "effectiveDateTime": "2026-11-20T09:06:00+01:00",
-        "valueString": "140/90 mmHg"
+        "effectiveDateTime": "2026-11-20T08:06:00Z",
+        "valueString": "140/90"
       }
     },
     {
@@ -179,7 +183,8 @@ A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of ea
         },
         "subject": { "reference": "Patient/pat-001" },
         "encounter": { "reference": "Encounter/cons-042" },
-        "performedDateTime": "2026-11-20T09:15:00+01:00"
+        "performedDateTime": "2026-11-20T08:15:00Z",
+        "note": [{ "text": "Plaie du doigt, 2 points" }]
       }
     },
     {
@@ -194,9 +199,14 @@ A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of ea
         },
         "subject": { "reference": "Patient/pat-001" },
         "encounter": { "reference": "Encounter/cons-042" },
-        "authoredOn": "2026-11-20T09:20:00+01:00",
+        "authoredOn": "2026-11-20T08:00:00Z",
         "requester": { "reference": "Practitioner/INPE000000001" },
-        "dispenseRequest": { "expectedSupplyDuration": { "value": 30, "unit": "jours" } }
+        "dosageInstruction": [{ "text": "1 comprimé par jour le matin" }],
+        "dispenseRequest": {
+          "validityPeriod": { "start": "2026-11-20", "end": "2027-02-20" },
+          "numberOfRepeatsAllowed": 2,
+          "quantity": { "value": 30, "unit": "comprimé" }
+        }
       }
     },
     {
@@ -212,7 +222,7 @@ A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of ea
         },
         "authorizingPrescription": [{ "reference": "MedicationRequest/pres-108" }],
         "performer": [{ "actor": { "reference": "Organization/PHARM-RAB-012" } }],
-        "whenHandedOver": "2026-11-21T11:30:00+01:00",
+        "whenHandedOver": "2026-11-21T10:30:00Z",
         "quantity": { "value": 30 },
         "daysSupply": { "value": 30, "unit": "jours" }
       }
@@ -222,13 +232,14 @@ A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of ea
         "resourceType": "Composition",
         "id": "comp-cons042",
         "status": "final",
-        "type": { "coding": [{ "system": "http://loinc.org", "code": "11488-4", "display": "Consult note" }] },
+        "type": { "coding": [{ "system": "http://loinc.org", "code": "11488-4" }] },
         "subject": { "reference": "Patient/pat-001" },
         "encounter": { "reference": "Encounter/cons-042" },
-        "date": "2026-11-20T09:25:00+01:00",
-        "author": [{ "reference": "Practitioner/INPE000000001" }],
+        "date": "2026-11-20T08:25:00Z",
+        "author": [{ "reference": "Practitioner/INPE000000001", "display": "Youssef Bennani" }],
+        "title": "Compte rendu de consultation",
         "section": [
-          { "title": "Conclusion", "text": "TA contrôlée, traitement poursuivi." }
+          { "title": "Conclusion", "text": { "status": "generated", "div": "TA contrôlée, traitement poursuivi." } }
         ]
       }
     },
@@ -237,11 +248,15 @@ A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of ea
         "resourceType": "DocumentReference",
         "id": "doc-cons042-01",
         "status": "current",
-        "type": { "text": "lab_report" },
+        "type": { "coding": [{ "code": "lab_report" }] },
         "subject": { "reference": "Patient/pat-001" },
+        "date": "2026-11-20T13:00:00Z",
+        "author": [{ "reference": "Organization/CHU-RAB-01" }],
+        "description": "Numération formule sanguine — résultats normaux",
         "content": [
-          { "attachment": { "contentType": "application/pdf", "url": "/fhir/v1/mdp/files/patient-001/consult-042/bilan-sanguin.pdf" } }
-        ]
+          { "attachment": { "contentType": "application/pdf", "url": "/fhir/v1/mdp/files/patient-001/consult-042/bilan-sanguin.pdf", "title": "Numération formule sanguine — résultats normaux" } }
+        ],
+        "context": { "encounter": [{ "reference": "Encounter/cons-042" }] }
       }
     },
     {
@@ -249,10 +264,14 @@ A single Topic A message for the DPI_Reference §5 patient. Trimmed to one of ea
         "resourceType": "DiagnosticReport",
         "id": "diag-cons042",
         "status": "final",
-        "code": { "text": "Bilan de consultation" },
+        "category": [{ "coding": [{ "code": "LAB" }] }],
+        "code": { "coding": [{ "code": "11502-2", "display": "Laboratory report" }], "text": "Rapport de biologie" },
         "subject": { "reference": "Patient/pat-001" },
         "encounter": { "reference": "Encounter/cons-042" },
-        "result": [{ "reference": "Observation/obs-cons042-01" }, { "reference": "Observation/obs-cons042-02" }]
+        "effectiveDateTime": "2026-11-20T08:00:00Z",
+        "presentedForm": [
+          { "contentType": "application/pdf", "url": "/fhir/v1/mdp/files/patient-001/consult-042/bilan-sanguin.pdf", "title": "Numération formule sanguine — résultats normaux" }
+        ]
       }
     }
   ]

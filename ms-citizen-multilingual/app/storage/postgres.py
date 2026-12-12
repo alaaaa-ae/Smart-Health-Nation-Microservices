@@ -6,13 +6,18 @@ in-memory stores. The schema lives in ``db/init.sql``.
 
 from contextlib import contextmanager
 from datetime import UTC, datetime
+import json
 import logging
 from urllib.parse import unquote, urlparse
 from uuid import uuid4
 
 from ..ai.rag import DocumentInfo, IndexedDocument, RetrievedChunk
 from ..config import Settings
-from .records import NotificationEventRecord, SubscriptionRecord
+from .records import (
+    NotificationEventRecord,
+    PharmacyIntegrationRequestRecord,
+    SubscriptionRecord,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -482,6 +487,142 @@ class PgSubscriptionStore:
                 (ACTIVE_STATUS, SUBSCRIPTION_STATUS),
             )
             connection.commit()
+
+
+class PgPharmacyIntegrationStore:
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+
+    def migrate(self) -> None:
+        with _connection(self._settings) as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS pharmacy_integration_requests (
+                    id uuid PRIMARY KEY,
+                    external_request_id uuid NOT NULL UNIQUE,
+                    payload jsonb NOT NULL,
+                    status varchar(48) NOT NULL,
+                    sentinel_request_id varchar(128),
+                    error text,
+                    created_at timestamptz NOT NULL DEFAULT now(),
+                    updated_at timestamptz NOT NULL DEFAULT now()
+                )
+                """
+            )
+            cursor.execute(
+                """
+                CREATE INDEX IF NOT EXISTS pharmacy_integration_requests_status_idx
+                ON pharmacy_integration_requests (status, created_at)
+                """
+            )
+            connection.commit()
+
+    def create(
+        self,
+        external_request_id: str,
+        payload: dict,
+        status: str,
+        sentinel_request_id: str | None = None,
+        error: str | None = None,
+    ) -> PharmacyIntegrationRequestRecord:
+        record = PharmacyIntegrationRequestRecord(
+            id=str(uuid4()),
+            external_request_id=external_request_id,
+            payload=payload,
+            status=status,
+            sentinel_request_id=sentinel_request_id,
+            error=error,
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
+        )
+        sql = """
+            INSERT INTO pharmacy_integration_requests
+                (id, external_request_id, payload, status, sentinel_request_id, error,
+                 created_at, updated_at)
+            VALUES (%s::uuid, %s::uuid, %s::jsonb, %s, %s, %s, %s, %s)
+            ON CONFLICT (external_request_id) DO NOTHING
+        """
+        with _connection(self._settings) as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                sql,
+                (
+                    record.id,
+                    record.external_request_id,
+                    json.dumps(record.payload, ensure_ascii=False),
+                    record.status,
+                    record.sentinel_request_id,
+                    record.error,
+                    record.created_at,
+                    record.updated_at,
+                ),
+            )
+            connection.commit()
+        return self.get_by_external_id(external_request_id) or record
+
+    def get_by_external_id(self, external_request_id: str) -> PharmacyIntegrationRequestRecord | None:
+        with _connection(self._settings) as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                SELECT id::text, external_request_id::text, payload, status,
+                       sentinel_request_id, error, created_at, updated_at
+                FROM pharmacy_integration_requests
+                WHERE external_request_id = %s::uuid
+                """,
+                (external_request_id,),
+            )
+            row = cursor.fetchone()
+        return self._record(row) if row else None
+
+    def update(
+        self,
+        record_id: str,
+        status: str,
+        sentinel_request_id: str | None = None,
+        error: str | None = None,
+    ) -> PharmacyIntegrationRequestRecord:
+        with _connection(self._settings) as connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                """
+                UPDATE pharmacy_integration_requests
+                SET status = %s,
+                    sentinel_request_id = COALESCE(%s, sentinel_request_id),
+                    error = %s,
+                    updated_at = now()
+                WHERE id = %s::uuid
+                """,
+                (status, sentinel_request_id, error, record_id),
+            )
+            connection.commit()
+            cursor.execute(
+                """
+                SELECT id::text, external_request_id::text, payload, status,
+                       sentinel_request_id, error, created_at, updated_at
+                FROM pharmacy_integration_requests WHERE id = %s::uuid
+                """,
+                (record_id,),
+            )
+            row = cursor.fetchone()
+        if not row:
+            raise KeyError(record_id)
+        return self._record(row)
+
+    @staticmethod
+    def _record(row) -> PharmacyIntegrationRequestRecord:
+        payload = row[2] if isinstance(row[2], dict) else json.loads(str(row[2]))
+        return PharmacyIntegrationRequestRecord(
+            id=str(row[0]),
+            external_request_id=str(row[1]),
+            payload=payload,
+            status=str(row[3]),
+            sentinel_request_id=str(row[4]) if row[4] else None,
+            error=str(row[5]) if row[5] else None,
+            created_at=row[6],
+            updated_at=row[7],
+        )
 
 
 class PgNotificationStore:

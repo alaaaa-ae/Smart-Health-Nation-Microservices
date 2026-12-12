@@ -2,9 +2,8 @@
 Écriture IDEMPOTENTE du résultat de conversion (``ResultatConversion``) dans les
 schémas OMOP régionaux (étape 5A).
 
-Première étape qui écrit en base. C'est une FONCTION APPELABLE : la connexion est
-fournie par l'appelant. Le module n'est branché nulle part (ni ``POST
-/ingest/fhir`` ni Kafka ni journal d'ingestion) — c'est l'étape 5B.
+La connexion est fournie par l'appelant. Le pipeline d'ingestion utilise cette
+fonction pour écrire les lignes cliniques avant de journaliser le résultat.
 
 Le DPI republie le dossier COMPLET à chaque changement : un message REMPLACE donc
 le dossier du patient (suppression puis insertion) ; il ne s'ajoute jamais.
@@ -19,10 +18,10 @@ Sécurité :
     jamais (il n'est même pas un paramètre) ;
   - aucun message d'erreur ni journal ne contient de valeur de donnée patient.
 
-Atomicité : tout le message (toutes les régions) s'exécute dans UNE SEULE
-transaction (``conn.transaction()`` — qui démarre une transaction réelle même si
-la connexion est en ``autocommit``). Rien n'est validé avant la fin ; toute
-exception annule l'intégralité du message.
+Atomicité : ``conn.transaction()`` couvre les écritures de toutes les régions.
+Il ouvre un savepoint si l'appelant a déjà démarré une transaction. Dans ce
+cas, seul l'appelant valide les écritures, et le verrou patient reste détenu
+jusqu'à la fin de sa transaction.
 """
 
 from __future__ import annotations
@@ -37,6 +36,10 @@ from app.config import REGIONS
 
 class ErreurEcriture(Exception):
     """Échec d'écriture : la transaction est annulée, le message ne contient aucune donnée."""
+
+
+class RemplacementIncomplet(ErreurEcriture):
+    """Un instantané incomplet ne peut pas remplacer un dossier existant."""
 
 
 @dataclass
@@ -79,7 +82,7 @@ COLONNES: dict[str, tuple[str, ...]] = {
     "measurement": (
         "measurement_id", "person_id", "visit_occurrence_id",
         "measurement_concept_id", "measurement_datetime", "value_as_number",
-        "unit_source_value", "measurement_source_value",
+        "unit_source_value", "measurement_source_value", "value_source_value",
     ),
     "drug_exposure": (
         "drug_exposure_id", "person_id", "visit_occurrence_id",
@@ -111,13 +114,14 @@ ORDRE_INSERTION: tuple[str, ...] = (
 _CARE_SITE_CLE = "care_site_id"
 
 
-def ecrire_conversion(conn, resultat, pseudonyme) -> ResultatEcriture:
+def ecrire_conversion(conn, resultat, pseudonyme, *, remplacement_incomplet=False) -> ResultatEcriture:
     """
     Écrit (ou remplace) le dossier d'un patient dans les schémas régionaux.
 
     ``conn``       : connexion psycopg3 fournie par l'appelant (autocommit ou non).
     ``resultat``   : ``ResultatConversion`` (lignes par région et par table).
     ``pseudonyme`` : pseudonyme du patient (identifie le dossier à remplacer).
+    ``remplacement_incomplet`` : autorise une première écriture seulement.
 
     Lève ``ErreurEcriture`` sans avoir rien laissé derrière (transaction annulée)
     en cas d'incohérence d'entrée ou d'échec en base.
@@ -138,6 +142,8 @@ def ecrire_conversion(conn, resultat, pseudonyme) -> ResultatEcriture:
     try:
         with conn.transaction():
             _verrouiller_patient(conn, person_id)
+            if remplacement_incomplet and _dossier_existe(conn, pseudonyme):
+                raise RemplacementIncomplet("Dossier existant conservé : instantané incomplet.")
             supprimes = _supprimer(conn, pseudonyme)
             inseres = _inserer(conn, resultat, regions)
     except ErreurEcriture:
@@ -215,6 +221,17 @@ def _verrouiller_patient(conn, person_id) -> None:
 
 def _compteurs_nuls() -> dict[str, dict[str, int]]:
     return {region: {table: 0 for table in ORDRE_SUPPRESSION} for region in REGIONS}
+
+
+def _dossier_existe(conn, pseudonyme) -> bool:
+    return any(
+        conn.execute(
+            sql.SQL("SELECT 1 FROM {}.person WHERE person_source_value = %s LIMIT 1")
+            .format(sql.Identifier(region)),
+            (pseudonyme,),
+        ).fetchone() is not None
+        for region in REGIONS
+    )
 
 
 def _supprimer(conn, pseudonyme) -> dict[str, dict[str, int]]:

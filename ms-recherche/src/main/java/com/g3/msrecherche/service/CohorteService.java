@@ -32,16 +32,13 @@ public class CohorteService {
     private final RequeteOmopBuilder requeteOmopBuilder;
     private final EntrepotOmopRepository entrepotOmopRepository;
     private final AuditService auditService;
-    private final ConfidentialityPolicy confidentialityPolicy;
 
     public CohorteService(AccesProjet accesProjet, RequeteOmopBuilder requeteOmopBuilder,
-                          EntrepotOmopRepository entrepotOmopRepository, AuditService auditService,
-                          ConfidentialityPolicy confidentialityPolicy) {
+                          EntrepotOmopRepository entrepotOmopRepository, AuditService auditService) {
         this.accesProjet = accesProjet;
         this.requeteOmopBuilder = requeteOmopBuilder;
         this.entrepotOmopRepository = entrepotOmopRepository;
         this.auditService = auditService;
-        this.confidentialityPolicy = confidentialityPolicy;
     }
 
     public StatistiquesCohorteResponse statistiques(Long projetId, String utilisateurId, boolean membreComite) {
@@ -61,20 +58,16 @@ public class CohorteService {
             if (!groupeRegion && !groupeSexe && !groupeTranche) {
                 total = effectif;
             } else if (groupeRegion) {
-                parRegion.add(new Effectif(region((String) ligne.get("region")),
-                        confidentialityPolicy.maskCount(effectif)));
+                parRegion.add(new Effectif(region((String) ligne.get("region")), effectif));
             } else if (groupeSexe) {
-                parSexe.add(new Effectif(sexe((Number) ligne.get("gender_concept_id")),
-                        confidentialityPolicy.maskCount(effectif)));
+                parSexe.add(new Effectif(sexe((Number) ligne.get("gender_concept_id")), effectif));
             } else {
-                parTranche.add(new Effectif((String) ligne.get("tranche_age"),
-                        confidentialityPolicy.maskCount(effectif)));
+                parTranche.add(new Effectif((String) ligne.get("tranche_age"), effectif));
             }
         }
         auditService.tracer(utilisateurId, membreComite ? "COMITE_RECHERCHE" : "CHERCHEUR",
                 "CONSULTATION_STATISTIQUES_COHORTE", "projet:" + projetId, "effectifTotal=" + total);
-        return new StatistiquesCohorteResponse(projetId, perimetre, confidentialityPolicy.maskCount(total),
-                parRegion, parSexe, parTranche, Instant.now());
+        return new StatistiquesCohorteResponse(projetId, perimetre, total, parRegion, parSexe, parTranche, Instant.now());
     }
 
     /** GROUPING(col) = 0 si la ligne est regroupée sur cette colonne. */

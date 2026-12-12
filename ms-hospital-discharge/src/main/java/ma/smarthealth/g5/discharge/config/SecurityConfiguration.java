@@ -25,16 +25,21 @@ public class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/", "/index.html", "/styles.css", "/app.js", "/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus", "/docs", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/api/v1/discharge/stats").hasAuthority("SCOPE_stats.read")
                         .requestMatchers("/api/v1/discharge/**").hasRole("MEDECIN")
                         .requestMatchers("/api/reception/**").hasRole("RECEPTIONNISTE")
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(oauth -> oauth.jwt(jwt -> {
                     var converter = new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter();
                     converter.setJwtGrantedAuthoritiesConverter(token -> {
+                        var authorities = new java.util.ArrayList<org.springframework.security.core.GrantedAuthority>();
+                        authorities.addAll(new org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter().convert(token));
                         Object roles = token.getClaim("roles");
-                        if (!(roles instanceof java.util.List<?> list)) return java.util.List.of();
-                        return list.stream().filter(r -> "MEDECIN".equals(r) || "RECEPTIONNISTE".equals(r))
-                                .map(r -> (org.springframework.security.core.GrantedAuthority) new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + r)).toList();
+                        if (roles instanceof java.util.List<?> list) {
+                            authorities.addAll(list.stream().filter(r -> "MEDECIN".equals(r) || "RECEPTIONNISTE".equals(r))
+                                    .map(r -> (org.springframework.security.core.GrantedAuthority) new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + r)).toList());
+                        }
+                        return authorities;
                     });
                     jwt.jwtAuthenticationConverter(converter);
                 }));

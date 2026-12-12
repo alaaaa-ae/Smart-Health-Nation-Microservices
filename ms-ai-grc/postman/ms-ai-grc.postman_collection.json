@@ -1,0 +1,149 @@
+{
+  "info": {
+    "_postman_id": "7e4e76ab-6a8f-4acb-85e0-4da0d4bde401",
+    "name": "ms-ai-grc — Manual API workflow",
+    "description": "Manual end-to-end requests for ms-ai-grc. Import this collection into Postman, set collection variables researcherToken and agentToken, then run requests in folder order. Most POST/PATCH responses save generated IDs automatically. Direct local service URL is the default; change baseUrl to the gateway prefix if desired. High-risk and rejection flows use separate declarations because workflow states are terminal or branch-specific.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{researcherToken}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8009/api/v1/ai-grc", "type": "string" },
+    { "key": "researcherToken", "value": "", "type": "string" },
+    { "key": "agentToken", "value": "", "type": "string" },
+    { "key": "macertSocToken", "value": "", "type": "string" },
+    { "key": "macertSocClientId", "value": "ms-macert-soc", "type": "string" },
+    { "key": "macertSocClientSecret", "value": "", "type": "string" },
+    { "key": "incompleteId", "value": "", "type": "string" },
+    { "key": "aiId", "value": "", "type": "string" },
+    { "key": "highAiId", "value": "", "type": "string" },
+    { "key": "rejectAiId", "value": "", "type": "string" },
+    { "key": "analysisId", "value": "", "type": "string" },
+    { "key": "notificationId", "value": "", "type": "string" },
+    { "key": "otherOwnerAiId", "value": "replace-with-another-researchers-id", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01 — Access and security",
+      "item": [
+        { "name": "Health (public)", "request": { "method": "GET", "url": "http://localhost:8009/actuator/health" } },
+        { "name": "Protected route without token — expect 401", "request": { "method": "GET", "auth": { "type": "noauth" }, "url": "{{baseUrl}}/ai-systems?owner=me" } },
+        { "name": "Agent queue with researcher token — expect 403", "request": { "method": "GET", "url": "{{baseUrl}}/ai-systems/queue" } },
+        { "name": "Registry stats with researcher token — expect 403", "request": { "method": "GET", "url": "{{baseUrl}}/registry/stats" } },
+        { "name": "Other researcher's declaration — expect 404", "request": { "method": "GET", "url": "{{baseUrl}}/ai-systems/{{otherOwnerAiId}}" } }
+      ]
+    },
+    {
+      "name": "02 — Researcher: incomplete, edit, resubmit",
+      "item": [
+        {
+          "name": "Submit incomplete declaration (saves incompleteId)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "if (j.aiId) pm.collectionVariables.set('incompleteId', j.aiId);", "pm.test('Declaration is incomplete', () => pm.expect(j.complete).to.eql(false));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"publicSector\": true\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems" }
+        },
+        {
+          "name": "Edit incomplete declaration",
+          "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Manual test declaration\",\n  \"version\": \"1.0\",\n  \"organization\": \"Local test organization\",\n  \"publicSector\": true,\n  \"intendedUse\": \"Manual workflow test\",\n  \"trainingDataSource\": \"Synthetic data\",\n  \"questionnaire\": {\n    \"influencesClinicalDecision\": false,\n    \"humanOversight\": true,\n    \"patientImpact\": \"LOW\"\n  }\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{incompleteId}}" }
+        },
+        {
+          "name": "Resubmit same declaration ID",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "pm.test('Same AI ID retained', () => pm.expect(j.aiId).to.eql(pm.collectionVariables.get('incompleteId')));", "pm.test('Declaration is complete', () => pm.expect(j.complete).to.eql(true));"] } }],
+          "request": { "method": "POST", "url": "{{baseUrl}}/ai-systems/{{incompleteId}}/resubmit" }
+        },
+        { "name": "List own declarations", "request": { "method": "GET", "url": "{{baseUrl}}/ai-systems?owner=me&page=0&size=20" } }
+      ]
+    },
+    {
+      "name": "03 — Low-risk: classify, requirements, publish",
+      "item": [
+        {
+          "name": "Create complete low-risk declaration (saves aiId)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "if (j.aiId) pm.collectionVariables.set('aiId', j.aiId);", "pm.test('Declaration is complete', () => pm.expect(j.complete).to.eql(true));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Low risk manual test AI\",\n  \"version\": \"1.0\",\n  \"organization\": \"Local test organization\",\n  \"publicSector\": true,\n  \"intendedUse\": \"Manual test only\",\n  \"trainingDataSource\": \"Synthetic data\",\n  \"questionnaire\": {\n    \"influencesClinicalDecision\": false,\n    \"humanOversight\": true,\n    \"patientImpact\": \"LOW\"\n  }\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems" }
+        },
+        { "name": "Researcher reads automatic classification", "request": { "method": "GET", "url": "{{baseUrl}}/ai-systems/{{aiId}}/risk-classification" } },
+        { "name": "Visible validated class before agent validation", "request": { "method": "GET", "url": "{{baseUrl}}/ai-systems/{{aiId}}/risk-class" } },
+        { "name": "S2 lookup before review", "request": { "method": "GET", "url": "{{baseUrl}}/ai-systems/{{aiId}}" } },
+        { "name": "Agent queue (set agentToken)", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/queue?page=0&size=20" } },
+        { "name": "Agent claims declaration", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/{{aiId}}/claim" } },
+        { "name": "Agent validates LOW class", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"riskClass\": \"LOW\",\n  \"justification\": \"Matches the low-impact test questionnaire\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{aiId}}/risk-classification/validate" } },
+        { "name": "Check publish guard (expect failure until requirements complete)", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/{{aiId}}/publish" } },
+        { "name": "Get requirements", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/{{aiId}}/requirements" } },
+        { "name": "Comply RESPONSIBILITY", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"COMPLIANT\",\n  \"comment\": \"Verified in manual test\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{aiId}}/requirements/RESPONSIBILITY" } },
+        { "name": "Comply EXPLAINABILITY", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"COMPLIANT\",\n  \"comment\": \"Verified in manual test\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{aiId}}/requirements/EXPLAINABILITY" } },
+        { "name": "Comply HUMAN_OVERSIGHT", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"COMPLIANT\",\n  \"comment\": \"Verified in manual test\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{aiId}}/requirements/HUMAN_OVERSIGHT" } },
+        { "name": "Publish low-risk declaration", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/{{aiId}}/publish" } },
+        { "name": "S2 lookup after publication", "request": { "method": "GET", "url": "{{baseUrl}}/ai-systems/{{aiId}}" } },
+        { "name": "Registry search", "request": { "method": "GET", "url": "{{baseUrl}}/registry?q=Low%20risk%20manual%20test&page=0&size=20" } },
+        { "name": "Registry statistics (agent only)", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/registry/stats" } }
+      ]
+    },
+    {
+      "name": "04 — High-risk: impact, CNDP opinion, publish",
+      "item": [
+        {
+          "name": "Create complete high-risk declaration (saves highAiId)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "if (j.aiId) pm.collectionVariables.set('highAiId', j.aiId);", "pm.test('Declaration is complete', () => pm.expect(j.complete).to.eql(true));"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"High risk manual test AI\",\n  \"version\": \"1.0\",\n  \"organization\": \"Local test organization\",\n  \"publicSector\": true,\n  \"intendedUse\": \"Manual high-risk workflow test\",\n  \"trainingDataSource\": \"Synthetic data\",\n  \"questionnaire\": {\n    \"influencesClinicalDecision\": true,\n    \"humanOversight\": false,\n    \"patientImpact\": \"SERIOUS\"\n  }\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems" }
+        },
+        { "name": "Agent claims high-risk declaration", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/claim" } },
+        { "name": "Agent validates HIGH class", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"riskClass\": \"HIGH\",\n  \"justification\": \"Confirmed high impact for test\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/risk-classification/validate" } },
+        { "name": "Create impact analysis (saves analysisId)", "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "if (j.analysisId) pm.collectionVariables.set('analysisId', j.analysisId);"] } }], "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"content\": \"Manual test impact analysis. No real patient data.\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/impact-analyses" } },
+        { "name": "Record simulated CNDP opinion", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"opinion\": \"Simulated favorable opinion for manual testing only.\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/impact-analyses/{{analysisId}}" } },
+        { "name": "List impact analyses", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/impact-analyses" } },
+        { "name": "Get high-risk requirements", "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/requirements" } },
+        { "name": "Comply PRIOR_CERTIFICATION", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"COMPLIANT\",\n  \"comment\": \"Verified in manual test\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/requirements/PRIOR_CERTIFICATION" } },
+        { "name": "Comply HIGH RESPONSIBILITY", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"COMPLIANT\",\n  \"comment\": \"Verified in manual test\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/requirements/RESPONSIBILITY" } },
+        { "name": "Comply HIGH EXPLAINABILITY", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"COMPLIANT\",\n  \"comment\": \"Verified in manual test\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/requirements/EXPLAINABILITY" } },
+        { "name": "Comply HIGH HUMAN_OVERSIGHT", "request": { "method": "PATCH", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"status\": \"COMPLIANT\",\n  \"comment\": \"Verified in manual test\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/requirements/HUMAN_OVERSIGHT" } },
+        { "name": "Publish high-risk declaration", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/{{highAiId}}/publish" } },
+        { "name": "Search registry for HIGH risk", "request": { "method": "GET", "url": "{{baseUrl}}/registry?riskClass=HIGH&page=0&size=20" } }
+      ]
+    },
+    {
+      "name": "05 — Rejection branch",
+      "item": [
+        {
+          "name": "Create declaration to reject (saves rejectAiId)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "if (j.aiId) pm.collectionVariables.set('rejectAiId', j.aiId);"] } }],
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"Rejection branch test AI\",\n  \"version\": \"1.0\",\n  \"organization\": \"Local test organization\",\n  \"publicSector\": false,\n  \"intendedUse\": \"Test rejection branch\",\n  \"trainingDataSource\": \"Synthetic data\",\n  \"questionnaire\": {\n    \"influencesClinicalDecision\": false,\n    \"humanOversight\": true,\n    \"patientImpact\": \"LOW\"\n  }\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems" }
+        },
+        { "name": "Agent claims declaration to reject", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/{{rejectAiId}}/claim" } },
+        { "name": "Agent validates LOW class for rejection branch", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"riskClass\": \"LOW\",\n  \"justification\": \"Confirmed for rejection workflow test\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{rejectAiId}}/risk-classification/validate" } },
+        { "name": "Reject with a reason", "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{agentToken}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"reason\": \"Rejected for manual workflow testing.\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/ai-systems/{{rejectAiId}}/reject" } }
+      ]
+    },
+    {
+      "name": "06 — Notifications",
+      "item": [
+        {
+          "name": "List my unread notifications",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "if (Array.isArray(j) && j.length && j[0].id) pm.collectionVariables.set('notificationId', j[0].id);", "if (Array.isArray(j) && j.length && j[0].notificationId) pm.collectionVariables.set('notificationId', j[0].notificationId);"] } }],
+          "request": { "method": "GET", "url": "{{baseUrl}}/notifications?unread=true" }
+        },
+        { "name": "Mark notification read (set notificationId if not auto-saved)", "request": { "method": "POST", "url": "{{baseUrl}}/notifications/{{notificationId}}/read" } }
+      ]
+    },
+    {
+      "name": "07 — S3 ms-macert-soc integration",
+      "description": "Set macertSocClientSecret to the credential shared by G1. In local dev, the default ID is ms-macert-soc. The saved token must have sub=ms-macert-soc.",
+      "item": [
+        {
+          "name": "Get S3 client_credentials token",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["const j = pm.response.json();", "if (j.access_token) pm.collectionVariables.set('macertSocToken', j.access_token);", "pm.test('Token returned', () => pm.expect(j.access_token).to.be.a('string')); "] } }],
+          "request": { "method": "POST", "auth": { "type": "basic", "basic": [{ "key": "username", "value": "{{macertSocClientId}}", "type": "string" }, { "key": "password", "value": "{{macertSocClientSecret}}", "type": "string" }] }, "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }], "body": { "mode": "urlencoded", "urlencoded": [{ "key": "grant_type", "value": "client_credentials", "type": "text" }, { "key": "scope", "value": "comptes.lecture", "type": "text" }] }, "url": "http://localhost:8001/oauth2/token" }
+        },
+        {
+          "name": "S3 list registered AI systems (saves nothing; page size max 100)",
+          "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{macertSocToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/registered?page=0&size=100" }
+        },
+        {
+          "name": "S3 read AI lookup by aiId (set aiId to a registered UUID)",
+          "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{macertSocToken}}", "type": "string" }] }, "url": "{{baseUrl}}/ai-systems/{{aiId}}" }
+        }
+      ]
+    }
+  ]
+}

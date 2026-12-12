@@ -1,0 +1,14 @@
+{
+  "id": "pat-ins-88492014",
+  "ins": "INS-MA-2026-88492014",
+  "cin": "AB123456",
+  "active": true,
+  "nom": "Alami",
+  "prenom": "Youssef",
+  "gender": "M",
+  "birthDate": "1988-04-12",
+  "insurance": {"organisme": "CNSS", "statut": "actif", "ald": {"actif": false}},
+  "allergies": [],
+  "conditions": [],
+  "research_consent": {"granted": true, "updated_at": "2026-12-11T00:00:00Z", "updated_by": "patient"}
+}

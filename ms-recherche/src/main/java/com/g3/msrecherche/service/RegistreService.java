@@ -25,13 +25,10 @@ public class RegistreService {
 
     private final EntrepotOmopRepository entrepotOmopRepository;
     private final AuditService auditService;
-    private final ConfidentialityPolicy confidentialityPolicy;
 
-    public RegistreService(EntrepotOmopRepository entrepotOmopRepository, AuditService auditService,
-                           ConfidentialityPolicy confidentialityPolicy) {
+    public RegistreService(EntrepotOmopRepository entrepotOmopRepository, AuditService auditService) {
         this.entrepotOmopRepository = entrepotOmopRepository;
         this.auditService = auditService;
-        this.confidentialityPolicy = confidentialityPolicy;
     }
 
     public RegistryResponse consulterRegistre(String pathology, Authentication authentication) {
@@ -42,29 +39,33 @@ public class RegistreService {
         auditService.tracer(authentication, "CONSULTATION_REGISTRE", "registres", "codeSNOMED=" + code);
 
         List<Map<String, Object>> lignes = entrepotOmopRepository.lignes("""
-                SELECT region, count(DISTINCT person_id) AS effectif
+                SELECT region, count(DISTINCT person_id) AS effectif, GROUPING(region) AS g_region
                 FROM recherche_vues.v_condition
                 WHERE condition_source_value = :pathology
-                GROUP BY region
-                ORDER BY region
+                GROUP BY GROUPING SETS ((), (region))
+                ORDER BY g_region DESC, region
                 """, new MapSqlParameterSource("pathology", code));
-        if (lignes.isEmpty()) {
-            throw new ResourceNotFoundException("Aucun registre trouvé pour ce code SNOMED CT.");
-        }
 
+        // person_id est le même dans toutes les régions : le total est calculé par l'entrepôt en patients
+        // distincts (ligne g_region = 1), jamais en additionnant les régions.
         List<CohortStatsResponse.Aggregate> indicateurs = new ArrayList<>();
         long total = 0;
         for (Map<String, Object> ligne : lignes) {
-            String region = (String) ligne.get("region");
             long effectif = ((Number) ligne.get("effectif")).longValue();
-            total += effectif;
-            indicateurs.add(new CohortStatsResponse.Aggregate("Région " + region.toUpperCase(),
-                    confidentialityPolicy.maskCount(effectif), "personnes"));
+            if (((Number) ligne.get("g_region")).intValue() == 1) {
+                total = effectif;
+            } else {
+                indicateurs.add(new CohortStatsResponse.Aggregate(
+                        "Région " + ((String) ligne.get("region")).toUpperCase(), effectif, "personnes"));
+            }
         }
-        indicateurs.add(0, new CohortStatsResponse.Aggregate("Effectif total",
-                confidentialityPolicy.maskCount(total), "personnes"));
+        if (indicateurs.isEmpty()) {
+            throw new ResourceNotFoundException("Aucun registre trouvé pour ce code SNOMED CT.");
+        }
+        indicateurs.add(0, new CohortStatsResponse.Aggregate("Effectif total", total, "personnes"));
 
         return new RegistryResponse(code, code,
-                "Effectifs agrégés par région pour ce code SNOMED CT.", indicateurs);
+                "Effectifs agrégés par région pour ce code SNOMED CT. Un patient suivi dans plusieurs régions "
+                        + "compte dans chacune mais une seule fois dans le total.", indicateurs);
     }
 }

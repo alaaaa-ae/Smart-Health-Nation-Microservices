@@ -1,0 +1,387 @@
+{
+  "source": "pharmacie",
+  "elements": [
+    {
+      "code": "pharmacies_enregistrees",
+      "libelle": "Pharmacies enregistrées",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 450,
+        "unite": "nombre"
+      },
+      "description": "Nombre total des officines enregistrées."
+    },
+    {
+      "code": "pharmacies_sentinelles",
+      "libelle": "Officines sentinelles actives",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 380,
+        "unite": "nombre"
+      },
+      "description": "Nombre des officines actives inscrites au réseau sentinelle."
+    },
+    {
+      "code": "pharmaciens_actifs",
+      "libelle": "Pharmaciens actifs",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 520,
+        "unite": "nombre"
+      },
+      "description": "Nombre de profils professionnels actifs distincts."
+    },
+    {
+      "code": "pharmacies_par_region",
+      "libelle": "Pharmacies par région",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Casablanca-Settat",
+          "Tanger-Tétouan-Al Hoceïma",
+          "Fès-Meknès",
+          "Rabat-Salé-Kénitra",
+          "Marrakech-Safi"
+        ],
+        "valeurs": [
+          120,
+          95,
+          80,
+          85,
+          70
+        ]
+      },
+      "description": "Nombre d’officines enregistrées par région."
+    },
+    {
+      "code": "taux_participation",
+      "libelle": "Taux de participation quotidienne",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 85,
+        "unite": "%",
+        "date": "2026-12-04",
+        "numerateur": 323,
+        "denominateur": 380
+      },
+      "description": "Officines sentinelles actives ayant transmis des ventes valides pour la journée de référence, divisées par les officines sentinelles actives attendues, multiplié par 100."
+    },
+    {
+      "code": "medicaments_references",
+      "libelle": "Médicaments référencés",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 1250,
+        "unite": "nombre"
+      },
+      "description": "Nombre de références distinctes dans le catalogue actif."
+    },
+    {
+      "code": "disponibilite_medicaments",
+      "libelle": "Taux de disponibilité des médicaments",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 92,
+        "unite": "%",
+        "numerateur": 9200,
+        "denominateur": 10000
+      },
+      "description": "Couples officine-médicament suivis disposant d’un stock positif parmi les couples dont le stock est connu et actualisé."
+    },
+    {
+      "code": "ruptures_par_region",
+      "libelle": "Ruptures déclarées par région",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Casablanca-Settat",
+          "Tanger-Tétouan-Al Hoceïma",
+          "Fès-Meknès",
+          "Rabat-Salé-Kénitra",
+          "Marrakech-Safi"
+        ],
+        "valeurs": [
+          14,
+          10,
+          8,
+          6,
+          4
+        ],
+        "periode": "2026-12"
+      },
+      "description": "Nombre de signalements distincts de rupture enregistrés depuis le début du mois."
+    },
+    {
+      "code": "medicaments_en_rupture",
+      "libelle": "Médicaments en rupture active",
+      "affichage": "tableau",
+      "donnees": {
+        "colonnes": [
+          "Médicament",
+          "Officines concernées"
+        ],
+        "lignes": [
+          [
+            "MED-DEMO-001",
+            8
+          ],
+          [
+            "MED-DEMO-002",
+            5
+          ],
+          [
+            "MED-DEMO-003",
+            3
+          ]
+        ]
+      },
+      "description": "Nombre d’officines ayant un signalement de rupture actif par référence médicament; codes fictifs dans le mock."
+    },
+    {
+      "code": "evolution_ruptures",
+      "libelle": "Évolution mensuelle des ruptures",
+      "affichage": "courbe",
+      "donnees": {
+        "points": [
+          {
+            "date": "2026-09",
+            "valeur": 31
+          },
+          {
+            "date": "2026-10",
+            "valeur": 38
+          },
+          {
+            "date": "2026-11",
+            "valeur": 54
+          }
+        ],
+        "unite": "nombre"
+      },
+      "description": "Nombre de signalements distincts créés par mois civil."
+    },
+    {
+      "code": "ventes_par_region",
+      "libelle": "Ventes pharmaceutiques par région",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Casablanca-Settat",
+          "Tanger-Tétouan-Al Hoceïma",
+          "Fès-Meknès",
+          "Rabat-Salé-Kénitra",
+          "Marrakech-Safi"
+        ],
+        "valeurs": [
+          12500,
+          9800,
+          8400,
+          7600,
+          6200
+        ],
+        "periode": "2026-11",
+        "unite": "boites"
+      },
+      "description": "Quantités vendues en boîtes issues des collectes validées du dernier mois civil complet."
+    },
+    {
+      "code": "consommation_par_classe",
+      "libelle": "Consommation par classe thérapeutique",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Analgésiques",
+          "Antibiotiques",
+          "Antidiabétiques",
+          "Antihistaminiques",
+          "Autres"
+        ],
+        "valeurs": [
+          14000,
+          7000,
+          8500,
+          5000,
+          10000
+        ],
+        "periode": "2026-11",
+        "unite": "boites"
+      },
+      "description": "Quantités vendues en boîtes regroupées par classe thérapeutique sur le dernier mois civil complet."
+    },
+    {
+      "code": "evolution_consommation",
+      "libelle": "Évolution mensuelle des ventes",
+      "affichage": "courbe",
+      "donnees": {
+        "points": [
+          {
+            "date": "2026-09",
+            "valeur": 38500
+          },
+          {
+            "date": "2026-10",
+            "valeur": 41000
+          },
+          {
+            "date": "2026-11",
+            "valeur": 44500
+          }
+        ],
+        "unite": "boites"
+      },
+      "description": "Quantités vendues en boîtes issues des collectes validées par mois civil."
+    },
+    {
+      "code": "importations_par_statut",
+      "libelle": "Importations par statut",
+      "affichage": "tableau",
+      "donnees": {
+        "colonnes": [
+          "Statut",
+          "Nombre"
+        ],
+        "lignes": [
+          [
+            "Réussies",
+            323
+          ],
+          [
+            "Rejetées",
+            12
+          ],
+          [
+            "En attente",
+            10
+          ]
+        ],
+        "date": "2026-12-04"
+      },
+      "description": "Nombre de lots d’importation distincts par dernier statut pour la journée de référence."
+    },
+    {
+      "code": "anomalies_detectees",
+      "libelle": "Signaux sanitaires détectés",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 18,
+        "unite": "nombre",
+        "periode": "2026-12"
+      },
+      "description": "Nombre de signaux statistiques distincts générés depuis le début du mois, sans présumer une épidémie."
+    },
+    {
+      "code": "anomalies_par_region",
+      "libelle": "Signaux sanitaires par région",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Casablanca-Settat",
+          "Tanger-Tétouan-Al Hoceïma",
+          "Fès-Meknès",
+          "Rabat-Salé-Kénitra",
+          "Marrakech-Safi"
+        ],
+        "valeurs": [
+          5,
+          4,
+          3,
+          4,
+          2
+        ],
+        "periode": "2026-12"
+      },
+      "description": "Nombre de signaux statistiques distincts générés par région depuis le début du mois."
+    },
+    {
+      "code": "alertes_actives",
+      "libelle": "Alertes sanitaires actives",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 7,
+        "unite": "nombre"
+      },
+      "description": "Nombre d’alertes validées non clôturées ni expirées."
+    },
+    {
+      "code": "alertes_par_statut",
+      "libelle": "Alertes sanitaires par statut",
+      "affichage": "tableau",
+      "donnees": {
+        "colonnes": [
+          "Statut",
+          "Nombre"
+        ],
+        "lignes": [
+          [
+            "En attente",
+            8
+          ],
+          [
+            "Validées ou publiées actives",
+            7
+          ],
+          [
+            "Rejetées",
+            3
+          ],
+          [
+            "Clôturées ou expirées",
+            12
+          ]
+        ]
+      },
+      "description": "Répartition du stock historique des alertes par dernier statut métier, catégories exclusives."
+    },
+    {
+      "code": "alertes_par_region",
+      "libelle": "Alertes actives par région",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Casablanca-Settat",
+          "Tanger-Tétouan-Al Hoceïma",
+          "Fès-Meknès",
+          "Rabat-Salé-Kénitra",
+          "Marrakech-Safi"
+        ],
+        "valeurs": [
+          2,
+          2,
+          1,
+          1,
+          1
+        ]
+      },
+      "description": "Nombre d’alertes actives par région concernée; une alerte multirégionale peut figurer dans plusieurs régions."
+    },
+    {
+      "code": "alertes_par_gravite",
+      "libelle": "Alertes actives par gravité",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Faible",
+          "Moyenne",
+          "Élevée"
+        ],
+        "valeurs": [
+          2,
+          4,
+          1
+        ]
+      },
+      "description": "Nombre d’alertes actives par niveau de gravité."
+    },
+    {
+      "code": "signalements_pharmacovigilance",
+      "libelle": "Signalements de pharmacovigilance",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 23,
+        "unite": "nombre",
+        "periode": "2026-12"
+      },
+      "description": "Nombre de déclarations distinctes d’effets indésirables enregistrées depuis le début du mois."
+    }
+  ]
+}

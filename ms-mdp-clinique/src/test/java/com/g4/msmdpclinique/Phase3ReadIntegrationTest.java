@@ -173,6 +173,20 @@ class Phase3ReadIntegrationTest extends AbstractMongoIntegrationTest {
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.entry[0].resource.id").value("pres-108"));
 
+        // The path G2's pharmacy calls answers the same read, narrowed the same way.
+        mvc.perform(get("/fhir/v1/mdp/fhir/MedicationRequest")
+                        .param("patient", "INS-0000000001")
+                        .param("status", "active")
+                        .with(userToken("PHARMACIEN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.entry[0].resource.id").value("pres-108"));
+
+        mvc.perform(get("/fhir/v1/mdp/fhir/MedicationRequest")
+                        .param("patient", "INS-0000000001")
+                        .with(userToken("PHARMACIEN")))
+                .andExpect(status().isForbidden());
+
         mvc.perform(get("/fhir/v1/mdp/MedicationDispense").param("patient", "pat-001").with(userToken("PATIENT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))

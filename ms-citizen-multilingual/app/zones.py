@@ -57,3 +57,43 @@ def zone_label(code: str, language: str) -> str:
         if zone["code"] == code:
             return zone["names"].get(language) or zone["names"]["fr"]
     return code
+
+
+# Temporary public referential used by the form until Sentinel exposes its
+# official region/province/commune catalog. Codes are stable examples and must
+# be replaced by the shared Sentinel referential before production rollout.
+PHARMACY_REFERENTIALS: tuple[dict[str, Any], ...] = (
+    {
+        "code": "RABAT_SALE_KENITRA",
+        "names": {"fr": "Rabat-Salé-Kénitra", "ar": "الرباط سلا القنيطرة", "darija": "الرباط سلا القنيطرة", "zgh": "ⵕⵕⴱⴰⵟ ⵙⵍⴰ ⵍⵇⵏⵉⵟⵔⴰ"},
+        "provinces": (
+            {"code": "RABAT", "names": {"fr": "Rabat", "ar": "الرباط", "darija": "الرباط", "zgh": "ⵕⵕⴱⴰⵟ"}, "communes": (
+                {"code": "RABAT", "names": {"fr": "Rabat", "ar": "الرباط", "darija": "الرباط", "zgh": "ⵕⵕⴱⴰⵟ"}},
+                {"code": "TEMARA", "names": {"fr": "Témara", "ar": "تمارة", "darija": "تمارة", "zgh": "ⵜⵎⴰⵔⴰ"}},
+            )},
+            {"code": "SALE", "names": {"fr": "Salé", "ar": "سلا", "darija": "سلا", "zgh": "ⵙⵍⴰ"}, "communes": (
+                {"code": "SALE", "names": {"fr": "Salé", "ar": "سلا", "darija": "سلا", "zgh": "ⵙⵍⴰ"}},
+            )},
+        ),
+    },
+    {
+        "code": "TANGER_TETOUAN_AL_HOCEIMA",
+        "names": {"fr": "Tanger-Tétouan-Al Hoceïma", "ar": "طنجة تطوان الحسيمة", "darija": "طنجة تطوان الحسيمة", "zgh": "ⵟⴰⵏⵊⴰ ⵜⵉⵟⵟⴰⵡⴰⵏ ⵍⵃⵓⵙⵉⵎⴰ"},
+        "provinces": (
+            {"code": "TETOUAN", "names": {"fr": "Tétouan", "ar": "تطوان", "darija": "تطوان", "zgh": "ⵜⵉⵟⵟⴰⵡⴰⵏ"}, "communes": (
+                {"code": "TETOUAN", "names": {"fr": "Tétouan", "ar": "تطوان", "darija": "تطوان", "zgh": "ⵜⵉⵟⵟⴰⵡⴰⵏ"}},
+                {"code": "MARTIL", "names": {"fr": "Martil", "ar": "مرتيل", "darija": "مرتيل", "zgh": "ⵎⴰⵔⵜⵉⵍ"}},
+                {"code": "MDIQ", "names": {"fr": "M'diq", "ar": "المضيق", "darija": "المضيق", "zgh": "ⵎⴹⵉⵇ"}},
+            )},
+        ),
+    },
+    {
+        "code": "CASABLANCA_SETAT",
+        "names": {"fr": "Casablanca-Settat", "ar": "الدار البيضاء سطات", "darija": "كازا سطات", "zgh": "ⴰⵏⴼⴰ ⵙⵟⴰⵜ"},
+        "provinces": (
+            {"code": "CASABLANCA", "names": {"fr": "Casablanca", "ar": "الدار البيضاء", "darija": "كازا", "zgh": "ⴰⵏⴼⴰ"}, "communes": (
+                {"code": "CASABLANCA", "names": {"fr": "Casablanca", "ar": "الدار البيضاء", "darija": "كازا", "zgh": "ⴰⵏⴼⴰ"}},
+            )},
+        ),
+    },
+)

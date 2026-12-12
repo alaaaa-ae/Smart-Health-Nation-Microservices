@@ -24,3 +24,15 @@ class NotificationEventRecord:
     status: str
     message: str
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class PharmacyIntegrationRequestRecord:
+    id: str
+    external_request_id: str
+    payload: dict
+    status: str
+    sentinel_request_id: str | None
+    error: str | None
+    created_at: datetime
+    updated_at: datetime

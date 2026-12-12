@@ -1,0 +1,42 @@
+# S2 (ms-certification-dm-ia), its database and its file storage, layered after compose.take4.yml (S1 and the
+# screens). Their code and their own Dockerfile, unchanged. Paths resolve from verify/.
+services:
+  certification-db:
+    image: postgres:16
+    environment: {POSTGRES_DB: certification_dm_ia, POSTGRES_USER: certification, POSTGRES_PASSWORD: certification}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "certification", "-d", "certification_dm_ia"]
+      interval: 5s
+      retries: 20
+  certification-minio:
+    # The image S2's own compose uses (a third-party mirror, not vetted), pinned to the copy downloaded for filming.
+    image: scnd/minio-mirror:RELEASE.2025-09-07T16-13-09Z@sha256:52dfd5c0bbd38d3219f2058c7af216d9f9a27a994b7b5baad09bbd38866015ff
+    command: server /data
+    environment: {MINIO_ROOT_USER: minio, MINIO_ROOT_PASSWORD: change-me-too}
+    tmpfs: [/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      retries: 20
+  ms-certification-dm-ia:
+    build: ../../ms-certification-dm-ia
+    image: mdp-demo-certification
+    environment:
+      DB_URL: jdbc:postgresql://certification-db:5432/certification_dm_ia
+      DB_USER: certification
+      DB_PASSWORD: certification
+      MINIO_ENDPOINT: http://certification-minio:9000
+      MINIO_ACCESS_KEY: minio
+      MINIO_SECRET_KEY: change-me-too
+      JWKS_URI: http://ms-identite-ins:8001/oauth2/jwks
+      JWT_ISSUER: http://localhost:8080
+      S1_BASE_URL: http://api-gateway:8080
+      IDENTITY_TOKEN_URI: http://api-gateway:8080/oauth2/token
+      S2_CLIENT_SECRET: certification-dm-ia-secret   # G1's local-dev default
+      EUREKA_URL: http://service-registry:8761/eureka/
+    ports: ["127.0.0.1:8010:8010"]
+    depends_on:
+      certification-db: {condition: service_healthy}
+      certification-minio: {condition: service_healthy}
+      ms-identite-ins: {condition: service_started}

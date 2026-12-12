@@ -303,7 +303,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "En ligne", assistantTitle: "Assistant citoyen", assistantGreeting: "Bonjour 👋",
     assistantHelp: "Je peux vous aider avec les alertes, les pharmacies et l'orientation générale.",
     assistantPlaceholder: "Posez votre question", assistantDisclaimer: "L'assistant informe, il ne diagnostique pas et ne prescrit pas. Pour un problème de santé, consultez un professionnel.",
-    send: "Envoyer →", help: "Besoin d'aide ?",
+    send: "Envoyer", help: "Besoin d'aide ?",
     editLabel: "Modifier le message", copyMessage: "Copier le message", cancelEdit: "Annuler", resendEdit: "Renvoyer",
     stepQuestion: "Question", stepSearch: "Recherche", stepAnswer: "Réponse",
     errorEmpty: "Écrivez une question avant de l'envoyer.",
@@ -335,7 +335,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "متصل", assistantTitle: "المساعد المواطن", assistantGreeting: "مرحباً 👋",
     assistantHelp: "يمكنني مساعدتك في التنبيهات والصيدليات والتوجيه العام.",
     assistantPlaceholder: "اكتب سؤالك", assistantDisclaimer: "المساعد يقدّم معلومات فقط، ولا يشخّص ولا يصف علاجًا. لأي مشكلة صحية، استشر مختصًا.",
-    send: "إرسال ←", help: "هل تحتاج إلى مساعدة؟",
+    send: "إرسال", help: "هل تحتاج إلى مساعدة؟",
     editLabel: "تعديل الرسالة", copyMessage: "نسخ الرسالة", cancelEdit: "إلغاء", resendEdit: "إعادة الإرسال",
     stepQuestion: "السؤال", stepSearch: "البحث", stepAnswer: "الإجابة",
     errorEmpty: "اكتب سؤالك قبل الإرسال.",
@@ -367,7 +367,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "خدام", assistantTitle: "المساعد المواطن", assistantGreeting: "سلام 👋",
     assistantHelp: "نقدر نعاونك فالتنبيهات والصيدليات والتوجيه العام.",
     assistantPlaceholder: "كتب سؤالك", assistantDisclaimer: "المساعد كيعطي غير معلومات، ما كيشخّصش وما كيكتبش الدوا. إلا عندك مشكل صحي، سير عند الطبيب.",
-    send: "صيفط ←", help: "محتاج المساعدة؟",
+    send: "صيفط", help: "محتاج المساعدة؟",
     editLabel: "بدّل الرسالة", copyMessage: "نسخ الرسالة", cancelEdit: "إلغاء", resendEdit: "عاود صيفط",
     stepQuestion: "السؤال", stepSearch: "البحث", stepAnswer: "الجواب",
     errorEmpty: "كتب سؤالك قبل ما تصيفطو.",
@@ -399,7 +399,7 @@ const translations: Record<Language, Copy> = {
     assistantOnline: "ⵉⵏⵏⴰ", assistantTitle: "ⴰⵎⵙⵙⵏ ⵏ ⵓⵎⴰⵔⴰ", assistantGreeting: "ⴰⵣⵓⵍ 👋",
     assistantHelp: "ⵣⵎⵔⵖ ⴰⴷ ⴽ ⵙⵙⵏⵖ ⵉⵙⵍⴰⵏ، ⵜⵉⵎⵙⵙⵉⵔⵉⵏ ⴷ ⵓⵙⵏⴰⵡ ⴰⵎⴰⵜⴰ.",
     assistantPlaceholder: "ⴰⵔ ⵙⵙⵏⵇ ⵙⵇⵙⴰ", assistantDisclaimer: "ⴰⵎⵙⵙⵏ ⴰⴷ ⵉⵙⵙⵏ ⵖⴰⵙ ⵉⵙⵍⴰⵏ، ⵓⵔ ⵉⵙⵙⵏⴼ ⵓⵔ ⵉⵙⵙⵔⵙ. ⵎⴽ ⵜⵍⵍⴰ ⵜⵎⴽⴽⵉⵜ ⵏ ⵜⵏⵎⵎⵉⵔⵜ، ⵎⵙⴰⵡⴰⵍ ⴷ ⵓⵎⵙⵙⵏⴰⵏ.",
-    send: "ⴰⵣⵏ →", help: "ⵜⵃⵡⴰⵊⴷ ⴰⵙⵏⴰⵡ?",
+    send: "ⴰⵣⵏ", help: "ⵜⵃⵡⴰⵊⴷ ⴰⵙⵏⴰⵡ?",
     editLabel: "ⵙⵏⴼⵍ ⵜⴰⴱⵔⴰⵜ", copyMessage: "ⵙⵙⵉⵏⵖ ⵜⴰⴱⵔⴰⵜ", cancelEdit: "ⵙⵔ", resendEdit: "ⴰⵣⵏ ⴰⵍⵙ",
     stepQuestion: "ⴰⵙⵇⵙⴰ", stepSearch: "ⴰⴱⵔⵛⵛ", stepAnswer: "ⵜⴰⵡⴰⵔⵉⵜ",
     errorEmpty: "ⴰⵔ ⵙⵙⵏⵇ ⵙⵇⵙⴰ ⵉⵏⵏⴽ ⵙⵡⴰⵢⴰⴷ.",
@@ -617,7 +617,26 @@ export default function App() {
     }
   }
 
-  function navigate(next: View) { setView(next); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function navigate(next: View) {
+    if (next === view) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    const updateView = () => {
+      setView(next);
+      window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+    };
+    const transitionDocument = document as Document & {
+      startViewTransition?: (callback: () => void) => unknown;
+    };
+
+    if (transitionDocument.startViewTransition) {
+      transitionDocument.startViewTransition(updateView);
+    } else {
+      updateView();
+    }
+  }
 
   function handleLogin() {
     const g1PortalUrl = import.meta.env.VITE_G1_PORTAL_URL || "http://localhost:5174";
@@ -637,12 +656,36 @@ export default function App() {
 
   return <main className="app" dir={rtl ? "rtl" : "ltr"}>
     <header className="topbar" ref={topbarRef}><button className="brand" onClick={() => navigate("home")} aria-label="Maroc Smart Health Nation accueil"><img className="brand-logo" src={brandLogo} alt="Maroc Smart Health Nation" /><span className="brand-divider" aria-hidden="true" /><span className="brand-copy">{t.brandTagline}</span></button><nav className="desktop-nav" aria-label="Navigation principale"><button className={view === "home" ? "active" : ""} aria-current={view === "home" ? "page" : undefined} onClick={() => navigate("home")}>{t.home}</button><button className={view === "alerts" ? "active" : ""} aria-current={view === "alerts" ? "page" : undefined} onClick={() => navigate("alerts")}>{t.alerts}</button><button className={view === "pharmacies" ? "active" : ""} aria-current={view === "pharmacies" ? "page" : undefined} onClick={() => navigate("pharmacies")}>{t.pharmacies}</button></nav><select value={language} onChange={(event) => setLanguage(event.target.value as Language)} aria-label="Choisir la langue"><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">Darija</option><option value="zgh">ⵜⴰⵎⴰⵣⵉⵖⵜ</option></select><button type="button" className="auth-button" onClick={handleLogin}>{t.login}</button></header>
-    {view === "home" && <Home t={t} navigate={navigate} alerts={alerts} onOpenAssistant={() => setAssistantOpen(true)} />}
-    {view === "alerts" && <Alerts t={t} language={language} alerts={alerts} token={token} zones={zones} focusSignal={subscriptionFocus} />}
-    {view === "pharmacies" && <Pharmacies t={t} />}
+    <div key={view} className={`view-shell view-${view}`}>
+      {view === "home" && <Home t={t} navigate={navigate} alerts={alerts} onOpenAssistant={() => setAssistantOpen(true)} />}
+      {view === "alerts" && <Alerts t={t} language={language} alerts={alerts} token={token} zones={zones} focusSignal={subscriptionFocus} />}
+      {view === "pharmacies" && <Pharmacies t={t} language={language} />}
+    </div>
     <AssistantWidget open={assistantOpen} setOpen={setAssistantOpen} t={t} extras={extras} message={message} setMessage={setMessage} messages={messages} loading={loading} error={error} clear={clearConversation} submit={submit} onEdit={resendEdited} onRetry={retry} canRetry={failedTurn !== null && !loading} onAction={openAction} onQuickReply={(text) => void sendQuestion(text)} onTranslate={translateReply} translatingId={translatingId} />
     <footer><span>MAROC SMART HEALTH NATION</span><span>{t.footerSources}</span></footer>
   </main>;
+}
+
+type UiIconName = "location" | "language" | "assistant" | "search" | "pharmacy" | "arrow" | "send" | "copy" | "volume" | "stop" | "edit" | "clear" | "expand" | "close";
+
+function UiIcon({ name, size = 20 }: { name: UiIconName; size?: number }) {
+  const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  switch (name) {
+    case "location": return <svg {...common}><path d="M20 10.2c0 5.2-8 10.1-8 10.1S4 15.4 4 10.2a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.4" /></svg>;
+    case "language": return <svg {...common}><circle cx="12" cy="12" r="8.5" /><path d="M3.8 12h16.4M12 3.5c2.2 2.3 3.2 5.1 3.2 8.5S14.2 18.2 12 20.5M12 3.5C9.8 5.8 8.8 8.6 8.8 12s1 6.2 3.2 8.5" /></svg>;
+    case "assistant": return <svg {...common}><path d="M20.5 11.4a7.5 7.5 0 0 1-7.5 7.5H8l-4.5 2.6v-5.1A7.5 7.5 0 0 1 3.5 11a7.5 7.5 0 0 1 7.5-7.5H13a7.5 7.5 0 0 1 7.5 7.9Z" /><path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" strokeWidth="2.5" /></svg>;
+    case "search": return <svg {...common}><circle cx="10.8" cy="10.8" r="6.3" /><path d="m16 16 4.6 4.6" /></svg>;
+    case "pharmacy": return <svg {...common}><path d="M10 3.5h4v6.5h6.5v4H14v6.5h-4V14H3.5v-4H10Z" /></svg>;
+    case "arrow": return <svg {...common}><path d="M4 12h15M13 6l6 6-6 6" /></svg>;
+    case "send": return <svg {...common}><path d="m20.5 3.5-17 7.1 7.1 2.8 2.8 7.1 7.1-17Z" /><path d="m10.6 13.4 4.1-4.1" /></svg>;
+    case "copy": return <svg {...common}><rect x="8" y="8" width="11" height="11" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>;
+    case "volume": return <svg {...common}><path d="M4 10v4h3l4 3V7l-4 3H4Z" /><path d="M15 9.5a4 4 0 0 1 0 5M17.5 7a7.5 7.5 0 0 1 0 10" /></svg>;
+    case "stop": return <svg {...common}><rect x="7" y="7" width="10" height="10" rx="1.5" /></svg>;
+    case "edit": return <svg {...common}><path d="m5 16-.8 3.8L8 19l10.8-10.8a2.1 2.1 0 0 0-3-3Z" /><path d="m14.5 5.5 3 3" /></svg>;
+    case "clear": return <svg {...common}><path d="M5 7h14M9 7V5h6v2M7 7l.7 12h8.6L17 7M10 11v4M14 11v4" /></svg>;
+    case "expand": return <svg {...common}><path d="m8 4-4 4M4 4h4M4 4v4M16 20l4-4M20 20h-4M20 20v-4" /></svg>;
+    case "close": return <svg {...common}><path d="m6 6 12 12M18 6 6 18" /></svg>;
+  }
 }
 
 function Home({ t, navigate, alerts, onOpenAssistant }: { t: Copy; navigate: (view: View) => void; alerts: AlertItem[] | null; onOpenAssistant: () => void }) {
@@ -654,17 +697,17 @@ function Home({ t, navigate, alerts, onOpenAssistant }: { t: Copy; navigate: (vi
         <button className="hero-action" onClick={() => navigate("alerts")}>
           <span className="hero-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" /><path d="M13.7 20a2 2 0 0 1-3.4 0" /></svg></span>
           <span className="hero-action-text"><b>{t.viewAlerts}</b><small>{t.heroAlertsDesc}</small></span>
-          <span className="hero-action-arrow" aria-hidden="true">→</span>
+          <span className="hero-action-arrow" aria-hidden="true"><UiIcon name="arrow" size={18} /></span>
         </button>
         <button className="hero-action" onClick={() => navigate("pharmacies")}>
           <span className="hero-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z" /></svg></span>
           <span className="hero-action-text"><b>{t.pharmaciesTitle}</b><small>{t.heroPharmaciesDesc}</small></span>
-          <span className="hero-action-arrow" aria-hidden="true">→</span>
+          <span className="hero-action-arrow" aria-hidden="true"><UiIcon name="arrow" size={18} /></span>
         </button>
         <button className="hero-action" onClick={onOpenAssistant}>
           <span className="hero-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8 8 0 0 1-8 8H7l-4 3v-6.2A8 8 0 0 1 8 3.5h5a8 8 0 0 1 8 8Z" /><circle cx="9" cy="11.5" r="1" fill="currentColor" stroke="none" /><circle cx="13" cy="11.5" r="1" fill="currentColor" stroke="none" /><circle cx="17" cy="11.5" r="1" fill="currentColor" stroke="none" /></svg></span>
           <span className="hero-action-text"><b>{t.talkAssistant}</b><small>{t.heroAssistantDesc}</small></span>
-          <span className="hero-action-arrow" aria-hidden="true">→</span>
+          <span className="hero-action-arrow" aria-hidden="true"><UiIcon name="arrow" size={18} /></span>
         </button>
       </div>
     </div>
@@ -676,14 +719,14 @@ function Home({ t, navigate, alerts, onOpenAssistant }: { t: Copy; navigate: (vi
       </div>
       <div className="hero-dots" aria-hidden="true" />
     </div>
-  </section><section className="section intro"><div><p className="eyebrow">{t.featuredEyebrow}</p><h2>{t.featuredTitle}</h2></div><button className="outline" onClick={() => navigate("alerts")}>{t.allAlerts} →</button></section><AlertCards t={t} alerts={alerts} /><section className="section feature-strip"><div><span className="feature-icon">⌖</span><h3>{t.featureNearTitle}</h3><p>{t.featureNearText}</p></div><div><span className="feature-icon">✦</span><h3>{t.featureLanguageTitle}</h3><p>{t.featureLanguageText}</p></div><div><span className="feature-icon">◌</span><h3>{t.featureAssistantTitle}</h3><p>{t.featureAssistantText}</p></div></section></>;
+  </section><section className="section intro"><div><p className="eyebrow">{t.featuredEyebrow}</p><h2>{t.featuredTitle}</h2></div><button className="outline" onClick={() => navigate("alerts")}><span>{t.allAlerts}</span><UiIcon name="arrow" size={16} /></button></section><AlertCards t={t} alerts={alerts} /><section className="section feature-strip"><div><span className="feature-icon"><UiIcon name="location" size={20} /></span><h3>{t.featureNearTitle}</h3><p>{t.featureNearText}</p></div><div><span className="feature-icon"><UiIcon name="language" size={20} /></span><h3>{t.featureLanguageTitle}</h3><p>{t.featureLanguageText}</p></div><div><span className="feature-icon"><UiIcon name="assistant" size={20} /></span><h3>{t.featureAssistantTitle}</h3><p>{t.featureAssistantText}</p></div></section></>;
 }
 
 function severityTone(severity: string) { return /crit|high|urgent|important/i.test(severity) ? "amber" : "blue"; }
 
 function AlertCards({ t, alerts }: { t: Copy; alerts: AlertItem[] | null }) {
   if (!alerts || alerts.length === 0) {
-    return <section className="alert-grid"><div className="no-results"><span>⌖</span><b>{t.alertsEmpty}</b><p>{t.alertsEmptyText}</p></div></section>;
+    return <section className="alert-grid"><div className="no-results"><span><UiIcon name="location" size={22} /></span><b>{t.alertsEmpty}</b><p>{t.alertsEmptyText}</p></div></section>;
   }
   return <section className="alert-grid">{alerts.map((alert) => <article className={`alert-card ${severityTone(alert.severity)}`} key={alert.alert_id}><span className="pill">{alert.severity}</span><p className="location">{alert.province_code}</p><h3>{alert.title}</h3><p>{alert.message}</p></article>)}</section>;
 }
@@ -698,7 +741,7 @@ function Alerts({ t, language, alerts, token, zones, focusSignal }: { t: Copy; l
       <p className="lead">{t.alertsLead}</p>
       <div className="alerts-toolbar"><button className="primary" type="button" onClick={scrollToForm}>{extras.subscribeCta}</button></div>
       {!alerts || alerts.length === 0
-        ? <div className="no-results"><span>⌖</span><b>{t.alertsEmpty}</b><p>{t.alertsEmptyText}</p></div>
+        ? <div className="no-results"><span><UiIcon name="location" size={22} /></span><b>{t.alertsEmpty}</b><p>{t.alertsEmptyText}</p></div>
         : <div className="alert-list">{alerts.map((alert) => <article className={`list-card ${severityTone(alert.severity)}`} key={alert.alert_id}><div className="list-icon">!</div><div><span className="pill">{alert.severity}</span><p className="location">{alert.province_code}</p><h2>{alert.title}</h2><p>{alert.message}</p></div></article>)}</div>}
       <SubscriptionPanel language={language} token={token} zones={zones} focusSignal={focusSignal} />
     </section>
@@ -1077,12 +1120,91 @@ function UnsubscribePanel({ language, zones, onClose }: { language: Language; zo
   );
 }
 
-function Pharmacies({ t }: { t: Copy }) {
-  const [query, setQuery] = useState(""); const [city, setCity] = useState(t.allCities); const [medicine, setMedicine] = useState(t.allMedicines); const [openOnly, setOpenOnly] = useState(false); const [selectedId, setSelectedId] = useState(pharmacyData[0].id);
+type PharmacyApplicationCopy = {
+  cta: string; close: string; title: string; lead: string; applicant: string; pharmacy: string; responsible: string;
+  firstName: string; lastName: string; email: string; phone: string; quality: string; qualityResponsible: string;
+  qualityOwner: string; qualityRepresentative: string; pharmacyName: string; address: string; region: string;
+  province: string; commune: string; latitude: string; longitude: string; optional: string; authorization: string; cin: string; document: string;
+  documentHint: string; consent: string; submit: string; submitting: string; success: string; pending: string;
+  retry: string; error: string; required: string;
+};
+
+const pharmacyApplicationCopy: Record<Language, PharmacyApplicationCopy> = {
+  fr: {
+    cta: "Je suis pharmacien, je veux intégrer ma pharmacie", close: "Fermer le formulaire", title: "Intégrer une pharmacie privée", lead: "Présentez votre officine. Votre demande sera vérifiée par l'administration Pharmacy Sentinel avant toute publication ou création de compte.", applicant: "Demandeur", pharmacy: "Pharmacie privée", responsible: "Pharmacien responsable", firstName: "Prénom", lastName: "Nom", email: "E-mail", phone: "Téléphone", quality: "Qualité", qualityResponsible: "Pharmacien responsable", qualityOwner: "Titulaire", qualityRepresentative: "Représentant", pharmacyName: "Nom de la pharmacie", address: "Adresse", region: "Région", province: "Province", commune: "Commune", latitude: "Latitude", longitude: "Longitude", optional: "facultatif", authorization: "N° d'autorisation", cin: "CIN", document: "Justificatif", documentHint: "PDF ou image, 5 Mo maximum", consent: "J'accepte que mes informations soient conservées et transmises à Pharmacy Sentinel pour l'étude de cette demande.", submit: "Envoyer la demande", submitting: "Envoi en cours…", success: "Demande reçue. Elle sera examinée par l'administration.", pending: "Demande transmise à Sentinel pour validation.", retry: "Demande enregistrée ; la transmission sera réessayée.", error: "Impossible d'envoyer la demande pour le moment.", required: "Champ obligatoire"
+  },
+  ar: {
+    cta: "أنا صيدلي وأريد إدماج صيدليتي", close: "إغلاق الاستمارة", title: "إدماج صيدلية خاصة", lead: "قدّم معلومات صيدليتك. ستتم دراسة الطلب من طرف إدارة Pharmacy Sentinel قبل أي نشر أو إنشاء حساب.", applicant: "مقدم الطلب", pharmacy: "الصيدلية الخاصة", responsible: "الصيدلي المسؤول", firstName: "الاسم الشخصي", lastName: "الاسم العائلي", email: "البريد الإلكتروني", phone: "الهاتف", quality: "الصفة", qualityResponsible: "صيدلي مسؤول", qualityOwner: "مالك الصيدلية", qualityRepresentative: "ممثل", pharmacyName: "اسم الصيدلية", address: "العنوان", region: "الجهة", province: "الإقليم", commune: "الجماعة", latitude: "خط العرض", longitude: "خط الطول", optional: "اختياري", authorization: "رقم الترخيص", cin: "رقم البطاقة الوطنية", document: "الوثيقة المثبتة", documentHint: "PDF أو صورة، 5 ميغابايت كحد أقصى", consent: "أوافق على حفظ معلوماتي وإرسالها إلى Pharmacy Sentinel لدراسة هذا الطلب.", submit: "إرسال الطلب", submitting: "جار الإرسال…", success: "تم استلام الطلب. ستتم دراسته من طرف الإدارة.", pending: "تم إرسال الطلب إلى Sentinel للمصادقة.", retry: "تم حفظ الطلب؛ ستتم إعادة محاولة الإرسال.", error: "تعذر إرسال الطلب حاليا.", required: "حقل إجباري"
+  },
+  darija: {
+    cta: "أنا صيدلي وباغي ندخل الصيدلية ديالي", close: "سد الاستمارة", title: "دخل الصيدلية الخاصة للنظام", lead: "عطينا معلومات الصيدلية ديالك. الإدارة ديال Pharmacy Sentinel غادي تراجع الطلب قبل أي نشر ولا إنشاء حساب.", applicant: "مقدم الطلب", pharmacy: "الصيدلية الخاصة", responsible: "الصيدلي المسؤول", firstName: "الاسم", lastName: "النسب", email: "الإيميل", phone: "التلفون", quality: "الصفة", qualityResponsible: "صيدلي مسؤول", qualityOwner: "مول الصيدلية", qualityRepresentative: "ممثل", pharmacyName: "اسم الصيدلية", address: "العنوان", region: "الجهة", province: "الإقليم", commune: "الجماعة", latitude: "خط العرض", longitude: "خط الطول", optional: "اختياري", authorization: "رقم الترخيص", cin: "رقم البطاقة الوطنية", document: "الوثيقة", documentHint: "PDF ولا صورة، حتى لـ 5 ميغابايت", consent: "كنوافق تتحفظ المعلومات ديالي وتتصيفط لـ Pharmacy Sentinel باش يتدرس الطلب.", submit: "صيفط الطلب", submitting: "كيترسل…", success: "توصلنا بالطلب. الإدارة غادي تراجعو.", pending: "تصيفط الطلب لـ Sentinel للمراجعة.", retry: "تحفظ الطلب؛ غادي نعاودو الإرسال.", error: "ما قدرناش نصيفطو الطلب دابا.", required: "خانة إجبارية"
+  },
+  zgh: {
+    cta: "ⵔⵉⵖ ⴰⴷ ⵙⵙⵉⵔⴷⵖ ⵜⵎⵙⵙⵉⵔⵜ ⵉⵏⵓ", close: "ⵎⴷⵍ ⵜⴰⵙⵏⴰ", title: "ⴰⵔ ⵜⵙⵙⵉⵔⴷ ⵜⵎⵙⵙⵉⵔⵜ ⵜⴰⵎⵣⵡⴰⵔⵜ", lead: "ⵙⵙⵏ ⵜⵎⵙⵙⵉⵔⵜ ⵏⵏⴽ. ⵜⴰⵏⵎⵎⵉⵔⵜ ⴰⴷ ⵜⵜⵡⴰⵙⵙⵏ ⵙⵙⵏⴰⵜ ⵏ Pharmacy Sentinel.", applicant: "ⴰⵎⵙⵙⵏ", pharmacy: "ⵜⵎⵙⵙⵉⵔⵜ", responsible: "ⴰⵎⵙⵙⵏ ⴰⵎⵣⵡⴰⵔ", firstName: "ⵉⵙⵎ", lastName: "ⵙⵎⵎⴰⵍ", email: "ⵉⵎⴰⵢⵍ", phone: "ⵜⵉⵍⵉⴼⵓⵏ", quality: "ⵜⴰⵎⵙⵙⵉⵔⵜ", qualityResponsible: "ⴰⵎⵙⵙⵏ ⴰⵎⵣⵡⴰⵔ", qualityOwner: "ⴰⵎⵣⵡⴰⵔ", qualityRepresentative: "ⴰⵎⵔⴰⵔⴰ", pharmacyName: "ⵉⵙⵎ ⵏ ⵜⵎⵙⵙⵉⵔⵜ", address: "ⴰⵏⵙⴰ", region: "ⵜⴰⵎⵏⴰⴹⵜ", province: "ⵜⴰⵎⵏⴰⴹⵜ", commune: "ⵜⴰⵎⵔⴰ", latitude: "ⵉⵎⵏⵉ ⵏ ⵓⵙⵡⵉⵔ", longitude: "ⵉⵎⵏⵉ ⵏ ⵓⵙⵡⵉⵔ", optional: "ⵉⵙⵎⵙⵙⵉ", authorization: "ⵓⵟⵟⵓⵏ ⵏ ⵜⵙⵔⴰⴳⵜ", cin: "CIN", document: "ⵜⴰⵏⵎⵎⵉⵔⵜ", documentHint: "PDF ⵏⵉⵖ ⵜⵓⵙⵙⵏⴰ, 5 Mo", consent: "ⵔⵉⵖ ⴰⴷ ⵜⵜⵡⴰⵙⵙⵏ ⵉⵙⴽⴽⵉⵍⵏ ⵉⵏⵓ ⴷ ⴰⴷ ⵜⵜⵡⴰⵣⵏ ⵉ Sentinel.", submit: "ⴰⵣⵏ ⵜⴰⵏⵎⵎⵉⵔⵜ", submitting: "ⴰⵔ ⵜⵜⵡⴰⵣⵏ…", success: "ⵜⵜⵡⴰⵙⵙⵏ ⵜⴰⵏⵎⵎⵉⵔⵜ.", pending: "ⵜⵜⵡⴰⵣⵏ ⵉ Sentinel.", retry: "ⵜⵜⵡⴰⵙⵙⵏ; ⴰⴷ ⵜⵜⵡⴰⵍⵙ ⵜⵉⵔⵔⴰ.", error: "ⵓⵔ ⵜⵣⵎⵔⵉⵖ ⴰⴷ ⵙⵙⵉⵔⴷⵖ ⵜⵓⵔⴰ.", required: "ⵉⵙⵙⵏ ⵓⵙⵔⵉⴷ"
+  }
+};
+
+type PharmacyReferential = { code: string; names: Record<string, string>; provinces: { code: string; names: Record<string, string>; communes: { code: string; names: Record<string, string> }[] }[] };
+
+const pharmacyReferentials: PharmacyReferential[] = [
+  { code: "RABAT_SALE_KENITRA", names: { fr: "Rabat-Salé-Kénitra", ar: "الرباط سلا القنيطرة", darija: "الرباط سلا القنيطرة", zgh: "ⵕⵕⴱⴰⵟ ⵙⵍⴰ ⵍⵇⵏⵉⵟⵔⴰ" }, provinces: [{ code: "RABAT", names: { fr: "Rabat", ar: "الرباط", darija: "الرباط", zgh: "ⵕⵕⴱⴰⵟ" }, communes: [{ code: "RABAT", names: { fr: "Rabat", ar: "الرباط", darija: "الرباط", zgh: "ⵕⵕⴱⴰⵟ" } }, { code: "TEMARA", names: { fr: "Témara", ar: "تمارة", darija: "تمارة", zgh: "ⵜⵎⴰⵔⴰ" } }] }, { code: "SALE", names: { fr: "Salé", ar: "سلا", darija: "سلا", zgh: "ⵙⵍⴰ" }, communes: [{ code: "SALE", names: { fr: "Salé", ar: "سلا", darija: "سلا", zgh: "ⵙⵍⴰ" } }] }] },
+  { code: "TANGER_TETOUAN_AL_HOCEIMA", names: { fr: "Tanger-Tétouan-Al Hoceïma", ar: "طنجة تطوان الحسيمة", darija: "طنجة تطوان الحسيمة", zgh: "ⵟⴰⵏⵊⴰ ⵜⵉⵟⵟⴰⵡⴰⵏ" }, provinces: [{ code: "TETOUAN", names: { fr: "Tétouan", ar: "تطوان", darija: "تطوان", zgh: "ⵜⵉⵟⵟⴰⵡⴰⵏ" }, communes: [{ code: "TETOUAN", names: { fr: "Tétouan", ar: "تطوان", darija: "تطوان", zgh: "ⵜⵉⵟⵟⴰⵡⴰⵏ" } }, { code: "MARTIL", names: { fr: "Martil", ar: "مرتيل", darija: "مرتيل", zgh: "ⵎⴰⵔⵜⵉⵍ" } }, { code: "MDIQ", names: { fr: "M'diq", ar: "المضيق", darija: "المضيق", zgh: "ⵎⴹⵉⵇ" } }] }] },
+  { code: "CASABLANCA_SETAT", names: { fr: "Casablanca-Settat", ar: "الدار البيضاء سطات", darija: "كازا سطات", zgh: "ⴰⵏⴼⴰ ⵙⵟⴰⵜ" }, provinces: [{ code: "CASABLANCA", names: { fr: "Casablanca", ar: "الدار البيضاء", darija: "كازا", zgh: "ⴰⵏⴼⴰ" }, communes: [{ code: "CASABLANCA", names: { fr: "Casablanca", ar: "الدار البيضاء", darija: "كازا", zgh: "ⴰⵏⴼⴰ" } }] }] }
+];
+
+function fileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(new Error("file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function PharmacyIntegrationForm({ language, t, onClose }: { language: Language; t: Copy; onClose: () => void }) {
+  const copy = pharmacyApplicationCopy[language];
+  const [form, setForm] = useState({ applicantFirst: "", applicantLast: "", applicantEmail: "", applicantPhone: "", quality: "PHARMACIEN_RESPONSABLE", pharmacyName: "", address: "", region: "", province: "", commune: "", pharmacyPhone: "", latitude: "", longitude: "", authorization: "", responsibleFirst: "", responsibleLast: "", cin: "", responsibleEmail: "", responsiblePhone: "" });
+  const [file, setFile] = useState<File | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const selectedRegion = pharmacyReferentials.find((item) => item.code === form.region);
+  const selectedProvince = selectedRegion?.provinces.find((item) => item.code === form.province);
+  const update = (key: string, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const changeRegion = (value: string) => { const region = pharmacyReferentials.find((item) => item.code === value); const province = region?.provinces[0]; update("region", value); update("province", province?.code ?? ""); update("commune", province?.communes[0]?.code ?? ""); };
+  const changeProvince = (value: string) => { const province = selectedRegion?.provinces.find((item) => item.code === value); update("province", value); update("commune", province?.communes[0]?.code ?? ""); };
+  const required = (label: string) => <span className="pharmacy-required">{label}</span>;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!consent || !form.region || !form.province || !form.commune) return;
+    setSending(true); setFeedback(null);
+    try {
+      const documents = file ? [{ filename: file.name, contentType: file.type || "application/octet-stream", contentBase64: await fileAsBase64(file) }] : [];
+      const latitude = form.latitude ? Number(form.latitude) : null; const longitude = form.longitude ? Number(form.longitude) : null;
+      const response = await fetch("/api/v1/citizen/pharmacy-integration-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ externalRequestId: crypto.randomUUID(), formLanguage: language, applicant: { nom: form.applicantLast, prenom: form.applicantFirst, email: form.applicantEmail, telephone: form.applicantPhone, qualite: form.quality }, pharmacy: { name: form.pharmacyName, address: form.address, regionCode: form.region, provinceCode: form.province, communeCode: form.commune, phone: form.pharmacyPhone || null, latitude, longitude, authorizationNumber: form.authorization || null }, responsiblePharmacist: { nom: form.responsibleLast, prenom: form.responsibleFirst, cin: form.cin, email: form.responsibleEmail, telephone: form.responsiblePhone }, documents, consent: true }) });
+      if (!response.ok) throw new Error("request");
+      const result = await response.json();
+      const message = result.status === "PENDING_SENTINEL_REVIEW" ? copy.pending : result.status === "RETRY_REQUIRED" ? copy.retry : copy.success;
+      setFeedback({ type: "success", text: message });
+    } catch { setFeedback({ type: "error", text: copy.error }); }
+    finally { setSending(false); }
+  }
+
+  return <section className="pharmacy-join-card" aria-labelledby="pharmacy-join-title"><div className="pharmacy-join-intro"><div><p className="eyebrow">{copy.cta}</p><h2 id="pharmacy-join-title">{copy.title}</h2><p>{copy.lead}</p></div><div className="pharmacy-join-intro-actions"><div className="pharmacy-join-mark"><UiIcon name="pharmacy" size={30} /></div><button type="button" className="pharmacy-form-close" onClick={onClose} aria-label={copy.close}>×</button></div></div><form onSubmit={submit} className="pharmacy-join-form">
+    <fieldset><legend>{copy.applicant}</legend><div className="pharmacy-form-grid"><label>{required(copy.firstName)}<input required value={form.applicantFirst} onChange={(event) => update("applicantFirst", event.target.value)} /></label><label>{required(copy.lastName)}<input required value={form.applicantLast} onChange={(event) => update("applicantLast", event.target.value)} /></label><label>{required(copy.email)}<input required type="email" value={form.applicantEmail} onChange={(event) => update("applicantEmail", event.target.value)} /></label><label>{required(copy.phone)}<input required value={form.applicantPhone} onChange={(event) => update("applicantPhone", event.target.value)} /></label><label>{required(copy.quality)}<select value={form.quality} onChange={(event) => update("quality", event.target.value)}><option value="PHARMACIEN_RESPONSABLE">{copy.qualityResponsible}</option><option value="TITULAIRE">{copy.qualityOwner}</option><option value="REPRESENTANT">{copy.qualityRepresentative}</option></select></label></div></fieldset>
+    <fieldset><legend>{copy.pharmacy}</legend><div className="pharmacy-form-grid"><label className="wide">{required(copy.pharmacyName)}<input required value={form.pharmacyName} onChange={(event) => update("pharmacyName", event.target.value)} /></label><label className="wide">{required(copy.address)}<input required value={form.address} onChange={(event) => update("address", event.target.value)} /></label><label>{required(copy.region)}<select required value={form.region} onChange={(event) => changeRegion(event.target.value)}><option value="">—</option>{pharmacyReferentials.map((item) => <option key={item.code} value={item.code}>{item.names[language] ?? item.names.fr}</option>)}</select></label><label>{required(copy.province)}<select required value={form.province} onChange={(event) => changeProvince(event.target.value)} disabled={!selectedRegion}><option value="">—</option>{selectedRegion?.provinces.map((item) => <option key={item.code} value={item.code}>{item.names[language] ?? item.names.fr}</option>)}</select></label><label>{required(copy.commune)}<select required value={form.commune} onChange={(event) => update("commune", event.target.value)} disabled={!selectedProvince}><option value="">—</option>{selectedProvince?.communes.map((item) => <option key={item.code} value={item.code}>{item.names[language] ?? item.names.fr}</option>)}</select></label><label>{copy.phone} <small>({copy.optional})</small><input value={form.pharmacyPhone} onChange={(event) => update("pharmacyPhone", event.target.value)} /></label><label>{copy.latitude} <small>({copy.optional})</small><input type="number" step="any" min="-90" max="90" value={form.latitude} onChange={(event) => update("latitude", event.target.value)} /></label><label>{copy.longitude} <small>({copy.optional})</small><input type="number" step="any" min="-180" max="180" value={form.longitude} onChange={(event) => update("longitude", event.target.value)} /></label><label>{copy.authorization} <small>({copy.optional})<input value={form.authorization} onChange={(event) => update("authorization", event.target.value)} /></small></label></div></fieldset>
+    <fieldset><legend>{copy.responsible}</legend><div className="pharmacy-form-grid"><label>{required(copy.firstName)}<input required value={form.responsibleFirst} onChange={(event) => update("responsibleFirst", event.target.value)} /></label><label>{required(copy.lastName)}<input required value={form.responsibleLast} onChange={(event) => update("responsibleLast", event.target.value)} /></label><label>{required(copy.cin)}<input required value={form.cin} onChange={(event) => update("cin", event.target.value)} /></label><label>{required(copy.email)}<input required type="email" value={form.responsibleEmail} onChange={(event) => update("responsibleEmail", event.target.value)} /></label><label>{required(copy.phone)}<input required value={form.responsiblePhone} onChange={(event) => update("responsiblePhone", event.target.value)} /></label><label>{copy.document} <small>({copy.optional})</small><input type="file" accept="application/pdf,image/*" onChange={(event) => { const next = event.target.files?.[0] ?? null; setFile(next && next.size <= 5 * 1024 * 1024 ? next : null); }} /><small>{copy.documentHint}</small></label></div></fieldset>
+    <label className="pharmacy-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required /> <span>{copy.consent}</span></label><div className="pharmacy-join-actions"><button type="submit" className="primary-button" disabled={sending || !consent}>{sending ? copy.submitting : copy.submit}</button>{feedback && <p className={feedback.type === "success" ? "pharmacy-feedback success" : "pharmacy-feedback error"}>{feedback.text}</p>}</div>
+  </form></section>;
+}
+
+function Pharmacies({ t, language }: { t: Copy; language: Language }) {
+  const [query, setQuery] = useState(""); const [city, setCity] = useState(t.allCities); const [medicine, setMedicine] = useState(t.allMedicines); const [openOnly, setOpenOnly] = useState(false); const [selectedId, setSelectedId] = useState(pharmacyData[0].id); const [showIntegrationForm, setShowIntegrationForm] = useState(false);
   useEffect(() => { setCity(t.allCities); setMedicine(t.allMedicines); }, [t]);
   const pharmacies = pharmacyData.filter((pharmacy) => { const search = query.toLowerCase(); return (!search || `${pharmacy.name} ${pharmacy.city} ${pharmacy.area}`.toLowerCase().includes(search)) && (city === t.allCities || pharmacy.city === city) && (medicine === t.allMedicines || pharmacy.medicines.includes(medicine)) && (!openOnly || pharmacy.open); });
   const selected = pharmacyData.find((pharmacy) => pharmacy.id === selectedId) ?? pharmacies[0];
-  return <section className="map-page"><div className="map-heading"><div><p className="eyebrow">{t.orientation}</p><h1>{t.pharmaciesTitle}</h1><p>{t.pharmaciesLead}</p></div><span className="demo-badge">{t.demoData}</span></div><div className="map-search"><span className="search-icon">⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.searchPlaceholder} /><span className="search-divider" /><select value={city} onChange={(event) => setCity(event.target.value)}><option>{t.allCities}</option><option>Tétouan</option><option>Martil</option><option>M'diq</option></select><select value={medicine} onChange={(event) => setMedicine(event.target.value)}><option>{t.allMedicines}</option><option>Paracétamol</option><option>Amoxicilline</option><option>Insuline</option><option>Vitamine D</option></select><button className={openOnly ? "filter-toggle selected" : "filter-toggle"} onClick={() => setOpenOnly(!openOnly)}>{t.openNow}</button></div><div className="map-layout"><aside className="pharmacy-results"><div className="results-header"><b>{pharmacies.length} {t.results}</b><span>{t.sortDistance}</span></div>{pharmacies.map((pharmacy) => <button className={selected?.id === pharmacy.id ? "pharmacy-result selected" : "pharmacy-result"} key={pharmacy.id} onClick={() => setSelectedId(pharmacy.id)}><div className="pharmacy-photo">✚</div><div className="pharmacy-content"><div className="result-top"><b>{pharmacy.name}</b><span>{pharmacy.distance}</span></div><p>{pharmacy.area}, {pharmacy.city}</p><span className={pharmacy.open ? "open-status" : "closed-status"}>{pharmacy.open ? t.open : t.closed}</span><small>{pharmacy.medicines.slice(0, 2).join(" · ")}</small></div></button>)}{pharmacies.length === 0 && <div className="no-results"><span>⌖</span><b>{t.noResultsTitle}</b><p>{t.noResultsText}</p></div>}</aside><PharmacyMap pharmacies={pharmacies} selectedId={selected?.id} onSelect={setSelectedId} openLabel={t.open} closedLabel={t.closed} /><div className="map-visual" aria-hidden="true"><div className="map-grid-lines" /></div></div></section>;
+  return <section className="map-page"><div className="map-heading"><div><p className="eyebrow">{t.orientation}</p><h1>{t.pharmaciesTitle}</h1><p>{t.pharmaciesLead}</p></div><span className="demo-badge">{t.demoData}</span></div><div className="map-search"><span className="search-icon"><UiIcon name="search" size={19} /></span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.searchPlaceholder} /><span className="search-divider" /><select value={city} onChange={(event) => setCity(event.target.value)}><option>{t.allCities}</option><option>Tétouan</option><option>Martil</option><option>M'diq</option></select><select value={medicine} onChange={(event) => setMedicine(event.target.value)}><option>{t.allMedicines}</option><option>Paracétamol</option><option>Amoxicilline</option><option>Insuline</option><option>Vitamine D</option></select><button className={openOnly ? "filter-toggle selected" : "filter-toggle"} onClick={() => setOpenOnly(!openOnly)}>{t.openNow}</button></div><div className="map-layout"><aside className="pharmacy-results"><div className="results-header"><b>{pharmacies.length} {t.results}</b><span>{t.sortDistance}</span></div>{pharmacies.map((pharmacy) => <button className={selected?.id === pharmacy.id ? "pharmacy-result selected" : "pharmacy-result"} key={pharmacy.id} onClick={() => setSelectedId(pharmacy.id)}><div className="pharmacy-photo"><UiIcon name="pharmacy" size={20} /></div><div className="pharmacy-content"><div className="result-top"><b>{pharmacy.name}</b><span>{pharmacy.distance}</span></div><p>{pharmacy.area}, {pharmacy.city}</p><span className={pharmacy.open ? "open-status" : "closed-status"}>{pharmacy.open ? t.open : t.closed}</span><small>{pharmacy.medicines.slice(0, 2).join(" · ")}</small></div></button>)}{pharmacies.length === 0 && <div className="no-results"><span><UiIcon name="location" size={22} /></span><b>{t.noResultsTitle}</b><p>{t.noResultsText}</p></div>}</aside><PharmacyMap pharmacies={pharmacies} selectedId={selected?.id} onSelect={setSelectedId} openLabel={t.open} closedLabel={t.closed} /><div className="map-visual" aria-hidden="true"><div className="map-grid-lines" /></div></div><div className="pharmacy-join-trigger"><div><strong>{pharmacyApplicationCopy[language].title}</strong><span>{pharmacyApplicationCopy[language].lead}</span></div><button type="button" className="pharmacy-join-button" onClick={() => setShowIntegrationForm(true)}>{pharmacyApplicationCopy[language].cta}<span aria-hidden="true">→</span></button></div>{showIntegrationForm && <PharmacyIntegrationForm language={language} t={t} onClose={() => setShowIntegrationForm(false)} />}</section>;
 }
 
 function renderInline(text: string): ReactNode[] {
@@ -1250,14 +1372,14 @@ function AssistantWidget({ open, setOpen, t, extras, message, setMessage, messag
               </div>
             </div>
             <div className="assistant-panel-actions">
-              <button type="button" className="clear-assistant" onClick={clear} aria-label={t.clearConversation} title={t.clearConversation}>⌫</button>
-              <button type="button" className="expand-assistant" onClick={() => setExpanded(!expanded)} aria-label={expanded ? extras.restoreAssistant : extras.expandAssistant} title={expanded ? extras.restoreAssistant : extras.expandAssistant}>{expanded ? "⤡" : "⤢"}</button>
-              <button type="button" className="close-assistant" onClick={() => setOpen(false)} aria-label={extras.closeAssistant} title={extras.closeAssistant}>×</button>
+              <button type="button" className="clear-assistant" onClick={clear} aria-label={t.clearConversation} title={t.clearConversation}><UiIcon name="clear" size={17} /></button>
+              <button type="button" className="expand-assistant" onClick={() => setExpanded(!expanded)} aria-label={expanded ? extras.restoreAssistant : extras.expandAssistant} title={expanded ? extras.restoreAssistant : extras.expandAssistant}><UiIcon name="expand" size={17} /></button>
+              <button type="button" className="close-assistant" onClick={() => setOpen(false)} aria-label={extras.closeAssistant} title={extras.closeAssistant}><UiIcon name="close" size={19} /></button>
             </div>
           </header>
           <div className="assistant-thread" ref={threadRef} aria-live="polite">
             <div className="chat-welcome">
-              <span className="avatar" aria-hidden="true">✦</span>
+              <span className="avatar" aria-hidden="true"><UiIcon name="assistant" size={19} /></span>
               <div><b>{t.assistantGreeting}</b><p>{t.assistantHelp}</p></div>
             </div>
             {messages.length === 0 && (
@@ -1322,11 +1444,11 @@ function AssistantWidget({ open, setOpen, t, extras, message, setMessage, messag
                   )}
                   {!editing && (
                     <div className="message-actions">
-                      <button type="button" className="message-action" onClick={() => { navigator.clipboard?.writeText(entry.text).catch(() => {}); }} aria-label={t.copyMessage} title={t.copyMessage}>⧉</button>
+                       <button type="button" className="message-action" onClick={() => { navigator.clipboard?.writeText(entry.text).catch(() => {}); }} aria-label={t.copyMessage} title={t.copyMessage}><UiIcon name="copy" size={15} /></button>
                       {entry.role === "assistant" && speech && (
-                        <button type="button" className="message-action" disabled={!voice} onClick={() => toggleSpeak(entry)} aria-label={speakTitle} title={speakTitle}>{speakingId === entry.id ? "⏹" : "🔊"}</button>
+                         <button type="button" className="message-action" disabled={!voice} onClick={() => toggleSpeak(entry)} aria-label={speakTitle} title={speakTitle}><UiIcon name={speakingId === entry.id ? "stop" : "volume"} size={15} /></button>
                       )}
-                      {entry.role === "user" && <button type="button" className="message-action" onClick={() => { setEditingId(entry.id); setEditDraft(entry.text); }} aria-label={t.editLabel} title={t.editLabel}>✎</button>}
+                       {entry.role === "user" && <button type="button" className="message-action" onClick={() => { setEditingId(entry.id); setEditDraft(entry.text); }} aria-label={t.editLabel} title={t.editLabel}><UiIcon name="edit" size={15} /></button>}
                     </div>
                   )}
                 </div>
@@ -1350,13 +1472,13 @@ function AssistantWidget({ open, setOpen, t, extras, message, setMessage, messag
             <textarea ref={inputRef} value={message} onChange={(event) => setMessage(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={t.assistantPlaceholder} rows={1} />
             <div className="chat-footer">
               <span>{t.assistantDisclaimer}</span>
-              <button className="primary" disabled={loading || !message.trim()}>{loading ? "…" : t.send}</button>
+               <button className="primary" disabled={loading || !message.trim()}><span>{loading ? "…" : t.send}</span>{!loading && <UiIcon name="send" size={16} />}</button>
             </div>
           </form>
         </section>
       )}
       <button className={open ? "assistant-fab open" : "assistant-fab"} onClick={() => setOpen(!open)} aria-label={open ? t.assistantTitle : t.help}>
-        <span aria-hidden="true">{open ? "×" : "✦"}</span>
+        <span aria-hidden="true"><UiIcon name={open ? "close" : "assistant"} size={open ? 18 : 19} /></span>
         {!open && <b>{t.help}</b>}
       </button>
     </div>

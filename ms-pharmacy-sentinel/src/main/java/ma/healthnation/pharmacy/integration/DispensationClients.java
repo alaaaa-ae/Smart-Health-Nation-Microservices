@@ -41,7 +41,7 @@ public class DispensationClients {
         } catch (RestClientResponseException failure) {
             throw switch (failure.getStatusCode().value()) {
                 case 404 -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Patient introuvable");
-                case 422 -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Identité à vérifier auprès de G1");
+                case 422 -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Vérifiez les informations d’identité du patient.");
                 default -> unavailable();
             };
         } catch (RestClientException failure) {
@@ -54,6 +54,15 @@ public class DispensationClients {
     private static final MediaType FHIR_JSON = MediaType.valueOf("application/fhir+json");
 
     public DpiPrescription read(Jwt jwt, String office, String ins, String reference) {
+        return active(jwt, office, ins, reference).stream().findFirst().orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Prescription introuvable pour ce contexte"));
+    }
+
+    public java.util.List<DpiPrescription> readActive(Jwt jwt, String office, String ins) {
+        return active(jwt, office, ins, null);
+    }
+
+    private java.util.List<DpiPrescription> active(Jwt jwt, String office, String ins, String reference) {
         try {
             JsonNode bundle = http.get()
                     .uri(settings.dpiUrl() + FHIR_PATH + "/MedicationRequest?patient={ins}&status=active", ins)
@@ -62,12 +71,18 @@ public class DispensationClients {
             if (bundle == null || !"Bundle".equals(bundle.path("resourceType").asText())) {
                 throw unavailable();
             }
+            var results = new java.util.ArrayList<DpiPrescription>();
             for (JsonNode entry : bundle.path("entry")) {
                 JsonNode resource = entry.path("resource");
                 if ("MedicationRequest".equals(resource.path("resourceType").asText())
-                        && reference.equals(resource.path("id").asText())
+                        && resource.path("id").asText().matches("[A-Za-z0-9.-]{1,64}")
+                        && (reference == null || reference.equals(resource.path("id").asText()))
                         && "active".equals(resource.path("status").asText())) {
-                    return project(resource, reference);
+                    var prescription = project(resource, resource.path("id").asText());
+                    if (reference != null) {
+                        return java.util.List.of(prescription);
+                    }
+                    results.add(prescription);
                 }
             }
             for (JsonNode link : bundle.path("link")) {
@@ -76,7 +91,7 @@ public class DispensationClients {
                             "Résultat DPI paginé : prescription non trouvée sur la première page");
                 }
             }
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Prescription introuvable pour ce contexte");
+            return results;
         } catch (RestClientResponseException failure) {
             if (failure.getStatusCode().value() == 404) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Prescription introuvable pour ce contexte");
@@ -114,53 +129,11 @@ public class DispensationClients {
         return new DpiPrescription(new Prescription(reference, java.util.List.of(line)), subject, medication, ucumCode);
     }
 
-    public String dispense(Jwt jwt, String office, String lineId, JsonNode resource) {
-        try {
-            int status = http.post().uri(settings.dpiUrl() + FHIR_PATH + "/MedicationDispense")
-                    .headers(headers -> dpiHeaders(headers, jwt, office))
-                    .header("If-None-Exist", "identifier=" + IDENTIFIER_SYSTEM + "%7C" + lineId)
-                    .contentType(FHIR_JSON).accept(FHIR_JSON).body(resource)
-                    .retrieve().toBodilessEntity().getStatusCode().value();
-            return status == 200 || status == 201 ? "ENREGISTREE" : "INCERTAINE";
-        } catch (RestClientResponseException failure) {
-            return switch (failure.getStatusCode().value()) {
-                case 400, 401, 403, 404, 409, 412, 422 -> "REFUSEE";
-                default -> "INCERTAINE";
-            };
-        } catch (RestClientException failure) {
-            return "INCERTAINE";
-        }
-    }
-
-    public String bill(Jwt jwt, String id, Map<String, Object> payload) {
-        try {
-            BillingResult result = http.post().uri(settings.billingUrl() + "/api/v1/fse/pharmacy")
-                    .headers(headers -> headers.setBearerAuth(jwt.getTokenValue()))
-                    .header("Idempotency-Key", id).body(payload).retrieve().body(BillingResult.class);
-            if (result == null || !id.equals(result.dispensationId())) {
-                return "A_REPRENDRE";
-            }
-            return switch (result.liquidation() == null ? "" : result.liquidation()) {
-                case "LIQUIDEE" -> "LIQUIDEE";
-                case "REJETEE" -> "REFUSEE";
-                default -> "EN_ATTENTE_G1";
-            };
-        } catch (RestClientResponseException failure) {
-            return switch (failure.getStatusCode().value()) {
-                case 400, 404, 409, 422 -> "REFUSEE";
-                default -> "A_REPRENDRE";
-            };
-        } catch (RestClientException failure) {
-            return "A_REPRENDRE";
-        }
-    }
-
     private static ResponseStatusException unavailable() {
         return new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Service partenaire indisponible");
     }
 
     public record Identity(String ins, @JsonProperty("organisme_amo") String organisme,
                     @JsonProperty("droits_ouverts") Boolean open) {}
-    record BillingResult(@JsonProperty("dispensation_id") String dispensationId,
-                         @JsonProperty("statut_liquidation") String liquidation) {}
+
 }

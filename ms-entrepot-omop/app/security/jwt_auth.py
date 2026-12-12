@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 import httpx
@@ -176,17 +176,27 @@ def require_scope(scope_getter: Callable[[], str]) -> Callable[..., dict[str, An
     return _check_scope
 
 
-def require_role(role_getter: Callable[[], str]) -> Callable[..., dict[str, Any]]:
+def require_role(
+    role_getter: Callable[[], str | Iterable[str]],
+) -> Callable[..., dict[str, Any]]:
     """
-    Fabrique une dépendance FastAPI vérifiant que le rôle attendu appartient
-    à la liste portée par le claim configuré (`ROLES_CLAIM`, défaut `roles`).
+    Fabrique une dépendance FastAPI vérifiant qu'au moins un des rôles attendus
+    appartient à la liste portée par le claim configuré (`ROLES_CLAIM`, défaut `roles`).
+
+    Le getter peut renvoyer une chaîne (rôles séparés par des virgules) ou une
+    liste de rôles ; n'importe lequel de ces rôles suffit.
     """
 
     def _check_role(claims: dict[str, Any] = Depends(verify_jwt)) -> dict[str, Any]:
-        expected_role = role_getter()
+        attendus = role_getter()
+        if isinstance(attendus, str):
+            roles_attendus = [item.strip() for item in attendus.split(",") if item.strip()]
+        else:
+            roles_attendus = [str(item).strip() for item in attendus if str(item).strip()]
+
         roles_claim = get_roles_claim()
         roles = claims.get(roles_claim)
-        if not isinstance(roles, list) or expected_role not in roles:
+        if not isinstance(roles, list) or not any(role in roles for role in roles_attendus):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Rôle insuffisant",

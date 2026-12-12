@@ -1,0 +1,367 @@
+{
+  "source": "pharmacie",
+  "genere_le": "2026-12-05T15:00:00Z",
+  "elements": [
+    {
+      "code": "pharmacies_enregistrees",
+      "libelle": "Pharmacies enregistrées",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 450,
+        "unite": "nombre"
+      }
+    },
+    {
+      "code": "pharmacies_sentinelles",
+      "libelle": "Officines sentinelles actives",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 380,
+        "unite": "nombre"
+      }
+    },
+    {
+      "code": "pharmaciens_actifs",
+      "libelle": "Pharmaciens actifs",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 520,
+        "unite": "nombre"
+      }
+    },
+    {
+      "code": "pharmacies_par_region",
+      "libelle": "Pharmacies par région",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Casablanca-Settat",
+          "Tanger-Tétouan-Al Hoceïma",
+          "Fès-Meknès",
+          "Rabat-Salé-Kénitra",
+          "Marrakech-Safi"
+        ],
+        "valeurs": [
+          120,
+          95,
+          80,
+          85,
+          70
+        ]
+      }
+    },
+    {
+      "code": "taux_participation",
+      "libelle": "Taux de participation quotidienne",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 85,
+        "unite": "%",
+        "date": "2026-12-04",
+        "numerateur": 323,
+        "denominateur": 380
+      }
+    },
+    {
+      "code": "medicaments_references",
+      "libelle": "Médicaments référencés",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 1250,
+        "unite": "nombre"
+      }
+    },
+    {
+      "code": "disponibilite_medicaments",
+      "libelle": "Taux de disponibilité des médicaments",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 92,
+        "unite": "%",
+        "numerateur": 9200,
+        "denominateur": 10000
+      }
+    },
+    {
+      "code": "ruptures_par_region",
+      "libelle": "Ruptures déclarées par région",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Casablanca-Settat",
+          "Tanger-Tétouan-Al Hoceïma",
+          "Fès-Meknès",
+          "Rabat-Salé-Kénitra",
+          "Marrakech-Safi"
+        ],
+        "valeurs": [
+          14,
+          10,
+          8,
+          6,
+          4
+        ],
+        "periode": "2026-12"
+      }
+    },
+    {
+      "code": "medicaments_en_rupture",
+      "libelle": "Médicaments en rupture active",
+      "affichage": "tableau",
+      "donnees": {
+        "colonnes": [
+          "Médicament",
+          "Officines concernées"
+        ],
+        "lignes": [
+          [
+            "MED-DEMO-001",
+            8
+          ],
+          [
+            "MED-DEMO-002",
+            5
+          ],
+          [
+            "MED-DEMO-003",
+            3
+          ]
+        ]
+      }
+    },
+    {
+      "code": "evolution_ruptures",
+      "libelle": "Évolution mensuelle des ruptures",
+      "affichage": "courbe",
+      "donnees": {
+        "points": [
+          {
+            "date": "2026-09",
+            "valeur": 31
+          },
+          {
+            "date": "2026-10",
+            "valeur": 38
+          },
+          {
+            "date": "2026-11",
+            "valeur": 54
+          }
+        ],
+        "unite": "nombre"
+      }
+    },
+    {
+      "code": "ventes_par_region",
+      "libelle": "Ventes pharmaceutiques par région",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Casablanca-Settat",
+          "Tanger-Tétouan-Al Hoceïma",
+          "Fès-Meknès",
+          "Rabat-Salé-Kénitra",
+          "Marrakech-Safi"
+        ],
+        "valeurs": [
+          12500,
+          9800,
+          8400,
+          7600,
+          6200
+        ],
+        "periode": "2026-11",
+        "unite": "boites"
+      }
+    },
+    {
+      "code": "consommation_par_classe",
+      "libelle": "Consommation par classe thérapeutique",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Analgésiques",
+          "Antibiotiques",
+          "Antidiabétiques",
+          "Antihistaminiques",
+          "Autres"
+        ],
+        "valeurs": [
+          14000,
+          7000,
+          8500,
+          5000,
+          10000
+        ],
+        "periode": "2026-11",
+        "unite": "boites"
+      }
+    },
+    {
+      "code": "evolution_consommation",
+      "libelle": "Évolution mensuelle des ventes",
+      "affichage": "courbe",
+      "donnees": {
+        "points": [
+          {
+            "date": "2026-09",
+            "valeur": 38500
+          },
+          {
+            "date": "2026-10",
+            "valeur": 41000
+          },
+          {
+            "date": "2026-11",
+            "valeur": 44500
+          }
+        ],
+        "unite": "boites"
+      }
+    },
+    {
+      "code": "importations_par_statut",
+      "libelle": "Importations par statut",
+      "affichage": "tableau",
+      "donnees": {
+        "colonnes": [
+          "Statut",
+          "Nombre"
+        ],
+        "lignes": [
+          [
+            "Réussies",
+            323
+          ],
+          [
+            "Rejetées",
+            12
+          ],
+          [
+            "En attente",
+            10
+          ]
+        ],
+        "date": "2026-12-04"
+      }
+    },
+    {
+      "code": "anomalies_detectees",
+      "libelle": "Signaux sanitaires détectés",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 18,
+        "unite": "nombre",
+        "periode": "2026-12"
+      }
+    },
+    {
+      "code": "anomalies_par_region",
+      "libelle": "Signaux sanitaires par région",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Casablanca-Settat",
+          "Tanger-Tétouan-Al Hoceïma",
+          "Fès-Meknès",
+          "Rabat-Salé-Kénitra",
+          "Marrakech-Safi"
+        ],
+        "valeurs": [
+          5,
+          4,
+          3,
+          4,
+          2
+        ],
+        "periode": "2026-12"
+      }
+    },
+    {
+      "code": "alertes_actives",
+      "libelle": "Alertes sanitaires actives",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 7,
+        "unite": "nombre"
+      }
+    },
+    {
+      "code": "alertes_par_statut",
+      "libelle": "Alertes sanitaires par statut",
+      "affichage": "tableau",
+      "donnees": {
+        "colonnes": [
+          "Statut",
+          "Nombre"
+        ],
+        "lignes": [
+          [
+            "En attente",
+            8
+          ],
+          [
+            "Validées ou publiées actives",
+            7
+          ],
+          [
+            "Rejetées",
+            3
+          ],
+          [
+            "Clôturées ou expirées",
+            12
+          ]
+        ]
+      }
+    },
+    {
+      "code": "alertes_par_region",
+      "libelle": "Alertes actives par région",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Casablanca-Settat",
+          "Tanger-Tétouan-Al Hoceïma",
+          "Fès-Meknès",
+          "Rabat-Salé-Kénitra",
+          "Marrakech-Safi"
+        ],
+        "valeurs": [
+          2,
+          2,
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "code": "alertes_par_gravite",
+      "libelle": "Alertes actives par gravité",
+      "affichage": "barres",
+      "donnees": {
+        "categories": [
+          "Faible",
+          "Moyenne",
+          "Élevée"
+        ],
+        "valeurs": [
+          2,
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "code": "signalements_pharmacovigilance",
+      "libelle": "Signalements de pharmacovigilance",
+      "affichage": "kpi",
+      "donnees": {
+        "valeur": 23,
+        "unite": "nombre",
+        "periode": "2026-12"
+      }
+    }
+  ]
+}

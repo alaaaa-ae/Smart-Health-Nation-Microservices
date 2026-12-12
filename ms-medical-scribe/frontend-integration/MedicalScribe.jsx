@@ -14,7 +14,7 @@ const blank=()=>Object.fromEntries(Object.keys(fields).map(k=>[k,'Non précisé'
 /** Embed in the common G5 doctor route. All clinical state is saved through Spring Boot, never localStorage. */
 export default function MedicalScribe({consultation,sourceWorkflow='SCRIBE',onReturnToDischarge,apiBase='/api/v1/scribe',request=fetch,embedded=false}) {
  const [config,setConfig]=useState(null),[contexts,setContexts]=useState([]),[selected,setSelected]=useState(''),[list,setList]=useState({content:[],counts:{},totalPages:0}),[page,setPage]=useState(0),[filter,setFilter]=useState(''),[search,setSearch]=useState(''),[query,setQuery]=useState('');
- const [job,setJob]=useState(null),[view,setView]=useState('dashboard'),[step,setStep]=useState(0),[text,setText]=useState(''),[draft,setDraft]=useState(blank),[error,setError]=useState(''),[success,setSuccess]=useState(''),[busy,setBusy]=useState('');
+ const [job,setJob]=useState(null),[activeJobId,setActiveJobId]=useState(null),[view,setView]=useState('dashboard'),[step,setStep]=useState(0),[text,setText]=useState(''),[draft,setDraft]=useState(blank),[error,setError]=useState(''),[success,setSuccess]=useState(''),[busy,setBusy]=useState('');
  const [rewriteApplied,setRewriteApplied]=useState(false);
  const [proposal,setProposal]=useState(null),[pdfUrl,setPdfUrl]=useState('');
  const [rewriteOpen,setRewriteOpen]=useState(false),[rewriteSection,setRewriteSection]=useState(''),[rewriteBusy,setRewriteBusy]=useState(false),[rewriteError,setRewriteError]=useState(''),[transcriptOpen,setTranscriptOpen]=useState(false);const pdfRef=useRef('');
@@ -37,13 +37,22 @@ export default function MedicalScribe({consultation,sourceWorkflow='SCRIBE',onRe
  useEffect(()=>{const c=new AbortController();Promise.all([api('/configuration',{signal:c.signal}),api('/consultations',{signal:c.signal})]).then(([cfg,ctx])=>{setConfig(cfg);setContexts(ctx);if(consultation)setSelected(consultation.encounterId);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>c.abort();},[apiBase]);
  useEffect(()=>{if(!config)return;const c=new AbortController();api(`/jobs?page=${page}&size=8${filter?`&status=${filter}`:''}&q=${encodeURIComponent(query)}`,{signal:c.signal}).then(setList).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>c.abort();},[config,page,filter,query]);
  useEffect(()=>{const t=setTimeout(()=>{setQuery(search);setPage(0);},300);return()=>clearTimeout(t);},[search]);
- useEffect(()=>{if(!config||!initial.current)return;initial.current=false;const id=new URL(window.location.href).searchParams.get('scribeJob');if(id)run('Chargement de la session…',async()=>{const j=await api(`/jobs/${encodeURIComponent(id)}`);openView(j);});},[config]);
- function openView(j){adopt(j);setView('session');setStep(j.validatedAt?2:j.draft?1:0);const url=new URL(window.location.href);url.searchParams.set('scribeJob',j.id);window.history.replaceState(null,'',url);}
+ function readNavigationJob(){
+  if(embedded){try{return JSON.parse(window.frameElement?.name||'{}').scribeJob||null;}catch{return null;}}
+  try{const url=new URL(window.location.href);return url.origin===window.location.origin?url.searchParams.get('scribeJob'):null;}catch{return null;}
+ }
+ function writeNavigationJob(id){
+  setActiveJobId(id||null);
+  if(embedded){try{const frame=window.frameElement;if(frame){const state=JSON.parse(frame.name||'{}');if(id)state.scribeJob=id;else delete state.scribeJob;frame.name=JSON.stringify(state);}}catch{/* The report remains available in React state if the host frame is unavailable. */}return;}
+  try{const url=new URL(window.location.href);if(url.origin!==window.location.origin)return;if(id)url.searchParams.set('scribeJob',id);else url.searchParams.delete('scribeJob');window.history.replaceState(null,'',url);}catch{/* URL history is optional; never let it block opening a saved report. */}
+ }
+ useEffect(()=>{if(!config||!initial.current)return;initial.current=false;const id=readNavigationJob();if(id){setActiveJobId(id);run('Chargement de la session…',async()=>{const j=await api(`/jobs/${encodeURIComponent(id)}`);openView(j);});}},[config]);
+ function openView(j){adopt(j);setView('session');setStep(j.validatedAt?2:j.draft?1:0);writeNavigationJob(j.id);}
  async function open(id){if((dirtyText||dirtyDraft)&&!window.confirm('Des modifications ne sont pas enregistrées. Les abandonner et recharger le document ?'))return;await run('Chargement de la session…',async()=>{recorder.reset();openView(await api(`/jobs/${id}`));});}
  const dirtyText=text!==(job?.transcription||''),dirtyDraft=Object.keys(fields).some(k=>(draft[k]??'Non précisé')!==(job?.draft?.[k]??'Non précisé'));
  const workflowReady=(config?.workflowVersion||0)>=3,template=job?.reportTemplate||'CONSULTATION',modeMismatch=!!job&&!!config&&job.aiMode!==config.aiMode;
  const locked=!!job?.validatedAt||!!job?.expired,canRecord=job&&['CREATED','TRANSCRIPTION_FAILED','TRANSCRIBED','GENERATION_FAILED','DRAFT_READY'].includes(job.status)&&!locked&&workflowReady&&!modeMismatch;
- function dashboard(){if(recorder.active||busy)return;if((dirtyText||dirtyDraft)&&!window.confirm('Des modifications ne sont pas sauvegardées. Quitter la session ?'))return;recorder.reset();setJob(null);setView('dashboard');setError('');setSuccess('');const u=new URL(window.location.href);u.searchParams.delete('scribeJob');window.history.replaceState(null,'',u);run('Chargement des sessions…',refresh);}
+ function dashboard(){if(recorder.active||busy)return;if((dirtyText||dirtyDraft)&&!window.confirm('Des modifications ne sont pas sauvegardées. Quitter la session ?'))return;recorder.reset();setJob(null);setView('dashboard');writeNavigationJob(null);setError('');setSuccess('');run('Chargement des sessions…',refresh);}
  async function continueWithCurrentMode(){await run('Ouverture d’une nouvelle dictée…',async()=>{
  if(dirtyText||dirtyDraft)throw new Error('Enregistrez vos corrections avant de commencer une nouvelle dictée.');
 
@@ -108,7 +117,7 @@ export default function MedicalScribe({consultation,sourceWorkflow='SCRIBE',onRe
  return <main className={`scribe scribe-professional${embedded?' scribe-embedded':''}`} aria-label="AI Medical Scribe">
   {!embedded&&<header className="scribe-heading"><div className="scribe-service-brand"><BrandLogo/><div><span className="scribe-brand">G5 · Espace Médecin</span><h1>AI Medical Scribe</h1><p>Documentation clinique et comptes rendus</p></div></div></header>}
   {config&&!workflowReady&&<aside className="scribe-notice">La mise à jour du service doit être activée pour utiliser ce nouveau parcours. Vos documents enregistrés restent conservés.</aside>}
-  {error&&<div role="alert" className="scribe-error">{error}<button type="button" className="scribe-text-button" onClick={()=>job?open(job.id):run('Actualisation…',reloadContext)} disabled={!!busy||recorder.active}>Actualiser</button></div>}
+  {error&&<div role="alert" className="scribe-error">{error}<button type="button" className="scribe-text-button" onClick={()=>activeJobId?open(activeJobId):run('Actualisation…',reloadContext)} disabled={!!busy||recorder.active}>Actualiser</button></div>}
   {success&&<p role="status" className="scribe-success">{success}</p>}{busy&&<p role="status" className="scribe-loading"><span/> {busy}</p>}
   {view==='dashboard'&&<>
    <div className="scribe-work-summary">{[['À reprendre',sum('CREATED','TRANSCRIPTION_FAILED','TRANSCRIBED','GENERATION_FAILED')],['À vérifier',sum('DRAFT_READY')],['Validés',sum('VALIDATED','PUBLICATION_FAILED','PUBLICATION_SIMULATED')]].map(([name,value])=><div key={name}><strong>{config?value:'—'}</strong><span>{name}</span></div>)}</div>

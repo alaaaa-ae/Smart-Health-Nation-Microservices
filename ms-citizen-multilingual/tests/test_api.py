@@ -59,6 +59,8 @@ def test_openapi_exposes_citizen_contract(client: TestClient) -> None:
     paths = client.get("/openapi.json").json()["paths"]
     for path in (
         "/api/v1/citizen/pharmacies",
+        "/api/v1/citizen/pharmacy-integration-requests",
+        "/api/v1/citizen/pharmacy-integration-requests/referentials",
         "/api/v1/citizen/alerts",
         "/api/v1/citizen/subscriptions",
         "/api/v1/citizen/subscriptions/{subscription_id}",
@@ -76,6 +78,65 @@ def test_public_catalogs_stay_empty_until_adapters_land(client: TestClient) -> N
     assert client.get("/api/v1/citizen/pharmacies").json() == []
     assert client.get("/api/v1/citizen/alerts").json() == []
     assert client.get("/api/v1/citizen/medications", params={"query": "para"}).json() == []
+
+
+def pharmacy_application_payload(external_id: str = "7b9c1b55-1a78-4e0a-a1ee-fd0f9a332001") -> dict:
+    return {
+        "externalRequestId": external_id,
+        "formLanguage": "fr",
+        "applicant": {
+            "nom": "Exemple",
+            "prenom": "Nadia",
+            "email": "nadia@example.ma",
+            "telephone": "+212600000000",
+            "qualite": "PHARMACIEN_RESPONSABLE",
+        },
+        "pharmacy": {
+            "name": "Pharmacie Exemple",
+            "address": "12 rue Exemple",
+            "regionCode": "RABAT_SALE_KENITRA",
+            "provinceCode": "RABAT",
+            "communeCode": "RABAT",
+            "phone": "+212500000000",
+            "latitude": 34.02,
+            "longitude": -6.84,
+            "authorizationNumber": None,
+        },
+        "responsiblePharmacist": {
+            "nom": "Exemple",
+            "prenom": "Nadia",
+            "cin": "AB123456",
+            "email": "nadia@example.ma",
+            "telephone": "+212600000000",
+        },
+        "documents": [],
+        "consent": True,
+    }
+
+
+def test_pharmacy_application_is_stored_and_idempotent(client: TestClient) -> None:
+    payload = pharmacy_application_payload()
+    first = client.post("/api/v1/citizen/pharmacy-integration-requests", json=payload)
+    assert first.status_code == 202
+    assert first.json()["status"] == "RECEIVED"
+
+    replay = client.post("/api/v1/citizen/pharmacy-integration-requests", json=payload)
+    assert replay.status_code == 202
+    assert replay.json()["externalRequestId"] == payload["externalRequestId"]
+    assert replay.json()["status"] == "RECEIVED"
+
+
+def test_pharmacy_application_requires_explicit_consent(client: TestClient) -> None:
+    payload = pharmacy_application_payload("7b9c1b55-1a78-4e0a-a1ee-fd0f9a332002")
+    payload["consent"] = False
+    response = client.post("/api/v1/citizen/pharmacy-integration-requests", json=payload)
+    assert response.status_code == 422
+
+
+def test_pharmacy_application_referentials_are_nested(client: TestClient) -> None:
+    response = client.get("/api/v1/citizen/pharmacy-integration-requests/referentials")
+    assert response.status_code == 200
+    assert response.json()[0]["provinces"][0]["communes"]
 
 
 def test_assistant_blocks_medical_questions(client: TestClient) -> None:

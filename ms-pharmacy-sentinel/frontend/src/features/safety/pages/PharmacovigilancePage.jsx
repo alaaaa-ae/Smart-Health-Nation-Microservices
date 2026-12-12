@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { request } from '../../../shared/api/request';
 import Button from '../../../shared/ui/Button';
 import Icon from '../../../shared/ui/Icon';
+import DataTableCard, { useRegistryTable } from '../../../shared/ui/DataTableCard';
 
 const endpoint = '/pharmacovigilance/reports';
 const submissionLabels = {
@@ -20,7 +21,9 @@ export default function PharmacovigilancePage({ token, office }) {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+  const [historyError, setHistoryError] = useState('');
   const [notice, setNotice] = useState('');
+  const table = useRegistryTable(reports);
 
   useEffect(() => {
     let active = true;
@@ -29,9 +32,9 @@ export default function PharmacovigilancePage({ token, office }) {
       setLoading(true);
       try {
         const result = await request(`${endpoint}?limit=100`, { token, extraHeaders: { 'X-Pharmacy-Code': officeCode } });
-        if (active) { setReports(result); setError(''); }
+        if (active) { setReports(result); setHistoryError(''); }
       } catch (failure) {
-        if (active) setError(failure.message);
+        if (active) setHistoryError(failure.message);
       } finally {
         if (active) setLoading(false);
       }
@@ -49,6 +52,7 @@ export default function PharmacovigilancePage({ token, office }) {
     try {
       const report = await request(endpoint, { token, method: 'POST', data, extraHeaders: { 'X-Pharmacy-Code': officeCode } });
       setReports(current => [report, ...current]);
+      table.pagination.setPage(1);
       setNotice(`Réponse de démonstration ${report.destination} : ${submissionLabels[report.submissionStatus]}. Référence ${report.authorityReference || 'indisponible'}.`);
       setForm(current => ({ ...current, medicationCode: '', suspectedProductName: '', dosageAndRoute: '',
         treatmentStartedOn: '', treatmentEndedOn: '', reactionOnsetDate: '', reactionDescription: '', correctiveAction: '' }));
@@ -70,16 +74,18 @@ export default function PharmacovigilancePage({ token, office }) {
     <div className="safety-disclaimer"><Icon name="bell" /> Les statuts et références affichés sont simulés. Aucune déclaration réelle n’est envoyée aux organismes.</div>
     <section className="safety-panel">
       <div className="safety-panel-heading"><div><h2>Nouvelle déclaration</h2><p>N’incluez aucune donnée directement identifiante du patient dans les champs de texte.</p></div></div>
-      <form className="safety-form-grid" onSubmit={submit}>
-        <label>Organisme destinataire<select name="destination" value={form.destination} onChange={update}>
-          <option value="AMMPS">AMMPS</option><option value="CAPM">CAPM</option>
-        </select></label>
-        <label>Système médicament<input name="medicationSystem" required maxLength="255" value={form.medicationSystem} onChange={update} /></label>
+      <form className="pharmacist-report-form" onSubmit={submit} aria-busy={pending}>
+        <fieldset className="safety-form-grid">
+          <legend>Produit et traitement</legend>
+          <label>Nom du produit suspecté<input name="suspectedProductName" required maxLength="200" value={form.suspectedProductName} onChange={update} /></label>
+          <label>Système de référence<input name="medicationSystem" required maxLength="255" value={form.medicationSystem} onChange={update} /></label>
         <label>Code médicament<input name="medicationCode" required maxLength="128" value={form.medicationCode} onChange={update} /></label>
-        <label>Nom du produit suspecté<input name="suspectedProductName" required maxLength="200" value={form.suspectedProductName} onChange={update} /></label>
         <label>Posologie et voie d’administration<input name="dosageAndRoute" maxLength="200" value={form.dosageAndRoute} onChange={update} /></label>
         <label>Début du traitement<input type="date" name="treatmentStartedOn" value={form.treatmentStartedOn} onChange={update} /></label>
         <label>Fin du traitement<input type="date" name="treatmentEndedOn" value={form.treatmentEndedOn} onChange={update} /></label>
+        </fieldset>
+        <fieldset className="safety-form-grid">
+          <legend>Effet indésirable</legend>
         <label>Date de survenue<input type="date" name="reactionOnsetDate" required value={form.reactionOnsetDate} onChange={update} /></label>
         <label>Gravité rapportée<select name="reporterAssessedSeverity" value={form.reporterAssessedSeverity} onChange={update}>
           <option value="UNKNOWN">Non précisée</option><option value="SERIOUS">Grave</option><option value="NON_SERIOUS">Non grave</option>
@@ -90,27 +96,32 @@ export default function PharmacovigilancePage({ token, office }) {
         </select></label>
         <label className="safety-field-wide">Description de l’effet<textarea name="reactionDescription" required maxLength="4000" rows="4" value={form.reactionDescription} onChange={update} /></label>
         <label className="safety-field-wide">Action corrective<input name="correctiveAction" maxLength="1000" value={form.correctiveAction} onChange={update} /></label>
-        <div className="safety-form-actions"><Button type="submit" variant="primary" disabled={pending || !officeCode}><Icon name="upload" />{pending ? 'Transmission simulée…' : 'Enregistrer et simuler l’envoi'}</Button></div>
+        </fieldset>
+        <div className="pharmacist-report-actions safety-form-grid">
+          <label>Organisme destinataire<select name="destination" value={form.destination} onChange={update}>
+            <option value="AMMPS">AMMPS</option><option value="CAPM">CAPM</option>
+          </select></label>
+          <Button type="submit" variant="primary" disabled={pending || !officeCode}><Icon name="upload" />{pending ? 'Transmission simulée…' : 'Enregistrer et simuler l’envoi'}</Button>
+        </div>
       </form>
     </section>
 
     {notice && <p className="safety-feedback success" role="status">{notice}</p>}
     {error && <p className="safety-feedback error" role="alert">{error}</p>}
-    <section className="registry-section">
-      <div className="registry-section-title"><h2>Mes déclarations</h2><span>{reports.length} dossier(s)</span></div>
-      <div className="registry-card registry-table-scroll">
-        {loading ? <p className="feedback" role="status">Chargement des déclarations…</p> : reports.length ? <table className="registry-table registry-table-compact safety-table">
-          <thead><tr><th>Date</th><th>Produit suspecté</th><th>Effet rapporté</th><th>Destinataire</th><th>Statut d’envoi</th><th>Référence / action</th></tr></thead>
-          <tbody>{reports.map(report => <tr key={report.id}>
-            <td>{formatDate(report.reportedAt)}</td><td><strong>{report.suspectedProductName}</strong><small>{report.medicationCode}</small></td>
-            <td>{report.reactionDescription}</td><td>{report.destination || '—'}</td>
+    <DataTableCard title="Mes déclarations" note={!loading && !historyError && `${reports.length} dossier(s) affichable(s)`}
+      loading={loading} error={historyError} empty={!reports.length && 'Aucune déclaration enregistrée.'} pagination={table.pagination}>
+        <table className="registry-table registry-table-compact pharmacist-safety-table">
+          <thead><tr><th scope="col">Produit suspecté</th><th scope="col">Effet rapporté</th><th scope="col">Transmission</th><th scope="col">Référence / action</th></tr></thead>
+          <tbody>{table.rows.map(report => <tr key={report.id}>
+            <td><strong>{report.suspectedProductName}</strong><small>{report.medicationCode}</small><small>{formatDate(report.reportedAt)}</small></td>
+            <td>{report.reactionDescription}</td>
             <td><span className={`safety-status ${report.submissionStatus?.toLowerCase()}`}>{submissionLabels[report.submissionStatus] || report.submissionStatus}</span>
+              {report.destination && <small>{report.destination}</small>}
               {report.submissionMessage && <small>{report.submissionMessage}</small>}</td>
             <td>{report.authorityReference || '—'}{report.submissionStatus === 'FAILED' && <Button variant="text" disabled={pending} onClick={() => retry(report.id)}>Relancer</Button>}</td>
           </tr>)}</tbody>
-        </table> : <p className="feedback">Aucune déclaration enregistrée.</p>}
-      </div>
-    </section>
+        </table>
+    </DataTableCard>
     <p className="safety-contract-note">Le formulaire affiché est le modèle Sentinel actuel. Il ne contient pas toutes les rubriques attendues dans le formulaire CAPM et ne constitue pas une déclaration réglementaire complète.</p>
   </>;
 }

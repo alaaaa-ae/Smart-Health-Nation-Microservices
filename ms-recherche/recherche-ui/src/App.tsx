@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/layout/Layout";
 import RequireRole from "./auth/RequireRole";
+import RequireProfil from "./auth/RequireProfil";
 
 // Espace Chercheur
 import ChercheurAccueilPage from "./pages/chercheur/ChercheurAccueilPage";
@@ -25,15 +26,18 @@ export default function App() {
 
         {/* Espace Chercheur — accès libre après vérification du rôle */}
         <Route path="/chercheur" element={<RequireRole role="CHERCHEUR" />}>
-          <Route index element={<ChercheurAccueilPage />} />
+          {/* Formulaire profil : accessible sans vérification de profil (c'est lui qui le crée) */}
           <Route path="profil" element={<ProfilPage />} />
-          {/* Le formulaire de dépôt vérifie lui-même le profil et affiche un modal si absent */}
-          <Route path="projets/nouveau" element={<SoumissionProjetPage />} />
-          <Route path="projets" element={<SuiviProjetsPage />} />
-          <Route path="projets/:id" element={<ProjetDetailPage />} />
-          <Route path="cohortes" element={<CohortesPage />} />
-          <Route path="extraction" element={<ExtractionPage />} />
-          <Route path="registres" element={<RegistresPage />} />
+          {/* Toutes les autres pages nécessitent un profil existant */}
+          <Route element={<RequireProfil />}>
+            <Route index element={<ChercheurAccueilPage />} />
+            <Route path="projets/nouveau" element={<SoumissionProjetPage />} />
+            <Route path="projets" element={<SuiviProjetsPage />} />
+            <Route path="projets/:id" element={<ProjetDetailPage />} />
+            <Route path="cohortes" element={<CohortesPage />} />
+            <Route path="extraction" element={<ExtractionPage />} />
+            <Route path="registres" element={<RegistresPage />} />
+          </Route>
         </Route>
 
         {/* Espace Comité */}

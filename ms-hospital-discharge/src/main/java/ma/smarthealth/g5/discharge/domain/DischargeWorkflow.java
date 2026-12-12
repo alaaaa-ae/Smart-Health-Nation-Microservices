@@ -53,6 +53,14 @@ public class DischargeWorkflow {
     @Column(name = "invoice_status", nullable = false, length = 30)
     private InvoiceStatus invoiceStatus = InvoiceStatus.NOT_CREATED;
 
+    /** Prepared final FHIR snapshot; populated only after confirmed G5 departure. */
+    @Column(name = "final_bundle_json", columnDefinition = "longtext")
+    private String finalBundleJson;
+
+    /** G4 and validated clinical inputs captured under the treating physician's G1 token. */
+    @Column(name = "final_bundle_inputs_json", columnDefinition = "longtext")
+    private String finalBundleInputsJson;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -158,6 +166,14 @@ public class DischargeWorkflow {
     public void setInvoiceStatus(InvoiceStatus invoiceStatus) {
         this.invoiceStatus = invoiceStatus;
     }
+
+    public String getFinalBundleJson() { return finalBundleJson; }
+
+    public void setFinalBundleJson(String finalBundleJson) { this.finalBundleJson = finalBundleJson; }
+
+    public String getFinalBundleInputsJson() { return finalBundleInputsJson; }
+
+    public void setFinalBundleInputsJson(String finalBundleInputsJson) { this.finalBundleInputsJson = finalBundleInputsJson; }
 
     public Instant getCreatedAt() {
         return createdAt;

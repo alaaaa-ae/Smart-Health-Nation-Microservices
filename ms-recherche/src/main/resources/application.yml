@@ -45,8 +45,6 @@ spring:
           audiences: ${JWT_AUDIENCE:platform-api}
 
 recherche:
-  confidentialite:
-    seuil-effectif: ${RECHERCHE_SEUIL_EFFECTIF:10}
   entrepot:
     # Entrepôt OMOP (data-hub-postgres), lu en direct avec le rôle en lecture seule ms_recherche_ro :
     # uniquement les vues du schéma recherche_vues. Dans Docker, le compose racine fournit ENTREPOT_DB_*.
@@ -58,7 +56,7 @@ recherche:
       connection-timeout: 5000
     limite-lignes: ${ENTREPOT_LIMITE_LIGNES:10000}   # lignes max par extraction
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5174}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5175}
 
 springdoc:
   swagger-ui:
@@ -68,6 +66,7 @@ springdoc:
 
 eureka:
   client:
+    enabled: ${RECHERCHE_EUREKA_ENABLED:false}
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
   instance:

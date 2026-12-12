@@ -1,0 +1,25 @@
+{
+  "eventId": "g5-discharge-900001-finalized-v1",
+  "eventType": "g5.discharge.final-bundle.finalized",
+  "schemaVersion": 1,
+  "occurredAt": "2026-12-09T12:00:00Z",
+  "dischargeId": 900001,
+  "bundle": {
+    "resourceType": "Bundle",
+    "id": "g5-discharge-900001",
+    "type": "collection",
+    "entry": [
+      { "resource": { "resourceType": "Patient", "id": "patient-demo-01",
+        "identifier": [ { "value": "INS-FICTIF-001" } ] } },
+      { "resource": { "resourceType": "Encounter", "id": "encounter-demo-01",
+        "status": "finished",
+        "class": { "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": "IMP" },
+        "subject": { "reference": "Patient/patient-demo-01" } } },
+      { "resource": { "resourceType": "DocumentReference", "id": "scribe-report-demo-01",
+        "status": "current",
+        "subject": { "reference": "Patient/patient-demo-01" },
+        "content": [ { "attachment": { "contentType": "text/plain",
+          "title": "Compte rendu médical validé", "data": "RG9jdW1lbnQgZmljdGlm" } } ] } }
+    ]
+  }
+}

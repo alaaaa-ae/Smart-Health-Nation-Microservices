@@ -18,6 +18,14 @@ public record G1Identity(String uid, List<String> roles, String activeHospital, 
         String inpe = text(jwt, "inpe", 64);
         List<String> roles = strings(jwt.getClaim("roles"), 100);
         List<String> hospitals = strings(jwt.getClaim("etablissements"), 64);
+        var attributes=org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if(attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servlet) {
+            String selected=servlet.getRequest().getHeader("X-Active-Hospital-Id");
+            if(selected!=null) {
+                if(!valid(selected,64)||!hospitals.contains(selected))throw new AccessDeniedException("Hospital not authorized by G1.");
+                hospital=selected;
+            }
+        }
         if (uid == null || hospital == null || !roles.contains(role) || !hospitals.contains(hospital)
                 || ("MEDECIN".equals(role) && inpe == null))
             throw new AccessDeniedException("Access denied.");

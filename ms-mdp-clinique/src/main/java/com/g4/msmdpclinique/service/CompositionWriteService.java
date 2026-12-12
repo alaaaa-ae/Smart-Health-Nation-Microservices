@@ -83,25 +83,34 @@ public class CompositionWriteService {
                 Consultation.class).getModifiedCount() == 1;
     }
 
-    /**
-     * One update pipeline, so that the version archived is exactly the one replaced, whatever else is writing.
-     * {@code $literal} keeps narrative text that starts with {@code $} from being read as a field path.
-     */
     private boolean amend(Consultation current, Consultation.CompteRendu report, AuthenticatedUser caller) {
-        Document stored = new Document();
-        mongo.getConverter().write(report, stored);
-        stored.remove("_class");
-
         Document stillAllowed = new Document("_id", current.id())
                 .append("status", new Document("$ne", "cancelled"))
                 .append("doctor.inpe", caller.inpe())
                 .append("compte_rendu", new Document("$ne", null));
+        return archiveAndReplace(mongo, stillAllowed, asStored(mongo, report));
+    }
+
+    /** A report as MongoDB holds it, for the raw filter and update below. */
+    static Document asStored(MongoOperations mongo, Consultation.CompteRendu report) {
+        Document stored = new Document();
+        mongo.getConverter().write(report, stored);
+        stored.remove("_class");
+        return stored;
+    }
+
+    /**
+     * Replaces the report of the consultation {@code filter} matches and appends the old one to the history. One
+     * update pipeline, so that the version archived is exactly the one replaced, whatever else is writing.
+     * {@code $literal} keeps narrative text that starts with {@code $} from being read as a field path.
+     */
+    static boolean archiveAndReplace(MongoOperations mongo, Document filter, Document report) {
         Document archived = new Document("$concatArrays", List.of(
                 new Document("$ifNull", List.of("$" + HISTORY, List.of())),
                 List.of("$compte_rendu")));
         Document change = new Document("$set", new Document(HISTORY, archived)
-                .append("compte_rendu", new Document("$literal", stored)));
+                .append("compte_rendu", new Document("$literal", report)));
         return mongo.getCollection(mongo.getCollectionName(Consultation.class))
-                .updateOne(stillAllowed, List.of(change)).getModifiedCount() == 1;
+                .updateOne(filter, List.of(change)).getModifiedCount() == 1;
     }
 }

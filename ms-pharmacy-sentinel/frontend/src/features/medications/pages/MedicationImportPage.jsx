@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import Button from '../../../shared/ui/Button';
 import FormDrawer from '../../../shared/ui/FormDrawer';
+import Icon from '../../../shared/ui/Icon';
+import ImportFileField, { ImportSummary } from '../../../shared/ui/ImportFileField';
+import StatusBadge from '../../../shared/ui/StatusBadge';
 import { request } from '../../../shared/api/request';
 import { api, catalog } from '../paths';
 import { medicationColumns, parseMedicationCsv } from '../csvImport';
@@ -49,34 +52,49 @@ export default function MedicationImportPage({ token }) {
     }
   }
 
-  return <FormDrawer title="Importer des médicaments" closeHref={success ? catalog : closeHref}>
-    <form className="drawer-form" onSubmit={read}>
+  const complete = success !== null;
+  return <FormDrawer title="Importer des médicaments" context="Catalogue des médicaments" closeHref={complete ? catalog : closeHref}>
+    <form className="drawer-form" onSubmit={read} aria-busy={pending}>
       <div className="drawer-body">
-        {success ? <p role="status">{success} référence(s) importée(s).</p> : <>
+        {complete ? <section className="drawer-section">
+          <h3>Bilan de l’import</h3>
+          <ImportSummary items={[[ 'Références importées', success, 'good' ]]} />
+        </section> : <>
           <section className="drawer-section">
-            <h3>Fichier CSV</h3>
-            <p>Indiquez Oui ou Non dans la colonne ordonnanceRequise, puis vérifiez la prévisualisation.</p>
-            <Button href={template} download="modele-medicaments.csv">Télécharger le modèle</Button>
-            <label>Fichier à importer<input type="file" name="csv" accept=".csv,text/csv" required disabled={pending}
-              onChange={() => { setPreview(null); setRows(null); setError(''); }} /></label>
-            <Button type="submit" disabled={pending}>Prévisualiser</Button>
+            <div className="import-section-heading"><h3>Préparer le fichier</h3>
+              <Button href={template} download="modele-medicaments.csv"><Icon name="download" /> Télécharger le modèle</Button>
+            </div>
+            <p>Indiquez Oui ou Non dans la colonne « ordonnanceRequise ».</p>
+            <ImportFileField hint="Jusqu’à 500 médicaments · 1 Mo maximum" name="csv" required disabled={pending}
+              onChange={() => { setPreview(null); setRows(null); setError(''); }} />
+            <Button type="submit" variant={preview ? 'secondary' : 'primary'} disabled={pending}><Icon name="eye" /> Prévisualiser</Button>
           </section>
           {preview && <section className="drawer-section">
             <h3>Prévisualisation</h3>
-            <p role="status">{preview.length - invalid} ligne(s) valide(s), {invalid} à corriger. L’import exige des lignes toutes valides.</p>
-            <ol className="record-history">{preview.map(({ row, errors }) => {
-              const item = rows[row - 1];
-              return <li key={row}><strong>Enregistrement {row}</strong> · {item.system || 'Système manquant'} / {item.code || 'Code manquant'}
-                {errors.length ? <ul className="error">{errors.map(issue => <li key={issue}>{issue}</li>)}</ul> : <span> · Valide</span>}
-              </li>;
-            })}</ol>
+            <ImportSummary items={[[ 'Valides', preview.length - invalid, 'good' ], ['À corriger', invalid, invalid ? 'attention' : undefined]]} />
+            {invalid > 0 && <p>Corrigez les lignes signalées dans le fichier, puis prévisualisez-le à nouveau.</p>}
+            <div className="registry-table-scroll import-preview" role="region" aria-label="Lignes du fichier" tabIndex={0}>
+              <table className="registry-table registry-table-compact">
+                <thead><tr><th scope="col">Ligne</th><th scope="col">Médicament</th><th scope="col">Résultat</th></tr></thead>
+                <tbody>{preview.map(({ row, errors }) => {
+                  const item = rows[row - 1];
+                  return <tr key={row}><td>{row}</td><td><strong>{item.brandName || 'Nom manquant'}</strong>
+                    <small>{item.system || 'Système manquant'} · {item.code || 'Code manquant'}</small>
+                  </td><td><StatusBadge enabled={!errors.length} positive="Valide" negative="À corriger" />
+                    {errors.length > 0 && <ul className="import-preview-errors">{errors.map(issue => <li key={issue}>{issue}</li>)}</ul>}
+                  </td></tr>;
+                })}</tbody>
+              </table>
+            </div>
           </section>}
         </>}
       </div>
       <footer className="drawer-footer">
         {error && <p className="error" role="alert">{error}</p>}
-        <Button href={success ? catalog : closeHref}>{success ? 'Retour au catalogue' : 'Annuler'}</Button>
-        {!success && <Button variant="primary" disabled={pending || !preview || invalid > 0} onClick={save}>Importer</Button>}
+        <Button href={closeHref}>{complete ? 'Retour au catalogue' : 'Annuler'}</Button>
+        {preview && !complete && <Button variant="primary" disabled={pending || invalid > 0} onClick={save}>
+          <Icon name="upload" /> Importer les médicaments
+        </Button>}
       </footer>
     </form>
   </FormDrawer>;

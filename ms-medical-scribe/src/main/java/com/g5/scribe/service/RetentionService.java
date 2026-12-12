@@ -13,7 +13,7 @@ public class RetentionService {
  @Scheduled(fixedDelayString="${scribe.retention-check-ms:3600000}") @Transactional
  public void purgeExpired(){
   for(var candidate:jobs.expiredCandidates(Instant.now().minus(Duration.ofHours(ttl)),PageRequest.of(0,100))){
-   var job=jobs.findLocked(candidate.id).orElse(null);if(job==null)continue;
+   var job=jobs.findLocked(candidate.id).orElse(null);if(job==null||job.validatedAt!=null)continue;
    job.transcription=null;drafts.findByJobId(job.id).ifPresent(drafts::delete);
   }
  }

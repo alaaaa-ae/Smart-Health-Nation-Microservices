@@ -63,7 +63,7 @@ The gateway finds targets through Eureka, so the IPs and ports above are where e
 
 Until a service is registered, its route returns `503`.
 
-Public without a token: the `identity-token` and `identity-oauth2` routes, plus `/actuator/health` (and its probes) and `/actuator/info`. **Everything else requires a valid JWT**, including direct calls to `/fallback/**`. An authenticated request to an unrouted path returns `404`.
+Public without a token: the `identity-token` and `identity-oauth2` routes, plus `/actuator/health` (and its probes) and `/actuator/info`. Also public: the G2 citizen portal paths listed in `SecurityConfig`, and `GET /api/v1/certification/public/**` (S2's public registry of certified AI medical devices; other methods still need a token). The KPI endpoints `/api/v1/{identite,amo,fraude,certification}/stats` need scope `stats.read` (entrepot-omop's supervision collector) or role `SUPER_ADMIN`/`SUPERVISION`. **Everything else requires a valid JWT**, including direct calls to `/fallback/**`. An authenticated request to an unrouted path returns `404`.
 
 The JWKS is fetched from a **direct URL** (`IDENTITY_JWK_SET_URI`), because the JWT decoder can't resolve `lb://`. Because both `jwk-set-uri` and `issuer-uri` are set, the gateway makes no call to the identity service at startup. Keys are fetched on the first request.
 

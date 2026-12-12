@@ -8,8 +8,6 @@ import com.g3.msrecherche.dto.perimetre.Sexe;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 
@@ -45,10 +43,9 @@ class RequeteOmopBuilderTest {
     void laPeriodeInclutLeDernierJour() {
         RequeteOmop requete = builder.comptage(perimetre(Set.of(), Set.of(), Set.of()));
 
-        assertThat(requete.parametres().getValue("debut"))
-                .isEqualTo(OffsetDateTime.of(2024, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC));
-        assertThat(requete.parametres().getValue("finExclue"))
-                .isEqualTo(OffsetDateTime.of(2025, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC));
+        assertThat(requete.parametres().getValue("debut")).isEqualTo(LocalDate.of(2024, 1, 1));
+        assertThat(requete.parametres().getValue("finExclue")).isEqualTo(LocalDate.of(2025, 1, 1));
+        assertThat(requete.sql()).contains("e.visit_start_date >= :debut").doesNotContain("_datetime");
     }
 
     @Test
@@ -83,7 +80,8 @@ class RequeteOmopBuilderTest {
 
         assertThat(requete.sql())
                 .contains("SELECT t.region, t.measurement_id, t.person_id, t.measurement_source_value, "
-                        + "t.measurement_datetime, t.value_as_number, t.unit_source_value")
+                        + "t.measurement_date, t.value_as_number, t.unit_source_value")
+                .contains("WHERE t.measurement_date >= :debut AND t.measurement_date < :finExclue")
                 .contains("FROM recherche_vues.v_measurement t")
                 .contains("t.measurement_source_value IN (:codesDomaine)")
                 .contains("ORDER BY t.region, t.person_id, t.measurement_id")
@@ -117,6 +115,21 @@ class RequeteOmopBuilderTest {
     @Test
     void lesStatistiquesRegroupentParRegionSexeEtTranche() {
         assertThat(builder.statistiques(perimetre(Set.of(), Set.of(), Set.of())).sql())
-                .contains("GROUPING SETS ((), (p.region), (p.gender_concept_id), (p.tranche_age))");
+                .contains("GROUPING SETS ((), (p.region), (p.gender_concept_id), (p.tranche_age))")
+                .contains("count(DISTINCT p.person_id) AS effectif");
+    }
+
+    @Test
+    void leComptageCompteLesPatientsDistinctsToutesRegionsConfondues() {
+        assertThat(builder.comptage(perimetre(Set.of(), Set.of(), Set.of())).sql())
+                .endsWith("SELECT count(DISTINCT person_id) FROM cohorte");
+    }
+
+    @Test
+    void aucuneColonneExtraiteNeDonneLHeureExacte() {
+        for (Domaine domaine : Domaine.values()) {
+            assertThat(builder.colonnes(domaine)).noneMatch(c -> c.endsWith("_datetime"));
+        }
+        assertThat(builder.colonnes(Domaine.DRUG)).contains("drug_type_concept_id", "days_supply");
     }
 }

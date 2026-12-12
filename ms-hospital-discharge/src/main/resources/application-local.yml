@@ -23,3 +23,10 @@ logging:
 eureka:
   client:
     enabled: false
+
+# Fictional G4 data require explicit local mode; override with DISCHARGE_G4_MODE=fhir.
+discharge:
+  scribe:
+    enabled: ${DISCHARGE_SCRIBE_ENABLED:false}
+  g4:
+    mode: ${DISCHARGE_G4_MODE:mock}

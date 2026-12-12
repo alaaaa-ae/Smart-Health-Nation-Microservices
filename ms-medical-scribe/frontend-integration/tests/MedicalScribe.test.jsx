@@ -40,6 +40,23 @@ beforeEach(()=>{
 afterEach(()=>{cleanup();vi.restoreAllMocks();});
 function ready(){current={...current,status:'DRAFT_READY',draft:{...report},transcription:'Toux fictive sans diagnostic précisé.',fictitiousDataConfirmedAt:'2026-12-05T09:00:00Z'};}
 async function resume(){render(<MedicalScribe request={request}/>);await userEvent.click(await screen.findByRole('button',{name:current.validatedAt?'Ouvrir':'Reprendre'}));}
+it('opens and returns from a validated saved report in srcdoc without changing history',async()=>{
+ current={...current,status:'VALIDATED',draft:{...report},transcription:'Fictitious validated report.',validatedAt:'2026-12-05T09:10:00Z',validatedBy:ctx.doctorInpe};
+ const frame={name:JSON.stringify({patientIns:ctx.patientIns,encounterId:ctx.encounterId})};
+ Object.defineProperty(window,'frameElement',{configurable:true,value:frame});
+ const history=vi.spyOn(window.history,'replaceState');
+ render(<MedicalScribe request={request} embedded/>);
+ await userEvent.click(await screen.findByRole('button',{name:'Ouvrir'}));
+ expect(await screen.findByRole('heading',{name:'Compte rendu de consultation'})).toBeTruthy();
+ expect(screen.getAllByText(/Valid/).length).toBeGreaterThan(0);
+ expect(screen.getAllByText('Non précisé').length).toBeGreaterThan(0);
+ expect(JSON.parse(frame.name).scribeJob).toBe(current.id);
+ expect(history).not.toHaveBeenCalled();
+ await userEvent.click(screen.getByRole('button',{name:/Mes comptes rendus/}));
+ expect(await screen.findByText('Vos comptes rendus')).toBeTruthy();
+ expect(JSON.parse(frame.name).scribeJob).toBeUndefined();
+ expect(history).not.toHaveBeenCalled();
+});
 async function rewrite(){await userEvent.click(screen.getByRole('button',{name:'Reformuler tout le compte rendu'}));return screen.findByRole('dialog');}
 it('liste les documents du backend sans afficher les identifiants techniques',async()=>{render(<MedicalScribe request={request}/>);await screen.findByText('Amine fictif');expect(screen.getByText('Vos comptes rendus')).toBeTruthy();expect(document.body.textContent).not.toContain(current.id);expect(request.mock.calls.some(([url])=>url.includes('/jobs?page=0'))).toBe(true);});
 it('nouvelle consultation et double confirmation avant de demarrer',async()=>{render(<MedicalScribe request={request}/>);await screen.findByText('Amine fictif');await userEvent.click(screen.getByRole('button',{name:'Nouvelle dictée'}));expect(screen.getByLabelText('Consultation').value).toBe(ctx.encounterId);await userEvent.click(screen.getByRole('button',{name:'Commencer'}));const start=await screen.findByRole('button',{name:'Démarrer la dictée'});expect(start.disabled).toBe(false);expect(screen.queryByRole('checkbox')).toBeNull();await userEvent.click(start);await waitFor(()=>expect(recording.start).toHaveBeenCalledOnce());expect(request.mock.calls.some(([url])=>url.endsWith('/data-use'))).toBe(true);});

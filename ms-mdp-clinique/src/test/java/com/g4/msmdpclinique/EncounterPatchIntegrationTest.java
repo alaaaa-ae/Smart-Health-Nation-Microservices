@@ -65,12 +65,25 @@ class EncounterPatchIntegrationTest extends AbstractMongoIntegrationTest {
     }
 
     @Test
+    void anIdentifierSentWithTheDoctorIsIgnored() throws Exception {
+        // One that names another doctor, then one that is not even an Identifier.
+        for (String sent : List.of("{\"system\":\"urn:ma:inpe\",\"value\":\"" + OTHER_DOCTOR + "\"}", "\"n'importe quoi\"")) {
+            send("cons-001", reception(), ASSIGN.replace("\"nom\"", "\"identifier\":" + sent + ",\"nom\""))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.participant[0].individual.identifier.value").value(DOCTOR));
+            assertThat(stored("cons-001").doctor().inpe()).isEqualTo(DOCTOR);
+        }
+    }
+
+    @Test
     void receptionAssignsTheDoctorWhoCanThenFinishTheVisit() throws Exception {
         send("cons-001", reception(), ASSIGN)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.resourceType").value("Encounter"))
                 .andExpect(jsonPath("$.status").value("arrived"))
                 .andExpect(jsonPath("$.participant[0].individual.reference").value("Practitioner/" + DOCTOR))
+                .andExpect(jsonPath("$.participant[0].individual.identifier.system").value("urn:ma:inpe"))
+                .andExpect(jsonPath("$.participant[0].individual.identifier.value").value(DOCTOR))
                 .andExpect(jsonPath("$.participant[0].individual.nom").value("Benali"));
         assertThat(stored("cons-001").doctor())
                 .isEqualTo(new Consultation.Doctor(DOCTOR, "Benali", "Nadia", "Cardiologue"));

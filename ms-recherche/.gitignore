@@ -1,0 +1,4 @@
+# Journaux de plantage de la JVM
+hs_err_pid*.log
+# Fichiers d'environnement locaux (jetons, secrets) : jamais versionnés
+recherche-ui/.env*.local

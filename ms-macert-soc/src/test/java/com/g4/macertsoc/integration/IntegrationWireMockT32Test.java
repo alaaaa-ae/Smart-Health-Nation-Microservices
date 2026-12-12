@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -36,6 +37,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
@@ -281,6 +283,22 @@ class IntegrationWireMockT32Test extends BaseTestMetier {
 
             assertThat(s4.rechercherAcces("1042", debut, fin)).hasSize(5);
             distant.verify(getRequestedFor(urlPathEqualTo("/fhir/v1/mdp/AuditEvent")).withQueryParam("_page", equalTo("1")));
+        }
+
+        /** Non-régression : un lien next déjà encodé (%3A, %2B) ne doit pas être ré-encodé (%253A, %252B). */
+        @Test
+        void lienSuivantDejaEncodeNestPasDoubleEncode() {
+            String suivantEncode = "/fhir/v1/mdp/AuditEvent?_count=100&_page=1&agent=1042"
+                    + "&date=ge2026-11-28T08%3A00%3A00%2B01%3A00&date=le2026-12-03T08%3A00%3A00Z";
+            distant.stubFor(get(urlPathEqualTo("/fhir/v1/mdp/AuditEvent"))
+                    .withQueryParam("agent", equalTo("1042"))
+                    .withQueryParam("_page", absent())
+                    .willReturn(okJson(bundle(suivantEncode, 3))));
+            distant.stubFor(get(urlEqualTo(suivantEncode))
+                    .willReturn(okJson(bundle(null, 2))));
+
+            assertThat(s4.rechercherAcces("1042", debut, fin)).hasSize(5);
+            distant.verify(getRequestedFor(urlEqualTo(suivantEncode)));
         }
 
         @Test

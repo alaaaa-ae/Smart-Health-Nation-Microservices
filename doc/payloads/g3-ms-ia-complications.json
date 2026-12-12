@@ -1,0 +1,108 @@
+{
+  "service": "ms-ia-complications",
+  "groupe": "G3",
+  "port": 8008,
+  "gateway_route": "/api/v1/complications/**",
+  "openapi_docs": "/docs",
+  "endpoints": {
+    "train": {
+      "method": "POST",
+      "path": "/models/train",
+      "gateway_path": "/api/v1/complications/models/train",
+      "request_body": {
+        "cible": "cible_simulee",
+        "algorithme": "xgboost",
+        "seuil": 0.35,
+        "test_size": 0.2,
+        "random_state": 42,
+        "activer": true
+      },
+      "response_201": {
+        "statut": "trained",
+        "modele": {
+          "version": "model_v2",
+          "cible": "cible_simulee",
+          "modele": "XGBoost",
+          "seuil": 0.35,
+          "nb_colonnes_entree": 135,
+          "metriques_test": {
+            "AUC": 0.7675,
+            "AP (précision-rappel)": 0.6286,
+            "Rappel": 0.7879,
+            "Précision": 0.5532,
+            "F1": 0.65
+          },
+          "actif": true,
+          "cree_le": "2026-12-11T21:00:00+00:00"
+        }
+      }
+    },
+    "list_models": {
+      "method": "GET",
+      "path": "/models",
+      "gateway_path": "/api/v1/complications/models",
+      "response_200": {
+        "modele_actif": "model_v1",
+        "total": 1,
+        "modeles": [
+          {
+            "version": "model_v1",
+            "cible": "cible_simulee",
+            "modele": "XGBoost",
+            "seuil": 0.35,
+            "nb_colonnes_entree": 135,
+            "metriques_test": {
+              "AUC": 0.767511177347243,
+              "AP (précision-rappel)": 0.6285685333104132,
+              "Rappel": 0.7878787878787878,
+              "Précision": 0.5531914893617021,
+              "F1": 0.65
+            },
+            "actif": true,
+            "cree_le": null
+          }
+        ]
+      }
+    },
+    "predict": {
+      "method": "POST",
+      "path": "/predict",
+      "gateway_path": "/api/v1/complications/predict",
+      "roles_requis": [
+        "medecin"
+      ],
+      "request_body": {
+        "patient_id": "PAT-1042",
+        "version_modele": "model_v1",
+        "features": {
+          "age": 64,
+          "sexe_homme": 1,
+          "hba1c_derniere": 8.6,
+          "dfg_derniere": 52.0,
+          "microalbuminurie_derniere": 45.0,
+          "diabete_anciennete_ans": 11.0,
+          "atcd_hypertension": 1
+        }
+      },
+      "response_200": {
+        "patient_id": "PAT-1042",
+        "version_modele": "model_v1",
+        "cible": "cible_simulee",
+        "probabilite_complication": 0.7245,
+        "risque_eleve": true,
+        "niveau_risque": "ELEVE",
+        "seuil_decision": 0.35,
+        "facteurs_explicatifs": [
+          {
+            "variable": "hba1c_derniere",
+            "valeur": 8.6,
+            "contribution": 0.142,
+            "impact": "augmente_risque",
+            "description": "équilibre glycémique : premier facteur des complications microvasculaires"
+          }
+        ],
+        "avertissement": "Modèle entraîné sur cible_simulee (démonstration uniquement, résultat non clinique)."
+      }
+    }
+  }
+}

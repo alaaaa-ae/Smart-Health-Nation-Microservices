@@ -4,18 +4,12 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 5174,
+    port: 5175,
     strictPort: true,
     proxy: {
-      "/supervision": {
-        target: "http://localhost:8006",
-        changeOrigin: true,
-      },
-      "/quality": {
-        target: "http://localhost:8006",
-        changeOrigin: true,
-      },
-      "/stats": {
+      // Le service ms-entrepot-omop sert tous ses endpoints sous /api/v1/entrepot
+      // et la gateway ne réécrit pas les chemins : proxy sans rewrite.
+      "/api/v1/entrepot": {
         target: "http://localhost:8006",
         changeOrigin: true,
       },

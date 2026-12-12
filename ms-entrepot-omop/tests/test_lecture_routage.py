@@ -280,6 +280,79 @@ def test_reference_vers_ressource_absente_devient_anomalie():
                for a in resultat.anomalies)
 
 
+@pytest.mark.parametrize("absolue", [False, True], ids=["type-id", "urn-uuid"])
+def test_references_resolues_dans_les_deux_formats(absolue):
+    """Une même référence se résout en ``Type/id`` comme en ``urn:uuid:<id>``."""
+    def ref(type_ressource, identifiant):
+        return f"urn:uuid:{identifiant}" if absolue else f"{type_ressource}/{identifiant}"
+
+    lu = lb.lire_bundle(_bundle([
+        _patient(),
+        {"resourceType": "Organization", "id": "org-1",
+         "identifier": [{"system": "urn:ma:etablissement", "value": "CHU-RAB-01"}]},
+        {"resourceType": "Encounter", "id": "enc-1", "status": "finished",
+         "serviceProvider": {"reference": ref("Organization", "org-1")}},
+        {"resourceType": "Observation", "id": "obs-1",
+         "code": {"coding": [{"system": "http://loinc.org", "code": "8867-4"}]},
+         "encounter": {"reference": ref("Encounter", "enc-1")}},
+    ]))
+    resultat = rr.router_ressources(lu)
+    assert resultat.par_ressource[("Encounter", "enc-1")] == ("region_rabat",)
+    assert resultat.par_ressource[("Observation", "obs-1")] == ("region_rabat",)
+    assert not any(a.type_ressource in {"Encounter", "Observation"}
+                   for a in resultat.anomalies)
+
+
+def test_reference_urn_uuid_resolue_par_fullurl_quand_id_different():
+    """
+    Un vrai DPI peut numéroter ``urn:uuid:`` sur le ``fullUrl`` d'entrée, distinct
+    de ``resource.id`` : la référence se résout par ``fullUrl``, pas par ``id``.
+    """
+    lu = lb.lire_bundle({
+        "resourceType": "Bundle",
+        "type": "collection",
+        "entry": [
+            {"fullUrl": "urn:uuid:pid-a", "resource": _patient()},
+            {"fullUrl": "urn:uuid:org-fes-9", "resource": {
+                "resourceType": "Organization", "id": "org-1",
+                "identifier": [{"system": "urn:ma:etablissement", "value": "CHU-RAB-01"}]}},
+            {"fullUrl": "urn:uuid:enc-xyz", "resource": {
+                "resourceType": "Encounter", "id": "enc-1", "status": "finished",
+                "serviceProvider": {"reference": "urn:uuid:org-fes-9"}}},
+            {"fullUrl": "urn:uuid:obs-abc", "resource": {
+                "resourceType": "Observation", "id": "obs-1",
+                "code": {"coding": [{"system": "http://loinc.org", "code": "8867-4"}]},
+                "encounter": {"reference": "urn:uuid:enc-xyz"}}},
+        ],
+    })
+    resultat = rr.router_ressources(lu)
+    assert resultat.par_ressource[("Encounter", "enc-1")] == ("region_rabat",)
+    assert resultat.par_ressource[("Observation", "obs-1")] == ("region_rabat",)
+    assert not any(a.type_ressource in {"Encounter", "Observation"}
+                   for a in resultat.anomalies)
+
+
+def test_reference_type_id_non_neutralisee_par_index_fullurl():
+    """L'ajout de l'index ``fullUrl`` ne change pas la résolution ``Type/<id>``."""
+    lu = lb.lire_bundle({
+        "resourceType": "Bundle",
+        "type": "collection",
+        "entry": [
+            {"fullUrl": "urn:uuid:pid-a", "resource": _patient()},
+            # fullUrl volontairement trompeur : la référence reste relative.
+            {"fullUrl": "urn:uuid:autre-chose", "resource": {
+                "resourceType": "Organization", "id": "org-1",
+                "identifier": [{"system": "urn:ma:etablissement", "value": "CHU-RAB-01"}]}},
+            {"fullUrl": "urn:uuid:enc-xyz", "resource": {
+                "resourceType": "Encounter", "id": "enc-1", "status": "finished",
+                "serviceProvider": {"reference": "Organization/org-1"}}},
+        ],
+    })
+    resultat = rr.router_ressources(lu)
+    assert resultat.par_ressource[("Encounter", "enc-1")] == ("region_rabat",)
+    assert not any(a.type_ressource == "Encounter" for a in resultat.anomalies)
+
+
 def test_dossier_sans_region_ne_leve_pas_d_exception():
     lu = lb.lire_bundle(_bundle([_patient(), _org("HOP-INCONNU-99")]))
     resultat = rr.router_ressources(lu)

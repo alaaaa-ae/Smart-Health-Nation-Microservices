@@ -13,5 +13,13 @@ public record PharmacyEntity(
         String phone,
         boolean active,
         BigDecimal latitude,
-        BigDecimal longitude) {
+        BigDecimal longitude,
+        PharmacySector sector) {
+
+    public PharmacyEntity(String code, String name, String address, String regionCode, String provinceCode,
+                         String communeCode, String phone, boolean active, BigDecimal latitude,
+                         BigDecimal longitude) {
+        this(code, name, address, regionCode, provinceCode, communeCode, phone, active, latitude,
+                longitude, PharmacySector.PRIVATE);
+    }
 }

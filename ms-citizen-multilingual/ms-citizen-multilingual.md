@@ -118,7 +118,25 @@ Préfixe : `/api/v1/citizen`.
 
 Le portail ne décide jamais seul qu'un utilisateur est pharmacien, responsable de santé ou administrateur. Il consomme les claims et les routes déclarées par G1, puis laisse le service métier vérifier l'autorisation.
 
-### 4.1.2 Chatbot Groq + RAG
+### 4.1.2 Demande publique d'intégration d'une pharmacie privée
+
+La page Pharmacies propose un formulaire public aux pharmaciens. Le formulaire
+ne crée ni pharmacie ni compte : il envoie une demande au Citizen Layer, qui la
+valide, la conserve et la transmet ensuite à Sentinel côté serveur. La décision
+finale est prise par l'administration Sentinel.
+
+| Méthode | Chemin | Description |
+| :--- | :--- | :--- |
+| GET | `/pharmacy-integration-requests/referentials` | Régions, provinces et communes affichées dans le formulaire |
+| POST | `/pharmacy-integration-requests` | Enregistrer et transmettre une demande privée, idempotente par `externalRequestId` |
+
+Le payload comprend `applicant`, `pharmacy`, `responsiblePharmacist`,
+`documents` et `consent: true`. Le Citizen Layer appelle ensuite
+`POST /api/v1/sentinel/pharmacy-integration-requests` avec un
+`Idempotency-Key`. Le navigateur ne contacte jamais Sentinel ou G1. Voir le
+[contrat détaillé](docs/pharmacy-integration-contract.md).
+
+### 4.1.3 Chatbot Groq + RAG
 
 | Méthode | Chemin | Description |
 | :--- | :--- | :--- |

@@ -75,6 +75,8 @@ nano .env          # replace every CHANGE ME; random values: openssl rand -base6
 | `SUPERVISION_REDIRECT_URIS` | The supervision dashboard's callback on the server, or empty to skip | Creates the public login client `supervision-dashboard` (PKCE, no secret). Add its origin to the gateway's `CORS_ALLOWED_ORIGINS` too. Also set `SUPERVISION_POST_LOGOUT_REDIRECT_URIS` to its home page (`http://<host>:5175/`): the dashboard uses `/connect/logout`. |
 | `MACERT_FRONT_REDIRECT_URIS` | S3's frontend callback on the server, or empty to skip | Creates the public login client `macert-soc` (PKCE, no secret). Add its origin to the gateway's `CORS_ALLOWED_ORIGINS` too. |
 | `MDP_PORTAL_REDIRECT_URIS` | `http://172.16.1.224:5174/auth/callback`, or empty to skip | Creates the public login client `mdp-portal` (PKCE, no secret) for G4's patient portal. Origin `http://172.16.1.224:5174` must be in the gateway's `CORS_ALLOWED_ORIGINS`. |
+| `RECHERCHE_UI_REDIRECT_URIS` | `http://172.16.1.223:5177/auth/callback`, or empty to skip | Creates the public login client `recherche-ui` (PKCE, no secret) for G3's ms-recherche frontend, where the selector's Chercheur / Comité tiles go. Origin `http://172.16.1.223:5177` must be in the gateway's `CORS_ALLOWED_ORIGINS`. |
+| `G1_ADMIN_REDIRECT_URIS` | `http://172.16.1.221:5178/auth/callback`, or empty to skip | Creates the public login client `g1-admin` (PKCE, no secret, 10 min access token, 2 h session) for G1's admin-ui, where the super admin manages accounts. Also set `G1_ADMIN_POST_LOGOUT_REDIRECT_URIS=http://172.16.1.221:5178/`. Origin `http://172.16.1.221:5178` must be in the gateway's `CORS_ALLOWED_ORIGINS`. |
 | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | your admin e-mail, 12+ characters | The first administrator, created at first start only (e-mail + password login). |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS`, `OTP_MAIL_FROM` | your mail server, e.g. `smtp.gmail.com`, `587`, account, app password, `true` | Everyone except the admin logs in with a code **sent by e-mail**. Without SMTP nobody but the admin can log in. |
 | `OTP_LOG_CODES` | `false` (`true` only for a classroom demo without SMTP) | `true` writes the codes to the container log instead (`docker logs ms-identite-ins`). |
@@ -100,7 +102,7 @@ The Maven build runs inside Docker and downloads every dependency (several hundr
 
 On the first start, expect in the log:
 1. Flyway migrating `identity_db` from version 1 to 8 (empty database: tables created).
-2. `Seeded OAuth2 client 'platform-dev-client'` and `'platform-backoffice'`, plus one line for each of `entrepot-omop`, `dpi-ingest`, `ms-mdp-clinique`, `ms-macert-soc`, `ms-certification-dm-ia` and the S3 alert sources whose secret is set, and for each of `pharmacy-sentinel`, `g1-portal`, `supervision-dashboard`, `macert-soc`, `mdp-portal` whose redirect URIs are set.
+2. `Seeded OAuth2 client 'platform-dev-client'` and `'platform-backoffice'`, plus one line for each of `entrepot-omop`, `dpi-ingest`, `ms-mdp-clinique`, `ms-macert-soc`, `ms-certification-dm-ia` and the S3 alert sources whose secret is set, and for each of `pharmacy-sentinel`, `g1-portal`, `supervision-dashboard`, `macert-soc`, `mdp-portal`, `recherche-ui`, `g1-admin` whose redirect URIs are set.
 3. `Created SUPER_ADMIN account ...`.
 4. `Started MsIdentiteInsApplication`, then the Eureka registration (`DiscoveryClient_MS-IDENTITE-INS ... registration status: 204`).
 

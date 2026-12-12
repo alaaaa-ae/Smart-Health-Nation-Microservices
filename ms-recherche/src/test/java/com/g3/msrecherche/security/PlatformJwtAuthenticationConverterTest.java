@@ -30,4 +30,20 @@ class PlatformJwtAuthenticationConverterTest {
                 .contains("ROLE_COMITE_RECHERCHE", "ROLE_CHERCHEUR")
                 .doesNotContain("ROLE_INCONNU");
     }
+
+    @Test
+    void prefersUidClaimOverSubjectWhenPresent() {
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .subject("chercheur@example.ma")
+                .claim("uid", "42")
+                .claim("roles", List.of("CHERCHEUR"))
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(60))
+                .build();
+
+        var authentication = converter.convert(jwt);
+
+        assertThat(authentication.getName()).isEqualTo("42");
+    }
 }

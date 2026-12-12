@@ -19,4 +19,10 @@ export const ROLE_TO_SPACE: Record<string, AccessibleSpace> = {
     category: "Gouvernance et évaluation",
     accent: "slate",
   },
+  SUPER_ADMIN: {
+    title: "Gestion des comptes",
+    path: "/admin",
+    category: "Administration de la plateforme",
+    accent: "slate",
+  },
 };

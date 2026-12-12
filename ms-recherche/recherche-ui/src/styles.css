@@ -2793,3 +2793,13 @@ fieldset.form-field {
 .workspace--comite .content {
   width: 100%;
 }
+
+/* Limites des données de l'entrepôt (AvertissementDonnees) */
+.p3-avertissement {
+  min-height: 0;
+}
+
+.p3-avertissement ul {
+  margin: var(--space-2) 0 0;
+  padding-left: 1.1rem;
+}

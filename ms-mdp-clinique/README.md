@@ -5,7 +5,7 @@
 | Service Name | `ms-mdp-clinique` |
 | Groupe | G4 — Gouvernance IA, Cybersécurité & DPI |
 | Rôle fonctionnel | Dossier Médical Partagé / DPI centralisé basé sur l'INS (HL7 FHIR R4 / DICOM) couvrant consultations, prescriptions, biologie et consentement. |
-| IP Proxmox | `192.168.1.14` |
+| IP Proxmox | `172.16.1.224` |
 | Port | `8012` |
 | Route API Gateway | `/fhir/v1/mdp/**` |
 
@@ -15,9 +15,9 @@ Stack : Spring Boot 3.5, Java 21, MongoDB. Façade FHIR R4 sur un modèle intern
 
 | Disponible | Pas encore disponible |
 | :--- | :--- |
-| `POST /fhir/v1/mdp/Encounter` (rôle `RECEPTIONNISTE`) | Écritures et lectures par les services G5 / G2 en leur nom propre |
-| `PATCH /fhir/v1/mdp/Encounter/{id}` (association du médecin, statut et fin), `POST /fhir/v1/mdp/Observation` (médecin associé) | Connexion au portail patient (livrée par G1) |
-| `POST /fhir/v1/mdp/Composition`, `MedicationRequest`, `AllergyIntolerance` (médecin) | Affichage du consentement enregistré dans le portail |
+| `POST /fhir/v1/mdp/Encounter` (rôle `RECEPTIONNISTE`) | Connexion au portail avec G1 sur le déploiement : le client `mdp-portal` est enregistré, l'envoi du code par e-mail et l'essai restent à faire |
+| `PATCH /fhir/v1/mdp/Encounter/{id}` (association du médecin, statut et fin), `POST /fhir/v1/mdp/Observation` (médecin associé) | |
+| `POST /fhir/v1/mdp/Composition`, `MedicationRequest`, `AllergyIntolerance` (médecin) | |
 | Lectures FHIR (`GET`) et `$everything`, filtrées par rôle et par patient | |
 | Consentement recherche (`GET` / `PUT /fhir/v1/mdp/patient/{ins}/research-consent`, le patient lui-même) | |
 | Dépôt et téléchargement des fichiers attachés (MinIO), `POST DocumentReference` | |
@@ -27,10 +27,10 @@ Stack : Spring Boot 3.5, Java 21, MongoDB. Façade FHIR R4 sur un modèle intern
 | `/health`, `/metrics`, `/docs` | |
 | `GET /fhir/v1/mdp/stats` (supervision, scope `stats.read`) | |
 | Dispensations : consommation du Topic C (événement Kafka de G2), rejets sur `<topic>.dlq` | |
-| Topic B : consommation des dossiers de G5 | |
+| Topic B : dossiers de sortie de G5 (`g5.discharge.finalized`), documents de sortie ajoutés au compte rendu, ordonnance de sortie enregistrée comme prescriptions actives | |
 | Alertes vers S3 (`ms-macert-soc`) : accès anormal, accès hors établissement | |
-| Portail patient (dossier et fichiers) | |
-| Topic A : publication du dossier complet (Bundle FHIR, clé = INS) à chaque écriture sur un patient ayant consenti à la recherche | |
+| Portail patient (dossier, fichiers, consentement) avec connexion OIDC via G1 | |
+| Topic A : publication du dossier complet (Bundle FHIR, clé = INS) après chaque écriture clinique, dispensation ou sortie d'un patient ayant consenti à la recherche (pas après la création ou la modification d'une consultation) | |
 
 Le découpage par phase est dans [`implementation-plan.md`](implementation-plan.md).
 
@@ -45,6 +45,7 @@ curl http://localhost:8012/health
 
 | Adresse | Contenu |
 | :--- | :--- |
+| `http://localhost:5174` | Portail patient (voir §3) |
 | `http://localhost:8012/docs` | Interface OpenAPI (spécification : `/docs/openapi.json`) |
 | `http://localhost:8012/metrics` | Métriques Prometheus |
 | `http://localhost:8761` | Eureka local |
@@ -58,7 +59,7 @@ Arrêt, en conservant les données :
 docker compose down
 ```
 
-La pile locale ne contient ni `ms-identite-ins`, ni la gateway. Elle a son propre broker Kafka (`apache/kafka:4.4.0`, comme le compose racine, un seul nœud KRaft) ; `kafka-init` y crée le Topic A (`g4.dossier.research-consented`), le Topic C (`g2.dispensation.completed`) et son topic de rebut (`g2.dispensation.completed.dlq`), car le broker ne crée pas de topic tout seul.
+La pile locale ne contient ni `ms-identite-ins`, ni la gateway. Elle a son propre broker Kafka (`apache/kafka:4.4.0`, comme le compose racine, un seul nœud KRaft) ; `kafka-init` y crée le Topic A (`g4.dossier.research-consented`), le Topic B (`g5.discharge.finalized`), les deux topics du Topic C (`g2.dispensation.private.completed`, `g4.dispensation.public.completed`) et les topics de rebut (`.dlq`) de B et C, car le broker ne crée pas de topic tout seul.
 
 L'image `minio/minio` n'est plus téléchargeable : la pile utilise la version de Chainguard (`cgr.dev/chainguard/minio`), figée par son empreinte. La signature de l'éditeur n'a pas été vérifiée : à réserver au développement local.
 
@@ -83,6 +84,36 @@ La matrice utilise les valeurs de la claim `roles` telles que G1 les émet : `RE
 | `PATIENT` | Son propre dossier (claim `ins`, émise par `ms-identite-ins`) |
 | `PHARMACIEN` | `MedicationRequest?status=active`, `AllergyIntolerance`, `Patient` réduit |
 | `ANALYSTE_CERT` ou service `ms-macert-soc` | `AuditEvent` uniquement |
+
+### Connexion au portail patient
+
+Le portail ([`portal/`](portal/)) a deux modes, choisis à la construction (variables Vite) :
+
+| Mode | Quand | Connexion |
+| :--- | :--- | :--- |
+| OIDC (réel) | `VITE_OIDC_AUTHORITY` renseignée | Le visiteur est envoyé sur la page de G1 (CIN + code), revient sur `/auth/callback` ; jeton renouvelé automatiquement, bouton « Déconnexion » |
+| Développement | `VITE_OIDC_AUTHORITY` absente | `http://localhost:5174/consent?token=<jeton PATIENT>` (jeton de développement ci-dessus) |
+
+| Variable | Valeur par défaut |
+| :--- | :--- |
+| `VITE_OIDC_AUTHORITY` | aucune (OIDC désactivé) ; l'adresse de la gateway, `http://localhost:8080` en local |
+| `VITE_OIDC_CLIENT_ID` | `mdp-portal` |
+| `VITE_OIDC_SCOPE` | `openid profile` |
+
+G1 a enregistré `mdp-portal` comme client public (PKCE) le 10 décembre 2026, pour `http://localhost:5174` et `http://172.16.1.224:5174` : ouvrir le portail à l'une de ces adresses exactes (pas `127.0.0.1`). Pour une autre adresse, G1 doit l'ajouter, suivie de `/auth/callback` (retour) et de `/` (après déconnexion), et l'autoriser en CORS sur la gateway.
+
+Le conteneur `mdp-portal` du `docker-compose.yml` reçoit ces trois variables **à la construction de l'image** (depuis l'environnement ou `.env`). Vides par défaut : il reste en mode développement. Pour l'activer, puis reconstruire à chaque changement :
+
+```bash
+VITE_OIDC_AUTHORITY=http://localhost:8080 docker compose up -d --build mdp-portal
+```
+
+Sans Docker, depuis `portal/` :
+
+```bash
+npm install
+VITE_OIDC_AUTHORITY=http://localhost:8080 npm run dev
+```
 
 ## 4. Exemple : créer une consultation
 
@@ -267,7 +298,27 @@ curl -i "$BASE/Observation?patient=pat-001" -H "authorization: Bearer $PHARMACIE
 curl -s "$BASE/AuditEvent?agent=9&date=ge2026-01-01&date=le2030-12-31" -H "authorization: Bearer $CERT"
 ```
 
-Aucun dépôt de fichier n'existe encore dans l'API. Pour tester le téléchargement, placer à la main dans le bucket le fichier que référence la consultation de démonstration :
+Le médecin associé à la consultation envoie un fichier (`pdf`, `dicom`, `jpeg` ou `png`), puis le rattache au dossier avec un `DocumentReference` : sans lui, le fichier n'en fait pas partie.
+
+```bash
+printf '%%PDF-1.4\nCompte rendu de demonstration\n' > compte-rendu.pdf
+
+curl -i -X POST $BASE/files -H "authorization: Bearer $DOCTOR" \
+  -F "file=@compte-rendu.pdf;type=application/pdf" -F patient=pat-001 -F encounter=cons-043   # 201
+
+curl -i -X POST $BASE/DocumentReference \
+  -H "authorization: Bearer $DOCTOR" -H 'content-type: application/fhir+json' \
+  -d '{"resourceType":"DocumentReference","status":"current",
+       "type":{"coding":[{"code":"other"}]},"subject":{"reference":"Patient/pat-001"},
+       "description":"Compte rendu",
+       "content":[{"attachment":{"contentType":"application/pdf",
+         "url":"/fhir/v1/mdp/files/patient-pat-001/consult-cons-043/compte-rendu.pdf"}}],
+       "context":{"encounter":[{"reference":"Encounter/cons-043"}]}}'                        # 201
+
+curl -i $BASE/files/patient-pat-001/consult-cons-043/compte-rendu.pdf -H "authorization: Bearer $PATIENT"   # 200
+```
+
+Le fichier que référence la consultation de démonstration `cons-042` n'est pas dans le bucket. Pour le télécharger, le placer à la main :
 
 ```bash
 echo "Bilan de démonstration" | docker exec -i mdp-minio sh -c \
@@ -286,7 +337,8 @@ TOKEN=$(curl -s -X POST http://localhost:8012/dev/mint-token \
   -H 'content-type: application/json' -d '{"uid":"7","roles":["PATIENT"],"ins":"INS-0000000001"}' | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
 curl -i -X PUT http://localhost:8012/fhir/v1/mdp/patient/INS-0000000001/research-consent \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"granted":false}'
-curl -i http://localhost:8012/fhir/v1/mdp/patient/INS-0000000001/research-consent \n  -H "authorization: Bearer $TOKEN"          # valeur enregistrée, même corps que la réponse du PUT
+curl -i http://localhost:8012/fhir/v1/mdp/patient/INS-0000000001/research-consent \
+  -H "authorization: Bearer $TOKEN"          # valeur enregistrée, même corps que la réponse du PUT
 ```
 
 ### Supervision (`GET /fhir/v1/mdp/stats`)
@@ -306,9 +358,19 @@ Réponse `200` avec le scope, `403` sans le scope, `401` sans jeton. Le corps ne
 
 ## 5. Données
 
-Collections : `patients`, `consultations`, `audit_events`, plus `counters` pour la numérotation.
+Collections : `patients`, `consultations`, `audit_events`, plus trois collections techniques : `counters` (numérotation), `topic_b_events` (sorties de G5 déjà appliquées) et `macert_alerts` (alertes à envoyer à S3).
 
 Au démarrage en profil `dev`, la patiente de démonstration Salma Alaoui (`pat-001`) et sa consultation `cons-042` sont insérées. Les documents existants ne sont pas écrasés.
+
+Trois patients de test communs à la classe (`seed/mysql/01-identite-ins-demo.sql`) sont aussi insérés, avec leur identité seule : sans consultation, allergie, numéro de bénéficiaire AMO ni date d'ouverture des droits.
+
+| `id` | INS | Patient |
+|---|---|---|
+| `pat-ins-88492014` | `INS-MA-2026-88492014` | Alami Youssef |
+| `pat-ins-66310982` | `INS-MA-2026-66310982` | Tazi Karim |
+| `pat-ins-55901122` | `INS-MA-2026-55901122` | Mansouri Nadia |
+
+La quatrième, Benali Salma (`INS-MA-2026-77120345`), n'est pas dans le seed : les scripts `verify/` et `demo/` la créent (`pat-900`).
 
 La couverture AMO (`Patient.insurance`) appartient à S4 : elle n'est pas lue depuis `ms-identite-ins`, et tout dossier patient doit la contenir.
 
@@ -352,5 +414,10 @@ La liste des variables d'environnement, avec leurs valeurs par défaut, est dans
 | [`DPI_Reference.md`](DPI_Reference.md) | Modèle de données, API FHIR, matrice de permissions |
 | [`conventions.md`](conventions.md) | Règles internes (Mongo, sécurité, HTTP, Kafka, configuration) |
 | [`implementation-plan.md`](implementation-plan.md) | Phases et répartition du travail |
+| [`topic-a-fhir-bundle.md`](topic-a-fhir-bundle.md) | Contenu des messages du Topic A (pour Groupe A) |
 | [`scenarios.md`](scenarios.md) | Scénarios de bout en bout |
 | [`USI_Project_Truth.md`](USI_Project_Truth.md) | Décisions inter-groupes |
+| [`BACKLOG.md`](BACKLOG.md) | État actuel, points ouverts avec les autres groupes |
+| [`verify/README.md`](verify/README.md) | Vérifications de bout en bout en local |
+| [`demo/README.md`](demo/README.md) | Vidéos de démonstration du groupe G4 : ce qu'elles montrent et comment les relancer (en anglais) |
+| [`demo/RUNBOOK.md`](demo/RUNBOOK.md) | Déroulé clic par clic de chaque prise (en anglais) |

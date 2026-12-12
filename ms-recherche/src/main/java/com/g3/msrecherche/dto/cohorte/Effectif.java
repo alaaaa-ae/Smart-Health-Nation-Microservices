@@ -5,8 +5,5 @@ package com.g3.msrecherche.dto.cohorte;
  *
  * @param valeur région (FES…), sexe (HOMME, FEMME, AUTRE) ou tranche d'âge (40-44…)
  */
-public record Effectif(String valeur, Long effectif) {
-    public Effectif(String valeur, long effectif) {
-        this(valeur, Long.valueOf(effectif));
-    }
+public record Effectif(String valeur, long effectif) {
 }

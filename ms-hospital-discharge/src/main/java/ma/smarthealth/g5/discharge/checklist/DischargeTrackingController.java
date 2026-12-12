@@ -94,7 +94,8 @@ public class DischargeTrackingController {
             }
         } while(batch.hasNext());
         var stats=new Statistics(count(filtered,DischargeStatus.PREPARING),count(filtered,DischargeStatus.WAITING_MEDICAL_VALIDATION),
-                count(filtered,DischargeStatus.WAITING_DEPARTURE),filtered.stream().filter(Item::blocked).count(),count(filtered,DischargeStatus.COMPLETED));
+                count(filtered,DischargeStatus.WAITING_DEPARTURE),filtered.stream().filter(Item::blocked).count(),
+                count(filtered,DischargeStatus.PUBLISHED));
         var matching=filtered.stream().filter(x->status.equals("all") || (status.equals("blocked") ? x.blocked() : x.workflow().status().name().equals(status))).toList();
         long offset=(long)page*size; int start=(int)Math.min(offset,matching.size()); int end=Math.min(start+size,matching.size());
         return new Tracking(matching.subList(start,end),page,size,matching.size(),(int)((matching.size()+(long)size-1)/size),stats,unavailable);

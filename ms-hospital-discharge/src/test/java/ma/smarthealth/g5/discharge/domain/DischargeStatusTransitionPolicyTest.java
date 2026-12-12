@@ -15,8 +15,9 @@ class DischargeStatusTransitionPolicyTest {
     private static final Map<DischargeStatus, Set<DischargeStatus>> EXPECTED = Map.of(
             PREPARING, Set.of(WAITING_MEDICAL_VALIDATION, CANCELLED),
             WAITING_MEDICAL_VALIDATION, Set.of(PREPARING, WAITING_DEPARTURE, CANCELLED),
-            WAITING_DEPARTURE, Set.of(WAITING_G4_SYNC, COMPLETED),
-            WAITING_G4_SYNC, Set.of(COMPLETED),
+            WAITING_DEPARTURE, Set.of(WAITING_PUBLICATION),
+            WAITING_PUBLICATION, Set.of(PUBLISHED),
+            PUBLISHED, Set.of(), WAITING_G4_SYNC, Set.of(WAITING_PUBLICATION, PUBLISHED),
             COMPLETED, Set.of(), CANCELLED, Set.of());
 
     @Test
@@ -47,7 +48,8 @@ class DischargeStatusTransitionPolicyTest {
                 .isInstanceOf(InvalidDischargeTransitionException.class).hasMessageContaining("null").hasMessageContaining(status.name());
         assertThatThrownBy(() -> DischargeStatusTransitionPolicy.requireAllowed(status, null))
                 .isInstanceOf(InvalidDischargeTransitionException.class).hasMessageContaining(status.name()).hasMessageContaining("null");
-        assertThat(DischargeStatusTransitionPolicy.isTerminal(status)).isEqualTo(status == COMPLETED || status == CANCELLED);
+        assertThat(DischargeStatusTransitionPolicy.isTerminal(status))
+                .isEqualTo(status == PUBLISHED || status == COMPLETED || status == CANCELLED);
     }
 
     @Test

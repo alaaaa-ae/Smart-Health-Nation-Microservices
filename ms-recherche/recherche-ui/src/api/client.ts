@@ -1,4 +1,5 @@
 import { getToken } from "../auth/token";
+import { getValidAccessToken } from "../auth/oidc";
 
 const BASE_URL = `${import.meta.env.VITE_API_BASE_URL ?? ""}/api/v1/recherche`;
 
@@ -13,7 +14,8 @@ export class ApiError extends Error {
 
 /** Appel HTTP vers ms-recherche avec le jeton Bearer. */
 export async function apiFetchResponse(path: string, init: RequestInit = {}): Promise<Response> {
-  const token = getToken();
+  // Jeton G1 rafraîchi avant expiration ; à défaut (mode dev), le jeton de dev.
+  const token = (await getValidAccessToken()) ?? getToken();
   const response = await fetch(`${BASE_URL}${path}`, {
     ...init,
     headers: {

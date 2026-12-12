@@ -14,6 +14,9 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 
@@ -45,6 +48,11 @@ public class DischargeStep {
 
     @Column(name = "completed_by", length = 100)
     private String completedBy;
+
+    /** Durable G5 document or decision JSON; the migration adds this column to the existing step table. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "document_content", columnDefinition = "json")
+    private JsonNode documentContent;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
@@ -97,6 +105,12 @@ public class DischargeStep {
 
     public void setCompletedBy(String completedBy) {
         this.completedBy = completedBy;
+    }
+
+    public JsonNode getDocumentContent() { return documentContent == null ? null : documentContent.deepCopy(); }
+
+    public void setDocumentContent(JsonNode documentContent) {
+        this.documentContent = documentContent == null ? null : documentContent.deepCopy();
     }
 
     public Instant getUpdatedAt() {

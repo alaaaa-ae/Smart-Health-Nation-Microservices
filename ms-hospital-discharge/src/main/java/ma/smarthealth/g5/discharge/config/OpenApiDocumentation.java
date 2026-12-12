@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class OpenApiDocumentation {
     private static final Map<String, String> OPERATIONS = Map.ofEntries(
+        Map.entry("GET /api/v1/discharge/stats", "Exposer les statistiques agrégées de G5 au Hub"),
         Map.entry("POST /api/v1/discharge", "Créer un workflow pour un séjour éligible"),
         Map.entry("GET /api/v1/discharge/{id}", "Consulter un dossier et ses étapes"),
         Map.entry("GET /api/v1/discharge/{id}/context", "Consulter le contexte patient et séjour via le DPI"),
@@ -36,13 +37,17 @@ public class OpenApiDocumentation {
         Map.entry("PUT /api/v1/discharge/{id}/instructions", "Enregistrer les consignes et le suivi"),
         Map.entry("POST /api/v1/discharge/{id}/instructions/complete", "Terminer les consignes"),
         Map.entry("POST /api/v1/discharge/{id}/validate", "Valider médicalement la sortie"),
+        Map.entry("GET /api/v1/discharge/{id}/decision/draft", "Consulter le brouillon des informations médicales complémentaires"),
+        Map.entry("PUT /api/v1/discharge/{id}/decision/draft", "Enregistrer le brouillon des informations médicales complémentaires"),
         Map.entry("GET /api/v1/discharge/{id}/decision", "Consulter la décision médicale"),
+        Map.entry("POST /api/v1/discharge/{id}/final-bundle", "Préparer et conserver le Bundle FHIR final après le départ"),
+        Map.entry("GET /api/v1/discharge/{id}/final-bundle", "Relire le Bundle FHIR final préparé"),
         Map.entry("GET /api/reception/patients/{ins}", "Rechercher un patient dans l'établissement actif"),
         Map.entry("GET /api/reception/patients/{ins}/encounters", "Lister les séjours dans l'établissement actif"),
         Map.entry("POST /api/reception/encounters", "Créer un séjour via l'adaptateur DPI"),
         Map.entry("GET /api/reception/discharges", "Lister les sorties de l'établissement actif"),
         Map.entry("GET /api/reception/discharges/{id}", "Consulter le dossier administratif"),
-        Map.entry("POST /api/reception/discharges/{id}/confirm-departure", "Confirmer le départ ou reprendre la synchronisation DPI"),
+        Map.entry("POST /api/reception/discharges/{id}/confirm-departure", "Confirmer le départ dans G5 après validation médicale et facturation"),
         Map.entry("GET /api/reception/invoices", "Lister les factures de l'établissement actif"),
         Map.entry("GET /api/reception/invoices/{invoiceId}", "Consulter une facture"),
         Map.entry("GET /api/reception/invoices/{invoiceId}/pdf", "Télécharger une facture PDF"),
@@ -64,17 +69,20 @@ public class OpenApiDocumentation {
                 String key = method.name() + " " + path;
                 String summary = OPERATIONS.get(key);
                 if (summary == null) return;
+                boolean stats = path.equals("/api/v1/discharge/stats");
                 boolean doctor = path.startsWith("/api/v1/discharge");
                 op.setSummary(summary);
-                op.setTags(java.util.List.of(doctor ? "P3 — Médecin" : "P4 — Réception"));
+                op.setTags(java.util.List.of(stats ? "Supervision — Hub" : doctor ? "P3 — Médecin" : "P4 — Réception"));
                 op.setSecurity(java.util.List.of(new SecurityRequirement().addList("g1Bearer")));
                 String description = doctor
                     ? "Rôle MEDECIN ; établissement actif et INPE du dossier doivent correspondre au JWT. "
                     : "Rôle RECEPTIONNISTE ; accès limité à l'établissement actif du JWT. ";
+                if (stats) description = "Jeton de service émis par G1, scope stats.read obligatoire ; renvoie uniquement des agrégats et aucune donnée patient. Les éléments non calculables de manière fiable sont omis. ";
                 if (path.equals("/api/v1/discharge/my/tracking")) description += "Dates de création UTC inclusives, tri createdAt/id ; recherche nom et service dépend du DPI. Les statistiques précèdent le filtre de statut. ";
                 if (path.contains("/report") || path.contains("/prescription") || path.contains("/instructions") || path.endsWith("/validate") || path.endsWith("/decision"))
                     description += "Stockage documentaire et validation uniquement en profil local ; aucune publication G4 réelle n'est annoncée. ";
-                if (path.endsWith("/confirm-departure")) description += "La réponse indique si la clôture G4 est confirmée : sinon WAITING_G4_SYNC, avec départ local conservé. ";
+                if (path.endsWith("/confirm-departure")) description += "Exige une validation médicale et une facture générée valide. Le départ, sa date et son auteur sont enregistrés dans G5 ; le statut passe à WAITING_PUBLICATION. La reprise outbox publie le Bundle et PUBLISHED signifie uniquement que Kafka a acquitté sa diffusion, sans confirmer un enregistrement dans le DPI G4. ";
+                if (path.endsWith("/final-bundle")) description += "Réservé au médecin du dossier après DEPARTURE_CONFIRMED_G5, validation médicale et facture. Lit le Patient/Encounter et le Bundle $everything G4 sans écriture, compose et conserve le Bundle dans G5 puis crée une intention outbox. PREPARED signifie préparé localement ; PUBLISHED est défini uniquement après ack broker et ne prouve pas un traitement ou enregistrement G4. ";
                 if (path.endsWith("/invoice")) description += "Facturation de démonstration ; le statut facture GENERATED est distinct du statut workflow CREATED. ";
                 op.setDescription(description + "Les erreurs dépendent de l'opération et du profil ; voir API_REFERENCE.md.");
                 var responses = op.getResponses();
@@ -87,6 +95,12 @@ public class OpenApiDocumentation {
                     responses.addApiResponse("409", new ApiResponse().description("Conflit d'état, dossier existant ou modification verrouillée."));
                 if (path.endsWith("/confirm-departure") || key.equals("POST /api/reception/discharges/{id}/invoice") || key.equals("POST /api/v1/discharge"))
                     responses.addApiResponse("422", new ApiResponse().description("Conditions métier ou statut non satisfaits."));
+                if (path.endsWith("/final-bundle")) {
+                    responses.addApiResponse("409", new ApiResponse().description("Le départ n'est pas confirmé ou le dossier ne remplit pas les prérequis."));
+                    responses.addApiResponse("422", new ApiResponse().description("Dossier G4 ou documents cliniques incomplets."));
+                    responses.addApiResponse("502", new ApiResponse().description("Réponse G4 invalide."));
+                    responses.addApiResponse("503", new ApiResponse().description("G4 indisponible."));
+                }
                 if (document || path.endsWith("/validate") || path.endsWith("/decision") || path.endsWith("/context") || path.endsWith("/my/tracking") || path.contains("/patients/") || key.equals("POST /api/v1/discharge"))
                     responses.addApiResponse("503", new ApiResponse().description("DPI ou stockage nécessaire indisponible ; la disponibilité dépend du profil."));
                 if (key.equals("POST /api/reception/encounters")) responses.addApiResponse("501", new ApiResponse().description("Création du séjour non confirmée sur l'adaptateur HTTP G4."));

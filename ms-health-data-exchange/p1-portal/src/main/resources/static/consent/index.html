@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'">
+  <title>Décision de partage de documents</title>
+  <link rel="stylesheet" href="/consent/consent.css">
+  <script src="/consent/consent.js" defer></script>
+</head>
+<body>
+  <main class="panel">
+    <p class="eyebrow">SMART HEALTH DATA EXCHANGE</p>
+    <h1>Demande de partage de documents</h1>
+    <p id="message" role="status">Vérification de l’invitation…</p>
+    <section id="details" class="details" hidden>
+      <dl>
+        <dt>Médecin demandeur (INPE)</dt><dd id="doctor"></dd>
+        <dt>Établissement demandeur</dt><dd id="target"></dd>
+        <dt>Établissement source</dt><dd id="source"></dd>
+        <dt>Documents demandés</dt><dd id="category"></dd>
+        <dt>Motif</dt><dd id="reason"></dd>
+        <dt>Invitation valable jusqu’au</dt><dd id="expires"></dd>
+      </dl>
+      <p class="notice">L’ouverture de cette page ne donne pas accès à vos documents. Votre décision est explicite et ne peut pas être modifiée avec ce lien.</p>
+      <div class="actions">
+        <button id="accept" type="button">Accepter le partage</button>
+        <button id="refuse" class="secondary" type="button">Refuser</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

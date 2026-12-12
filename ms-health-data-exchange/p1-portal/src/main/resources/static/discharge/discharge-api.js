@@ -13,6 +13,7 @@
     const prescriptions = new Map();
     const instructions = new Map();
     const decisions = new Map();
+    const decisionDrafts = new Map();
     const labels = { REPORT:"Compte rendu de sortie", PRESCRIPTION:"Ordonnance de sortie", INSTRUCTIONS:"Consignes de sortie", MEDICAL_DECISION:"Décision médicale" };
     const simulatedChecklist = row => {
       const prerequisites=row.steps.map(s=>{const satisfied=s.status==="COMPLETED" || (s.stepType==="PRESCRIPTION" && s.status==="NOT_APPLICABLE");const draftExists=s.stepType==="REPORT"?reports.has(String(row.workflow.id)):s.stepType==="PRESCRIPTION"?prescriptions.has(String(row.workflow.id)):s.stepType==="INSTRUCTIONS"?instructions.has(String(row.workflow.id)):false;return {stepType:s.stepType,label:labels[s.stepType],stepStatus:s.status,result:satisfied?"SATISFIED":"PENDING",satisfied,editable:true,draftExists};});
@@ -59,6 +60,8 @@
       async completeInstructions(id) { const old=await this.getInstructions(id), c=old.content; if(!c.generalRecommendations?.trim() || !c.warningSigns?.trim() || !c.complicationAction?.trim() || c.followUpRequired == null || (c.followUpRequired && (!c.followUpDepartment?.trim() || (!c.followUpDate && !c.followUpInstructions?.trim()))) || (!c.followUpRequired && !c.noFollowUpJustification?.trim())) throw new Error("Renseignez les champs obligatoires."); const row=await this.getDischargeById(id); row.steps.find(s=>s.stepType === "INSTRUCTIONS").status="COMPLETED"; const next={...old,completed:true}; instructions.set(String(id),next); return next; },
       async validateDischarge(id,confirmed,observations) { const row=await this.getDischargeById(id), check=simulatedChecklist(row); if(!confirmed || !check.readyForMedicalDecision) throw new Error("Confirmation ou prérequis manquants."); const date=new Date().toISOString(); row.workflow.status="WAITING_DEPARTURE";row.workflow.medicalValidatedAt=date;row.steps.find(s=>s.stepType==="MEDICAL_DECISION").status="COMPLETED"; const result={dischargeId:id,status:row.workflow.status,progressPercentage:100,medicalValidatedAt:date,completedBy:"DOC-LOCAL-001",localSimulation:true,publishedToG4:false,observations};decisions.set(String(id),result); for(const m of [reports,prescriptions,instructions]) {const d=m.get(String(id)); if(d)m.set(String(id),{...d,editable:false});}return result; },
       async getDecision(id) { const result=decisions.get(String(id));if(!result)throw new Error("Décision indisponible.");return result; },
+      async getDecisionDraft(id) { return decisionDrafts.get(String(id)) || {dischargeId:id,observations:"",updatedBy:null,updatedAt:null}; },
+      async saveDecisionDraft(id,observations) { const row=await this.getDischargeById(id);if(!["PREPARING","WAITING_MEDICAL_VALIDATION"].includes(row.workflow.status))throw new Error("Le dossier ne peut plus être modifié.");const draft={dischargeId:id,observations,updatedBy:"DOC-LOCAL-001",updatedAt:new Date().toISOString()};decisionDrafts.set(String(id),draft);return draft; },
       async createDischarge(encounterId) {
         if (rows.some(row => row.workflow.encounterId === encounterId)) throw new Error("ALREADY_EXISTS");
         if (encounterId !== "ENC-001") throw new Error("NOT_FOUND");
@@ -81,6 +84,8 @@
       getChecklist(id) { return request(`/discharge/${encodeURIComponent(id)}/checklist`); },
       validateDischarge(id, confirmed, observations) { return request(`/discharge/${encodeURIComponent(id)}/validate`, { method:"POST", body:JSON.stringify({confirmed,observations}) }); },
       getDecision(id) { return request(`/discharge/${encodeURIComponent(id)}/decision`); },
+      getDecisionDraft(id) { return request(`/discharge/${encodeURIComponent(id)}/decision/draft`); },
+      saveDecisionDraft(id, observations) { return request(`/discharge/${encodeURIComponent(id)}/decision/draft`, { method:"PUT", body:JSON.stringify({observations}) }); },
       getReport(id) { return request(`/discharge/${encodeURIComponent(id)}/report`); },
       saveReport(id, content) { return request(`/discharge/${encodeURIComponent(id)}/report`, { method: "PUT", body: JSON.stringify(content) }); },
       completeReport(id) { return request(`/discharge/${encodeURIComponent(id)}/report/complete`, { method: "POST" }); },
@@ -91,7 +96,7 @@
       getInstructions(id) { return request(`/discharge/${encodeURIComponent(id)}/instructions`); },
       saveInstructions(id, content) { return request(`/discharge/${encodeURIComponent(id)}/instructions`, { method: "PUT", body: JSON.stringify(content) }); },
       completeInstructions(id) { return request(`/discharge/${encodeURIComponent(id)}/instructions/complete`, { method: "POST" }); },
-      createDischarge(encounterId) { return request("/discharge", { method: "POST", body: JSON.stringify({ encounterId }) }); }
+      createDischarge(encounterId, patientIns) { return request("/discharge", { method: "POST", body: JSON.stringify({ encounterId, patientIns }) }); }
     };
   }
   root.G5DischargeApi = { createApi, createDemoApi, demoUser: Object.freeze({ displayName: "Dr Youssef Amrani", role: "MEDECIN" }) };

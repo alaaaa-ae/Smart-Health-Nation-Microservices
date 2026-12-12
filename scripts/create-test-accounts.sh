@@ -27,7 +27,11 @@ CLIENT_ID="${DEV_BACKOFFICE_CLIENT_ID:-$(env_value DEV_BACKOFFICE_CLIENT_ID)}"; 
 SECRET="${DEV_BACKOFFICE_CLIENT_SECRET:-$(env_value DEV_BACKOFFICE_CLIENT_SECRET)}"
 [ -n "$SECRET" ] || { echo "DEV_BACKOFFICE_CLIENT_SECRET not found (ms-identite-ins/.env or environment)" >&2; exit 1; }
 
-TOKEN_JSON="$(curl -s -u "$CLIENT_ID:$SECRET" -d grant_type=client_credentials -d scope=comptes.gestion "$BASE/oauth2/token")"
+# client_secret_basic: id and secret are URL-decoded by the server (RFC 6749 2.3.1), so encode them
+# first, or a "+" in the secret becomes a space and the token request fails with invalid_client.
+urlencode() { local s="$1" out="" c i; for ((i = 0; i < ${#s}; i++)); do c="${s:i:1}"
+  case "$c" in [a-zA-Z0-9.~_-]) out+="$c" ;; *) printf -v c '%%%02X' "'$c"; out+="$c" ;; esac; done; printf '%s' "$out"; }
+TOKEN_JSON="$(curl -s -u "$(urlencode "$CLIENT_ID"):$(urlencode "$SECRET")" -d grant_type=client_credentials -d scope=comptes.gestion "$BASE/oauth2/token")"
 TOKEN="$(printf '%s' "$TOKEN_JSON" | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')"
 [ -n "$TOKEN" ] || { echo "Could not get a back-office token from $BASE/oauth2/token: $TOKEN_JSON" >&2; exit 1; }
 

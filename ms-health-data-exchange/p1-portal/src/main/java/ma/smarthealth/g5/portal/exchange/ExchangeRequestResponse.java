@@ -13,12 +13,15 @@ public record ExchangeRequestResponse(
         String targetHospitalId,
         String documentCategory,
         String reason,
+        ExchangeRequestMode requestMode,
+        String emailDeliveryStatus,
+        Instant authorizationExpiresAt,
         ExchangeRequestStatus status,
         Instant createdAt,
         Instant updatedAt) {
 
     public static ExchangeRequestResponse from(ExchangeRequest request) {
-        return from(request, null, null, null);
+        return from(request, null, null, request.documentCategory());
     }
 
     public static ExchangeRequestResponse from(
@@ -32,8 +35,11 @@ public record ExchangeRequestResponse(
                 request.requestingDoctorInpe(),
                 request.sourceHospitalId(),
                 request.targetHospitalId(),
-                documentCategory,
+                documentCategory == null ? request.documentCategory() : documentCategory,
                 request.reason(),
+                request.requestMode(),
+                request.emailDeliveryStatus(),
+                request.authorizationExpiresAt(),
                 request.status(),
                 request.createdAt(),
                 request.updatedAt());

@@ -28,6 +28,7 @@ const elements = {
   logoutButton: document.querySelector("#logout-button"),
   loginError: document.querySelector("#login-error"),
   authModeBanner: document.querySelector("#auth-mode-banner"),
+  localDemoBanner: document.querySelector("#local-demo-banner"),
   userName: document.querySelector("#user-name"),
   userRole: document.querySelector("#user-role"),
   hospitalSelect: document.querySelector("#hospital-select"),
@@ -214,8 +215,10 @@ async function initialize() {
     state.oidcConfig = config;
     if (config.mockLoginEnabled) {
       document.querySelector("#g1-hospital-login").classList.add("hidden");
-      elements.authModeBanner.textContent =
-        "Mode local de démonstration : identités et dossiers fictifs, aucune connexion G1 réelle.";
+      document.querySelector('#demo-account option[value="receptionist-demo"]')?.remove();
+      elements.authModeBanner.textContent = config.g4Mode === "MOCK"
+        ? "Bac à sable G5 autonome : comptes et DPI simulés avec des données fictives. Aucun appel à G1 ou G4."
+        : "Mode local de démonstration : identités fictives, sans connexion G1 réelle.";
     } else {
       elements.authModeBanner.textContent =
         "Connexion sécurisée par G1 (CIN et code à usage unique).";
@@ -366,11 +369,38 @@ function showWorkspace() {
   if (!state.user) return;
   elements.loginView.classList.add("hidden");
   elements.workspaceView.classList.remove("hidden");
+  const standaloneDemo = state.authMode === "MOCK" && state.g4Mode === "MOCK";
+  if (elements.localDemoBanner) {
+    elements.localDemoBanner.classList.toggle("hidden", !standaloneDemo);
+    if (standaloneDemo) {
+      elements.localDemoBanner.textContent =
+        "BAC À SABLE G5 — Identité et DPI simulés, données entièrement fictives, aucune connexion à G1/G4. "
+        + "Les courriels de consentement sont envoyés par SMTP à Mailpit.";
+    }
+  }
+  if (standaloneDemo) {
+    document.querySelector("#open-discharge")?.classList.add("hidden");
+    document.querySelector("#nav-scribe")?.classList.add("hidden");
+    document.querySelectorAll("[data-workspace-nav^='rec-']").forEach(button => button.classList.add("hidden"));
+  }
+  const workspaceDescription = document.querySelector(".workspace-heading .muted");
+  if (workspaceDescription) {
+    workspaceDescription.textContent = standaloneDemo
+      ? "Données fictives du bac à sable local. Aucune donnée réelle ni aucun service d’un autre groupe ne sont utilisés."
+      : "Recherchez un patient à partir de son INS. L’accès clinique est contrôlé par le DPI.";
+  }
+  const searchSourceDescription = document.querySelector("#search-source-description");
+  if (searchSourceDescription) {
+    searchSourceDescription.textContent = standaloneDemo
+      ? "Recherche dans le DPI fictif local (aucun appel G4)."
+      : "La recherche est transmise au DPI G4.";
+  }
   document.querySelector("#professional-sidebar")?.classList.remove("hidden");
   document.querySelector(".app-shell")?.classList.add("professional");
   elements.sessionActions.classList.remove("hidden");
   elements.userName.textContent = state.user.displayName;
-  const permittedRoles = state.user.roles.filter(role => ["MEDECIN", "RECEPTIONNISTE"].includes(role));
+  const permittedRoles = state.user.roles.filter(role => ["MEDECIN", "RECEPTIONNISTE"].includes(role)
+    && !(state.authMode === "MOCK" && state.g4Mode === "MOCK" && role === "RECEPTIONNISTE"));
   const roleSelect = document.querySelector("#g5-role-select");
   roleSelect.replaceChildren(...permittedRoles.map(role => {
     const option = document.createElement("option"); option.value = role;
@@ -403,16 +433,17 @@ function showWorkspace() {
 
   document.querySelector("#nav-patients")?.classList.toggle("hidden", !isDoctor);
   elements.openExchangeList.classList.toggle("hidden", !isDoctor);
-  document.querySelector("#open-discharge")?.classList.toggle("hidden", !isDoctor);
+  document.querySelector("#open-discharge")?.classList.toggle("hidden", !isDoctor || standaloneDemo);
+  document.querySelector("#nav-scribe")?.classList.toggle("hidden", standaloneDemo);
   document.querySelector(".sidebar-context")?.classList.toggle("hidden", !isDoctor);
   document.querySelector(".workspace-heading")?.classList.toggle("hidden", !isDoctor);
   elements.searchForm.classList.toggle("hidden", !isDoctor);
 
   document.querySelectorAll("[data-workspace-nav^='rec-']").forEach(btn => {
-    btn.classList.toggle("hidden", !isReception);
+    btn.classList.toggle("hidden", !isReception || standaloneDemo);
   });
   const receptionView = document.querySelector("#reception-view");
-  if (receptionView) receptionView.classList.toggle("hidden", !isReception);
+  if (receptionView) receptionView.classList.toggle("hidden", !isReception || standaloneDemo);
 
   if (!isReception) window.G5Reception?.close();
 
@@ -769,6 +800,15 @@ async function openEncounter(encounterId) {
           <section class="info-card"><h3>Documents et résultats</h3>${renderItems([...detail.diagnosticReports, ...detail.documents], "Aucun document ou résultat retourné.")}</section>
         </div>
       </article>`;
+    if (encounter.status === "in-progress" && encounter.hospitalId === state.activeHospitalId && state.user?.roles?.includes("MEDECIN")) {
+      elements.encounterView.querySelector(".encounter-toolbar").append(
+        window.G5Discharge.createPrepareButton(encounterId, {
+          user: state.user, patientIns: state.patient.patientIns,
+          hospitalId: state.activeHospitalId, hospitalName: hospitalNames[state.activeHospitalId] || state.activeHospitalId,
+          request, logout, openPatients: () => elements.encounterView.classList.remove("hidden"),
+          openExchange: openExchangeList
+        }));
+    }
     document.querySelector("#back-to-record").addEventListener("click", () => {
       elements.encounterView.classList.add("hidden");
       state.selectedEncounterId = state.summary.activeEncounter?.encounterId || null;
@@ -782,7 +822,7 @@ async function openEncounter(encounterId) {
 
 function statusLabel(status) {
   return ({
-    PENDING: "En traitement",
+    PENDING: "En attente",
     AWAITING_AUTHORIZATION: "En attente d’autorisation",
     AUTHORIZED: "Autorisé",
     REJECTED: "Refusé",
@@ -908,6 +948,12 @@ async function openExchangeForm() {
           ${state.exchangeOptions.documentCategories.map(category =>
             `<option value="${escapeHtml(category)}">${escapeHtml(category.replaceAll("_", " ").toLowerCase())}</option>`).join("")}
         </select></div>
+        <div class="wide"><label for="exchange-mode">Type de demande</label><select id="exchange-mode" name="requestMode" class="field">
+          <option value="NORMAL">Partage normal — consentement du patient par e-mail</option>
+          <option value="EMERGENCY">Accès exceptionnel d’urgence — motif obligatoire</option>
+        </select><small class="muted">${state.g4Mode === "MOCK"
+          ? "Simulation locale : règles d’autorisation fictives, aucune autorisation G4 réelle."
+          : "L’urgence reste soumise au mécanisme break-glass compatible confirmé par G4."}</small></div>
         <div class="wide"><label for="exchange-encounter">Consultation ou séjour lié (facultatif)</label>
           <select id="exchange-encounter" name="encounterId" class="field"><option value="">Aucun</option>
             ${state.encounters.map(item => `<option value="${escapeHtml(item.encounterId)}">${escapeHtml(item.type)} · ${escapeHtml(formatDate(item.start))}</option>`).join("")}
@@ -917,7 +963,9 @@ async function openExchangeForm() {
         <section class="info-card wide"><h3>Résumé avant soumission</h3><p id="exchange-summary"></p></section>
         <div class="wide"><button class="button button-primary" type="submit">Soumettre la demande</button></div>
       </form>
-      <div class="notice">En mode démo, les décisions et documents sont fictifs. En mode réel, la demande reste en attente tant que le fournisseur d’autorisation n’est pas branché.</div>`;
+      <div class="notice">${state.g4Mode === "MOCK"
+        ? "Mode bac à sable : le partage normal reste bloqué jusqu’au consentement explicite. Le DPI simulé contrôle le périmètre et l’expiration; ceci ne valide pas une intégration G4 réelle."
+        : "Le partage normal reste bloqué jusqu’à une décision explicite du patient. L’autorisation G5 ne contourne jamais les droits G4."}</div>`;
     elements.exchangeView.querySelector("[data-exchange-back]").addEventListener("click", () => {
       elements.exchangeView.classList.add("hidden");
       elements.patientView.classList.remove("hidden");
@@ -926,6 +974,27 @@ async function openExchangeForm() {
     form.addEventListener("submit", submitExchangeRequest);
     form.addEventListener("input", updateExchangeSummary);
     form.addEventListener("change", updateExchangeSummary);
+    const requestMode = form.querySelector("#exchange-mode");
+    const encounterSelect = form.querySelector("#exchange-encounter");
+    const encounterLabel = form.querySelector('label[for="exchange-encounter"]');
+    requestMode.options[1].disabled = !state.exchangeOptions.emergencyAccessAvailable;
+    const updateEncounterRequirement = () => {
+      const emergency = requestMode.value === "EMERGENCY";
+      encounterSelect.required = emergency;
+      encounterLabel.textContent = emergency
+        ? "Consultation ou séjour actif lié (obligatoire en urgence)"
+        : "Consultation ou séjour lié (facultatif)";
+      for (const option of encounterSelect.options) {
+        const encounter = state.encounters.find(item => item.encounterId === option.value);
+        option.disabled = emergency && !!encounter && (encounter.status || "").toLowerCase() !== "in-progress";
+      }
+      if (encounterSelect.selectedOptions[0]?.disabled) encounterSelect.value = "";
+    };
+    requestMode.addEventListener("change", updateEncounterRequirement);
+    updateEncounterRequirement();
+    if (!state.exchangeOptions.emergencyAccessAvailable) {
+      requestMode.options[1].textContent = "Accès d’urgence indisponible — contrat G4 non confirmé";
+    }
     updateExchangeSummary();
   } catch (error) {
     elements.exchangeView.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
@@ -946,6 +1015,7 @@ function updateExchangeSummary() {
     `Demandeur : ${hospitalNames[state.activeHospitalId] || state.activeHospitalId}`,
     `Source : ${hospitalNames[sourceHospitalId] || sourceHospitalId}`,
     `Document : ${category}`,
+    `Type de demande : ${values.get("requestMode") === "EMERGENCY" ? "Urgence" : "Normale avec consentement patient"}`,
     `Rencontre : ${encounter ? `${encounter.type} · ${formatDate(encounter.start)}` : "Aucune"}`,
     `Justification : ${values.get("reason") || "À renseigner"}`
   ].join("\n");
@@ -960,10 +1030,13 @@ async function submitExchangeRequest(event) {
     encounterId: form.get("encounterId") || null,
     sourceHospitalId: form.get("sourceHospitalId"),
     documentCategory: form.get("documentCategory"),
-    reason: String(form.get("reason")).trim()
+    reason: String(form.get("reason")).trim(),
+    requestMode: form.get("requestMode")
   };
   try {
-    const created = await request("/exchange/requests", {
+    const route = payload.requestMode === "EMERGENCY"
+      ? "/exchange/requests/emergency" : "/exchange/requests";
+    const created = await request(route, {
       method: "POST",
       body: JSON.stringify(payload)
     });
@@ -991,8 +1064,7 @@ async function openExchangeDetail(requestId, categoryOverride = null) {
     }
     let documents = [];
     let documentError = "";
-    if (["AUTHORIZED", "COMPLETED"].includes(item.status)
-        || (state.g4Mode === "FHIR" && item.status === "AWAITING_AUTHORIZATION")) {
+    if (["AUTHORIZED", "COMPLETED"].includes(item.status)) {
       try {
         if (category) {
           documents = await request(`/exchange/requests/${encodeURIComponent(requestId)}/documents?documentCategory=${encodeURIComponent(category)}`);
@@ -1013,6 +1085,9 @@ async function openExchangeDetail(requestId, categoryOverride = null) {
           Établissement demandeur · ${escapeHtml(hospitalNames[item.targetHospitalId] || item.targetHospitalId)}<br>
           Établissement source · ${escapeHtml(hospitalNames[item.sourceHospitalId] || item.sourceHospitalId)}<br>
           Document · ${escapeHtml(category || "À sélectionner")}<br>
+          Mode · ${escapeHtml(item.requestMode || "NORMAL")}<br>
+          E-mail patient · ${escapeHtml(item.emailDeliveryStatus || "Non requis")}<br>
+          Autorisation valable jusqu’au · ${escapeHtml(formatDate(item.authorizationExpiresAt))}<br>
           Créée · ${escapeHtml(formatDate(item.createdAt))}<br>
           Statut · ${escapeHtml(statusLabel(item.status))}</p></section>
         <section class="info-card"><h3>Justification médicale</h3><p>${escapeHtml(item.reason)}</p></section>
@@ -1020,8 +1095,7 @@ async function openExchangeDetail(requestId, categoryOverride = null) {
       <h3 class="section-heading" style="margin-top:20px">Historique</h3>
       ${events.map(entry => `<div class="exchange-event"><strong>${escapeHtml(entry.eventType.replaceAll("_", " "))}</strong>
         <small>${escapeHtml(formatDate(entry.createdAt))} · ${escapeHtml(entry.details || "")}</small></div>`).join("")}
-      ${!category && (["AUTHORIZED", "COMPLETED"].includes(item.status)
-          || (state.g4Mode === "FHIR" && item.status === "AWAITING_AUTHORIZATION")) ? `
+      ${!category && ["AUTHORIZED", "COMPLETED"].includes(item.status) ? `
         <form id="exchange-category-form" class="exchange-form">
           <div><label for="exchange-read-category">Type de document</label>
             <select id="exchange-read-category" class="field" required>
@@ -1030,7 +1104,12 @@ async function openExchangeDetail(requestId, categoryOverride = null) {
             </select></div>
           <div><button class="button button-primary" type="submit">Rechercher les documents</button></div>
         </form>` : ""}
-      <h3 class="section-heading" style="margin-top:20px">${item.status === "AWAITING_AUTHORIZATION" ? "Documents disponibles (validation G4 à l’ouverture)" : "Document autorisé"}</h3>
+      ${item.requestMode === "NORMAL" && item.status === "PENDING" && item.emailDeliveryStatus === "SENT" ? `
+        <div class="notice">Invitation envoyée : la demande reste bloquée jusqu’à la décision explicite du patient.</div>` : ""}
+      ${item.requestMode === "NORMAL" && item.status === "PENDING" && item.emailDeliveryStatus !== "SENT" ? `
+        <div class="notice">Aucune invitation active n’a été transmise. Vérifiez la source de contact autorisée et la configuration SMTP.</div>
+        <button id="retry-consent-email" class="button button-primary" type="button">Réessayer l’envoi</button>` : ""}
+      <h3 class="section-heading" style="margin-top:20px">Documents dans le périmètre autorisé</h3>
       ${documents.length ? documents.map(doc => `<div class="exchange-document">
         <strong>${escapeHtml(doc.category)} · ${escapeHtml(doc.description)}</strong>
         <small>${escapeHtml(hospitalNames[doc.sourceHospitalId] || doc.sourceHospitalId)} · ${escapeHtml(formatDate(doc.issuedAt))}</small>
@@ -1038,6 +1117,17 @@ async function openExchangeDetail(requestId, categoryOverride = null) {
       </div>`).join("") : `<div class="empty-state">${escapeHtml(documentError || "Aucun document disponible pour cette demande ou l’autorisation n’est pas accordée.")}</div>`}
       <div id="exchange-document-content" class="exchange-document-content hidden"></div>`;
     elements.exchangeView.querySelector("[data-exchange-back]").addEventListener("click", openExchangeList);
+    const retryEmail = elements.exchangeView.querySelector("#retry-consent-email");
+    if (retryEmail) retryEmail.addEventListener("click", async () => {
+      retryEmail.disabled = true;
+      try {
+        await request(`/exchange/requests/${encodeURIComponent(requestId)}/consent-email/retry`, {method: "POST"});
+        await openExchangeDetail(requestId, category);
+      } catch (error) {
+        retryEmail.disabled = false;
+        showNotice(error.message, true);
+      }
+    });
     const categoryForm = elements.exchangeView.querySelector("#exchange-category-form");
     if (categoryForm) {
       categoryForm.addEventListener("submit", event => {

@@ -1,0 +1,4 @@
+# Sorties d'extraction : jamais versionnées.
+*.csv
+output/
+__pycache__/

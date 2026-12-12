@@ -11,6 +11,7 @@ public record ShortageReportEntity(
         String medicationCode,
         ShortageAvailability availability,
         ShortageStatus status,
+        ShortageSource source,
         String reporterUid,
         Instant reportedAt,
         String resolvedByUid,

@@ -89,7 +89,7 @@ public class DischargeInstructionsService {
         try {
             transactions.executeWithoutResult(tx -> {
                 var w=locked(id,user); var s=step(id);
-                store.putInstructions(id,new ReportDraftStore.InstructionsDraft(input,Instant.now()));
+                store.putInstructions(id,new ReportDraftStore.InstructionsDraft(input,Instant.now(),user.userId()));
                 if(s.getStatus()==DischargeStepStatus.COMPLETED && (before.isEmpty() || !before.get().content().equals(input))) {
                     s.setStatus(DischargeStepStatus.PENDING); s.setCompletedAt(null); s.setCompletedBy(null); steps.save(s); event(w,"INSTRUCTIONS_REOPENED",user.userId());
                 }

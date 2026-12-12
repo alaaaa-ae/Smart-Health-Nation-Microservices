@@ -31,6 +31,7 @@ public class EncounterMapper {
     private static final Pattern ORGANIZATION = Pattern.compile("Organization/([A-Za-z0-9.-]{1,64})");
     private static final Pattern PRACTITIONER = Pattern.compile("Practitioner/(INPE\\d{9})");
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9.-]{1,64}");
+    private static final String INPE_SYSTEM = "urn:ma:inpe";
 
     /** For audit entries: a caller-supplied id is only recorded when it is shaped like a FHIR id. */
     public static String idOrNull(String value) {
@@ -47,7 +48,10 @@ public class EncounterMapper {
                 "Organization/{id}");
     }
 
-    /** The read projection, also returned as the PATCH response. Participant carries the stored doctor name. */
+    /**
+     * The read projection, also returned as the PATCH response. Participant carries the stored doctor: the INPE
+     * both in {@code reference} and in {@code identifier}, and the name.
+     */
     public FhirEncounter toFhir(Consultation consultation) {
         if (consultation == null) {
             throw new IllegalArgumentException("consultation ne peut pas être null");
@@ -65,7 +69,8 @@ public class EncounterMapper {
         List<FhirEncounter.Participant> participants =
                 doctor != null && doctor.inpe() != null
                         ? List.of(new FhirEncounter.Participant(new FhirEncounter.Individual(
-                                "Practitioner/" + doctor.inpe(), doctor.nom(), doctor.prenom(), doctor.specialite())))
+                                "Practitioner/" + doctor.inpe(), new FhirEncounter.Identifier(INPE_SYSTEM, doctor.inpe()),
+                                doctor.nom(), doctor.prenom(), doctor.specialite())))
                         : null;
         FhirEncounter.Period period = (consultation.startDate() == null && consultation.endDate() == null)
                 ? null

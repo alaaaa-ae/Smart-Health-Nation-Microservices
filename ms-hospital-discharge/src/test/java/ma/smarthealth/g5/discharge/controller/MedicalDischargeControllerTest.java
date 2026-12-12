@@ -6,6 +6,7 @@ import ma.smarthealth.g5.discharge.dto.request.CreateDischargeRequest;
 import ma.smarthealth.g5.discharge.domain.DischargeStatus;
 import ma.smarthealth.g5.discharge.exception.*;
 import ma.smarthealth.g5.discharge.service.MedicalDischargeService;
+import ma.smarthealth.g5.discharge.service.DischargeFinalBundleService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -22,7 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class MedicalDischargeControllerTest {
     final MedicalDischargeService service = mock(MedicalDischargeService.class);
-    final MockMvc mvc = MockMvcBuilders.standaloneSetup(new MedicalDischargeController(service))
+    final DischargeFinalBundleService bundles = mock(DischargeFinalBundleService.class);
+    final MockMvc mvc = MockMvcBuilders.standaloneSetup(new MedicalDischargeController(service, bundles))
             .setControllerAdvice(new GlobalExceptionHandler()).build();
     final String path = "/api/v1/discharge";
 

@@ -1,4 +1,15 @@
 spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.block.ms: 3000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000
   application:
     name: ms-pharmacy-sentinel
   jpa:
@@ -13,8 +24,8 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: ${IDENTITY_ISSUER:http://localhost:8001}
-          jwk-set-uri: ${IDENTITY_JWK_SET_URI:http://localhost:8001/oauth2/jwks}
+          issuer-uri: ${IDENTITY_ISSUER:http://localhost:8080}
+          jwk-set-uri: ${IDENTITY_JWK_SET_URI:http://localhost:8080/oauth2/jwks}
           audiences: ${JWT_AUDIENCE:platform-api}
 pharmacy:
   assignment:
@@ -26,10 +37,18 @@ pharmacy:
     simulation:
       ammps-outcome: ${PHARMACOVIGILANCE_AMMPS_SIMULATION_OUTCOME:ACCEPTED}
       capm-outcome: ${PHARMACOVIGILANCE_CAPM_SIMULATION_OUTCOME:ACCEPTED}
+  surveillance:
+    # Nightly detection of sanitary signals (Africa/Casablanca time)
+    cron: ${PHARMACY_SURVEILLANCE_CRON:0 30 2 * * *}
+    spike-z-threshold: ${PHARMACY_SURVEILLANCE_SPIKE_Z:3.0}
+    spike-min-ratio: ${PHARMACY_SURVEILLANCE_SPIKE_RATIO:1.5}
+    history-weeks: 8
+    min-history-weeks: 4
+    shortage-cluster-min-offices: ${PHARMACY_SURVEILLANCE_SHORTAGE_MIN_OFFICES:5}
+    participation-threshold-percent: 50
   dispensation:
-    identity-url: ${PHARMACY_IDENTITY_URL:http://localhost:8001}
+    identity-url: ${PHARMACY_IDENTITY_URL:http://localhost:8080}
     dpi-url: ${PHARMACY_DPI_URL:http://localhost:8012}
-    billing-url: ${PHARMACY_BILLING_URL:http://localhost:8002}
 
 server:
   port: ${SERVER_PORT:8004}

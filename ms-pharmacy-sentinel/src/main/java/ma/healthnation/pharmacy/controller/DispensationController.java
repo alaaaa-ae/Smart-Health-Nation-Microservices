@@ -3,6 +3,7 @@ package ma.healthnation.pharmacy.controller;
 import ma.healthnation.pharmacy.service.DispensationService;
 
 import java.util.UUID;
+import java.util.List;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -41,6 +42,13 @@ class DispensationController {
     Status confirm(@AuthenticationPrincipal Jwt jwt,
                       @RequestHeader(name = PharmacyActorContextResolver.OFFICE_HEADER, required = false) String office, @Valid @RequestBody Confirm request) {
         return service.confirm(jwt, office, request);
+    }
+
+    @GetMapping("/{contextId}/prescriptions")
+    List<Prescription> prescriptions(@AuthenticationPrincipal Jwt jwt,
+                     @RequestHeader(name = PharmacyActorContextResolver.OFFICE_HEADER, required = false) String office,
+                     @PathVariable UUID contextId) {
+        return service.prescriptions(jwt, office, contextId);
     }
 
     @GetMapping("/{id}")

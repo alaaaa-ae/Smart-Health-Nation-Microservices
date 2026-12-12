@@ -1,0 +1,14 @@
+{
+  "id": "pat-ins-66310982",
+  "ins": "INS-MA-2026-66310982",
+  "cin": "EF345678",
+  "active": true,
+  "nom": "Tazi",
+  "prenom": "Karim",
+  "gender": "M",
+  "birthDate": "1975-01-15",
+  "insurance": {"organisme": "CNSS", "statut": "actif", "ald": {"actif": false}},
+  "allergies": [],
+  "conditions": [],
+  "research_consent": {"granted": true, "updated_at": "2026-12-11T00:00:00Z", "updated_by": "patient"}
+}

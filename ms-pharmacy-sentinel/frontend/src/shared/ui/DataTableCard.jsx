@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import Icon from './Icon';
 import Button from './Button';
 import Pagination from './Pagination';
@@ -89,15 +89,16 @@ export function optionsFrom(rows, field) {
 }
 
 export default function DataTableCard({ title, note, toolbar, loading, error, empty, pagination, children }) {
-  return <section className="registry-section">
-    <div className="registry-section-title"><h2>{title}</h2>{note && <span>{note}</span>}</div>
+  const heading = useId();
+  return <section className="registry-section" aria-labelledby={heading}>
+    <div className="registry-section-title"><h2 id={heading}>{title}</h2>{note && <span>{note}</span>}</div>
     <div className="registry-card">
       {toolbar}
       {loading ? <div className="registry-skeleton" role="status"><span className="visually-hidden">Chargement…</span>
         {Array.from({ length: 5 }, (_, index) => <div aria-hidden="true" key={index} />)}
       </div> : error ? <p className="feedback error" role="alert">{error}</p>
-        : empty ? <p className="feedback">{empty}</p> : <div className="registry-table-scroll">{children}</div>}
-      {!loading && !error && <Pagination {...pagination} />}
+        : empty ? <p className="feedback">{empty}</p> : <div className="registry-table-scroll" role="region" aria-labelledby={heading} tabIndex={0}>{children}</div>}
+      {pagination && !loading && !error && <Pagination {...pagination} />}
     </div>
   </section>;
 }

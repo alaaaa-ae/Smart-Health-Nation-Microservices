@@ -89,8 +89,9 @@
           </div>
         </div>
 
+        <div id="local-demo-banner" class="mode-banner hidden" role="status"></div>
         <form id="search-form" class="search-panel">
-          <div class="search-copy"><span class="search-icon">⌕</span><div><strong>Rechercher un patient</strong><small>La recherche est transmise au DPI G4.</small></div></div>
+          <div class="search-copy"><span class="search-icon">⌕</span><div><strong>Rechercher un patient</strong><small id="search-source-description">La recherche est transmise au DPI G4.</small></div></div>
           <label class="sr-only" for="ins-input">Identifiant national de santé</label>
           <input id="ins-input" class="field search-input" name="ins" autocomplete="off" placeholder="Saisir l’INS du patient" minlength="3" maxlength="64" required>
           <button class="button button-primary" type="submit">Rechercher <span>→</span></button>

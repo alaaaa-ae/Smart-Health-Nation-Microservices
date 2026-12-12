@@ -34,7 +34,7 @@ You do not need any key from G1 to validate tokens: your JWT library downloads t
 | `ms-macert-soc` | `comptes.lecture` | G4 S3 | **Read** professional accounts (`GET /api/v1/ins/comptes/**`, no patients, no super admins); call S1, S2, S4 |
 | `ms-certification-dm-ia` | *(none)* | G4 S2 | Send committee decisions to S3 (S3 checks `sub`) |
 | `ms-identite-ins`, `ms-ia-fraude` | *(none)* | G1 | Send security alerts to S3 |
-| `ms-pharmacy-sentinel` | `comptes.lecture comptes.pharmaciens.creation` (ask for both) | G2 | **Read** accounts; **create** a pharmacist account for a **new** CIN (`POST /api/v1/ins/comptes/pharmaciens`; an existing CIN: 409 `CIN_DEJA_UTILISE`); check a CIN first with `GET /api/v1/ins/comptes/pharmaciens/verification-cin?cin=…`; without `scope`: send security alerts to S3 |
+| `ms-pharmacy-sentinel` | `comptes.lecture comptes.pharmaciens.creation comptes.pharmaciens.association` (ask for all three) | G2 | **Read** accounts; **create** a pharmacist account (`POST /api/v1/ins/comptes/pharmaciens`); with `comptes.pharmaciens.association` the same POST adds the PHARMACIEN role to an existing account (same e-mail; refused for SUPER_ADMIN, inactive accounts, other e-mail, role already held), otherwise an existing CIN gets 409 `CIN_DEJA_UTILISE`; check a CIN first with `GET /api/v1/ins/comptes/pharmaciens/verification-cin?cin=…`; without `scope`: send security alerts to S3 |
 | `ms-citizen-multilingual` | *(none)* | G2 | Send security alerts to S3 |
 | `ms-health-data-exchange` | *(none)* | G5 | Send security alerts to S3 |
 
@@ -47,7 +47,7 @@ curl -s -u ms-macert-soc:$SECRET -d grant_type=client_credentials -d scope=compt
      http://<gateway>:8080/oauth2/token
 # several scopes: space-separated (here %20)
 curl -s -u ms-pharmacy-sentinel:$SECRET -d grant_type=client_credentials \
-     -d scope=comptes.lecture%20comptes.pharmaciens.creation http://<gateway>:8080/oauth2/token
+     -d scope=comptes.lecture%20comptes.pharmaciens.creation%20comptes.pharmaciens.association http://<gateway>:8080/oauth2/token
 # without a scope
 curl -s -u ms-certification-dm-ia:$SECRET -d grant_type=client_credentials \
      http://<gateway>:8080/oauth2/token

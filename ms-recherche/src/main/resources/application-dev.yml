@@ -1,7 +1,7 @@
 # Développement local uniquement (SPRING_PROFILES_ACTIVE=dev).
 eureka:
   client:
-    enabled: ${EUREKA_ENABLED:false}
+    enabled: ${RECHERCHE_EUREKA_ENABLED:false}
 
 # Clé symétrique HS256 pour les tokens de dev (SecurityConfig.jwtDecoder).
 # Doit faire au moins 32 caractères.

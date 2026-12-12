@@ -1,0 +1,79 @@
+# G1 frontends (shared deployment plan): G1's LXC 172.16.1.221 on node pve-g1.
+#   space-selector-ui :5174   g1-portal-ui :5173   admin-ui :5178
+# Same LXC: deploy-compose.g1-backends.yml (ms-facturation-amo, ms-ia-fraude). The control plane
+# (registry, gateway, identity, Kafka) is deploy-compose.control.yml.
+#
+#   docker compose -f deploy-compose.g1-frontends.yml up -d --build
+#
+# No .env per frontend: the VITE_* values below are build args, baked into the JavaScript at build time
+# (after changing one, rebuild: up -d --build). They default to the shared deployment plan; override
+# G1_HOST, GATEWAY_URL or a partner URL in the shell or in the root .env (template: deploy-g1.env.example,
+# never the root .env.example).
+
+name: g1
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+
+  # Space selector: login (client g1-portal), then one tile per space the user's roles open.
+  space-selector-ui:
+    build:
+      context: ./space-selector-ui
+      args:
+        VITE_GATEWAY_URL: ${GATEWAY_URL:-http://172.16.1.242:8080}
+        VITE_OIDC_CLIENT_ID: g1-portal
+        VITE_G1_PORTAL_URL: http://${G1_HOST:-172.16.1.221}:5173
+        # Other groups' frontends, shown as plain links (no token passed). Empty = plan address.
+        VITE_PHARMACY_SENTINEL_URL: ${PHARMACY_SENTINEL_URL:-}
+        VITE_SUPERVISION_URL: ${SUPERVISION_URL:-}
+        VITE_MACERT_SOC_URL: ${MACERT_SOC_URL:-}
+        VITE_MDP_PORTAL_URL: ${MDP_PORTAL_URL:-}
+        VITE_G5_PORTAL_URL: ${G5_PORTAL_URL:-}
+        # G3 recherche-ui: where the Chercheur / Comité tiles go (plain links). Empty = plan address.
+        VITE_RECHERCHE_UI_URL: ${RECHERCHE_UI_URL:-}
+        # G1 admin-ui: where the SUPER_ADMIN "Gestion des comptes" tile goes (plain link).
+        VITE_G1_ADMIN_URL: http://${G1_HOST:-172.16.1.221}:5178
+    image: smart-health/space-selector-ui:${IMAGE_TAG:-latest}
+    container_name: space-selector-ui
+    restart: unless-stopped
+    ports:
+      # http://172.16.1.221:5174/auth/callback is registered for g1-portal (G1_PORTAL_REDIRECT_URIS).
+      - "5174:80"
+    logging: *logging
+
+  # Inspecteur AMO portal, opened from the selector's tile (it receives the session from it).
+  g1-portal-ui:
+    build:
+      context: ./g1-portal-ui
+      args:
+        VITE_SPACE_SELECTOR_URL: http://${G1_HOST:-172.16.1.221}:5174
+    image: smart-health/g1-portal-ui:${IMAGE_TAG:-latest}
+    container_name: g1-portal-ui
+    restart: unless-stopped
+    environment:
+      # nginx forwards /api/ here.
+      GATEWAY_URL: ${GATEWAY_URL:-http://172.16.1.242:8080}
+    ports:
+      - "5173:80"
+    logging: *logging
+
+  # Account management for the SUPER_ADMIN (own login client g1-admin), opened from the selector's tile.
+  admin-ui:
+    build:
+      context: ./admin-ui
+      args:
+        VITE_GATEWAY_URL: ${GATEWAY_URL:-http://172.16.1.242:8080}
+        VITE_OIDC_CLIENT_ID: g1-admin
+        VITE_SPACE_SELECTOR_URL: http://${G1_HOST:-172.16.1.221}:5174
+    image: smart-health/admin-ui:${IMAGE_TAG:-latest}
+    container_name: admin-ui
+    restart: unless-stopped
+    ports:
+      # http://172.16.1.221:5178/auth/callback is registered for g1-admin (G1_ADMIN_REDIRECT_URIS).
+      - "5178:80"
+    logging: *logging

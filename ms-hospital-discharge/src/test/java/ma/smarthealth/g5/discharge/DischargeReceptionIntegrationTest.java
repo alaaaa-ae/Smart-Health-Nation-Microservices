@@ -100,13 +100,17 @@ class DischargeReceptionIntegrationTest {
         // Confirm departure
         mockMvc.perform(post("/api/reception/discharges/{id}/confirm-departure", waiting.getId()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("COMPLETED"))
-            .andExpect(jsonPath("$.g4SyncConfirmed").value(true));
+            .andExpect(jsonPath("$.status").value("WAITING_PUBLICATION"))
+            .andExpect(jsonPath("$.publicationAcknowledged").value(false))
+            .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("ne confirme aucun enregistrement dans le DPI G4")))
+            .andExpect(jsonPath("$.departureConfirmedAt").isNotEmpty())
+            .andExpect(jsonPath("$.confirmedBy").value("REC-LOCAL-001"));
 
-        // Double confirmation must be rejected
+        // Retrying returns the original G5 confirmation without creating a second event or calling G4.
         mockMvc.perform(post("/api/reception/discharges/{id}/confirm-departure", waiting.getId()))
-            .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("ALREADY_COMPLETED"));
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("WAITING_PUBLICATION"))
+            .andExpect(jsonPath("$.publicationAcknowledged").value(false));
     }
 
     @Test

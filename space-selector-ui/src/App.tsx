@@ -11,6 +11,7 @@ import {
   startLogin,
 } from "./auth/oidc";
 import { ROLE_TO_SPACE } from "./auth/roleSpaces";
+import { getPartnerSpaces, type PartnerSpace } from "./auth/partnerSpaces";
 import {
   getRecentActivities,
   MOCK_WORKSPACE_CONTENT,
@@ -32,8 +33,8 @@ type UserProfile = {
 type PageState =
   | { status: "loading" }
   | { status: "error"; message?: string }
-  | { status: "unauthorized"; profile: UserProfile }
-  | { status: "ready"; spaces: AccessibleSpace[]; profile: UserProfile };
+  | { status: "unauthorized"; profile: UserProfile; partners: PartnerSpace[] }
+  | { status: "ready"; spaces: AccessibleSpace[]; profile: UserProfile; partners: PartnerSpace[] };
 
 function getAccessibleSpaces(roles: string[]): AccessibleSpace[] {
   const spacesByPath = new Map<string, AccessibleSpace>();
@@ -63,9 +64,10 @@ function stateFromToken(token: string): PageState {
             : null,
     };
     const spaces = getAccessibleSpaces(roles);
+    const partners = getPartnerSpaces(roles);
     return spaces.length > 0
-      ? { status: "ready", spaces, profile }
-      : { status: "unauthorized", profile };
+      ? { status: "ready", spaces, profile, partners }
+      : { status: "unauthorized", profile, partners };
   } catch {
     return { status: "error" };
   }
@@ -73,6 +75,15 @@ function stateFromToken(token: string): PageState {
 
 /** Back from the login page (/auth/callback): exchange the code; otherwise reuse (or refresh) the session. */
 async function resolveSession(): Promise<PageState> {
+  // "/?logout=1": another G1 app (admin-ui) was logged out in this tab; end this app's session too,
+  // so the selector does not keep showing the previous user. Plain "/" is unchanged.
+  if (location.pathname === "/" && new URLSearchParams(location.search).get("logout") === "1") {
+    history.replaceState(null, "", "/");
+    if (getToken()) {
+      await logout(); // leaves the page, back here logged out
+      return { status: "loading" };
+    }
+  }
   if (location.pathname === CALLBACK_PATH) {
     try {
       await completeLogin(location.search);
@@ -147,6 +158,15 @@ function getGreeting(name: string | null, salutation: string | null): string {
 }
 
 function SpaceIcon({ path }: { path: string }) {
+  if (path === "/admin") {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6z" />
+        <circle cx="12" cy="10" r="2.5" />
+        <path d="M8 16.5a4.5 4.5 0 0 1 8 0" />
+      </svg>
+    );
+  }
   return path === "/chercheur" ? (
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M9 3h4m-2 0v5l5 5a4 4 0 0 1-3 7H7a3 3 0 0 1-2-5l5-5V8" />
@@ -160,7 +180,36 @@ function SpaceIcon({ path }: { path: string }) {
   );
 }
 
+/**
+ * Where the Chercheur / Comité spaces live: G3's recherche-ui. Reached by a plain link (no token
+ * passed): recherche-ui logs in with its own client, and the open identity session spares the code.
+ */
+function rechercheUiUrl(): string {
+  const fallback = import.meta.env.DEV ? `${location.protocol}//${location.hostname}:5177` : "http://172.16.1.223:5177";
+  try {
+    const url = new URL(import.meta.env.VITE_RECHERCHE_UI_URL?.trim() || fallback);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** G1 admin-ui (account management, SUPER_ADMIN). Plain link: it logs in with its own client (g1-admin). */
+function g1AdminUrl(): string {
+  const fallback = import.meta.env.DEV ? `${location.protocol}//${location.hostname}:5178` : "http://172.16.1.221:5178";
+  try {
+    const url = new URL(import.meta.env.VITE_G1_ADMIN_URL?.trim() || fallback);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const SHORTCUTS: Record<string, string> = { "/chercheur": "1", "/comite": "2", "/inspecteur-amo": "3", "/admin": "4" };
+
 function destinationEspace(path: string) {
+  if (path === "/chercheur" || path === "/comite") return new URL(path, rechercheUiUrl());
+  if (path === "/admin") return new URL("/", g1AdminUrl());
   return path === "/inspecteur-amo"
     ? new URL(path, import.meta.env.VITE_G1_PORTAL_URL ||
         (import.meta.env.DEV ? `${location.protocol}//${location.hostname}:5173` : location.origin))
@@ -174,14 +223,66 @@ function ouvrirInspecteur(destination: URL) {
   }
   const portail = window.open(destination.href, "_blank");
   if (!portail) return;
-  const recevoir = (event: MessageEvent) => {
+  // The portal asks for the session when it opens, then again before its access token expires (or on
+  // a 401): it never holds a refresh token. Each answer is a valid token, renewed here first if needed.
+  // Only for the window opened above, on its origin, while it is open.
+  const recevoir = async (event: MessageEvent) => {
     if (event.source !== portail || event.origin !== destination.origin || event.data !== "amo:session-demandee") return;
-    const jeton = getToken();
-    if (jeton) portail.postMessage({ type: "amo:session", jeton }, destination.origin);
-    window.removeEventListener("message", recevoir);
+    const jeton = (await getValidAccessToken()) ?? (USE_MOCK_TOKEN ? getToken() : null);
+    if (portail.closed) return;
+    portail.postMessage(jeton ? { type: "amo:session", jeton } : { type: "amo:session-absente" }, destination.origin);
   };
   window.addEventListener("message", recevoir);
-  window.setTimeout(() => window.removeEventListener("message", recevoir), 15000);
+  // "Se déconnecter" in that portal tab: log out here (this tab holds the id_token), which ends the
+  // user's sessions on every frontend. Only from the window opened above, on its origin.
+  const deconnexion = (event: MessageEvent) => {
+    if (event.source !== portail || event.origin !== destination.origin || event.data !== "amo:deconnexion") return;
+    window.removeEventListener("message", deconnexion);
+    void logout();
+  };
+  window.addEventListener("message", deconnexion);
+  const nettoyage = window.setInterval(() => {
+    if (!portail.closed) return;
+    window.removeEventListener("message", recevoir);
+    window.removeEventListener("message", deconnexion);
+    window.clearInterval(nettoyage);
+  }, 30_000);
+}
+
+/**
+ * Other groups' frontends: plain links, nothing else. No token, no postMessage, no opener
+ * (rel="noopener noreferrer"): each frontend logs in on its own with its own client.
+ */
+function PartnerSpaces({ partners }: { partners: PartnerSpace[] }) {
+  return (
+    <section className="partner-section" aria-labelledby="partner-heading">
+      <h2 id="partner-heading" className="partner-heading">
+        Vos autres plateformes
+      </h2>
+      <p className="partner-intro">
+        Ces services sont gérés par les autres équipes de la plateforme et s’ouvrent dans un nouvel onglet.
+      </p>
+      <div className="space-grid partner-grid">
+        {partners.map((partner) => (
+          <a
+            className="space-card space-card-slate partner-card"
+            key={partner.url}
+            href={partner.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <p className="space-category">{partner.category}</p>
+            <h3 className="space-title">{partner.title}</h3>
+            <p className="space-description">{partner.description}</p>
+            <span className="space-action">
+              Ouvrir
+              <span aria-hidden="true">↗</span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 export default function App() {
@@ -290,7 +391,9 @@ export default function App() {
           ? "/chercheur"
           : event.key === "2"
             ? "/comite"
-            : event.key === "3" ? "/inspecteur-amo" : null;
+            : event.key === "3"
+              ? "/inspecteur-amo"
+              : event.key === "4" ? "/admin" : null;
       const destination = accessibleSpaces.find(
         (space) => space.path === targetPath,
       );
@@ -298,7 +401,7 @@ export default function App() {
         event.preventDefault();
         rememberSpace(destination.path);
         if (destination.path === "/inspecteur-amo") ouvrirInspecteur(destinationEspace(destination.path));
-        else window.location.assign(destination.path);
+        else window.location.assign(destinationEspace(destination.path).href);
       }
     }
 
@@ -561,11 +664,15 @@ export default function App() {
           </div>
         )}
 
-        {pageState.status === "unauthorized" && (
+        {pageState.status === "unauthorized" && pageState.partners.length === 0 && (
           <div className="notice notice-empty" role="status">
             <h2>Accès non autorisé</h2>
             <p>Aucun espace n’est associé à votre compte.</p>
           </div>
+        )}
+
+        {pageState.status === "unauthorized" && pageState.partners.length > 0 && (
+          <PartnerSpaces partners={pageState.partners} />
         )}
 
         {pageState.status === "ready" && (
@@ -577,7 +684,7 @@ export default function App() {
                   metrics: [],
                 };
                 const isLastUsed = lastUsedPath === space.path;
-                const shortcut = space.path === "/chercheur" ? "1" : space.path === "/comite" ? "2" : "3";
+                const shortcut = SHORTCUTS[space.path] ?? "3";
                 const destination = destinationEspace(space.path);
 
                 return (
@@ -640,6 +747,7 @@ export default function App() {
               })}
             </div>
 
+            {recentActivities.length > 0 && (
             <section
               className="recent-section"
               aria-labelledby="recent-heading"
@@ -670,7 +778,7 @@ export default function App() {
                     <li key={`${activity.path}-${activity.title}`}>
                       <a
                         className={`recent-item recent-item-${activitySpace.accent}`}
-                        href={activity.path}
+                        href={destinationEspace(activity.path).href}
                         onClick={() => rememberSpace(activity.path)}
                       >
                         <span className="recent-item-icon" aria-hidden="true">
@@ -698,6 +806,11 @@ export default function App() {
                 })}
               </ul>
             </section>
+            )}
+
+            {pageState.partners.length > 0 && (
+              <PartnerSpaces partners={pageState.partners} />
+            )}
           </>
         )}
       </section>

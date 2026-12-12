@@ -44,6 +44,10 @@ public final class FhirTypes {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Attachment(String contentType, String url, String title) {
+    public record Attachment(String contentType, String url, String title, String data) {
+        /** What S4 emits points at the file by URL; inline base64 {@code data} only comes in (Topic B). */
+        public Attachment(String contentType, String url, String title) {
+            this(contentType, url, title, null);
+        }
     }
 }

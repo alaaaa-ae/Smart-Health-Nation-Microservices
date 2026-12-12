@@ -57,13 +57,18 @@ public class AuthorizationServerConfig {
     SecurityFilterChain authorizationServerSecurityFilterChain(HttpSecurity http, JWKSource<SecurityContext> jwkSource,
                                                                OAuth2TokenCustomizer<JwtEncodingContext> accessTokenCustomizer,
                                                                RegisteredClientRepository registeredClients,
-                                                               AuthorizationServerSettings settings) throws Exception {
+                                                               AuthorizationServerSettings settings,
+                                                               JdbcTemplate jdbcTemplate) throws Exception {
         OAuth2AuthorizationServerConfigurer authorizationServer = OAuth2AuthorizationServerConfigurer.authorizationServer();
 
         http
                 .securityMatcher(authorizationServer.getEndpointsMatcher())
                 .with(authorizationServer, server -> server
-                        .oidc(Customizer.withDefaults())
+                        // logout from one frontend ends the user's sessions on all of them, see SingleLogoutHandler
+                        .oidc(oidc -> oidc.logoutEndpoint(logout -> {
+                            SingleLogoutHandler singleLogout = new SingleLogoutHandler(jdbcTemplate, registeredClients);
+                            logout.logoutResponseHandler(singleLogout).errorResponseHandler(singleLogout);
+                        }))
                         // refresh tokens for public clients too (browser frontends), see RotatingRefreshTokenGenerator
                         .tokenGenerator(tokenGenerator(jwkSource, accessTokenCustomizer))
                         // public clients (client_id only) on refresh_token and revocation requests

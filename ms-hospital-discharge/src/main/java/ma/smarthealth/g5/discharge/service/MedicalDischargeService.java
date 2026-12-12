@@ -94,7 +94,9 @@ public class MedicalDischargeService {
         var user = users.requireDoctor();
         G4DpiClient client = clients.getIfAvailable();
         if (client == null) throw new DpiServiceUnavailableException();
-        var encounter = client.getEncounterById(request.encounterId());
+        var encounter = request.patientIns() == null
+                ? client.getEncounterById(request.encounterId())
+                : client.getEncounterById(request.encounterId(), request.patientIns());
         policy.verify(encounter, request.encounterId(), user);
         if (workflows.existsByEncounterId(encounter.encounterId())) throw new DischargeAlreadyExistsException();
         try {

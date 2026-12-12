@@ -1,0 +1,17 @@
+# Take 1: adds G1's space selector. On 5173, because its own default (5174) is our portal's port.
+services:
+  ms-identite-ins:
+    environment:
+      G1_PORTAL_REDIRECT_URIS: http://localhost:5173/auth/callback
+      G1_PORTAL_POST_LOGOUT_REDIRECT_URIS: http://localhost:5173/
+      # Short, so that logging out on one side shows on the other within seconds (G1's single logout).
+      G1_PORTAL_ACCESS_TOKEN_TTL: 70s
+      MDP_PORTAL_ACCESS_TOKEN_TTL: 70s
+  selector:
+    build:
+      context: ../../space-selector-ui
+      args:
+        VITE_GATEWAY_URL: http://localhost:8080
+        VITE_MDP_PORTAL_URL: http://localhost:5174/
+    image: mdp-demo-selector
+    ports: ["127.0.0.1:5173:80"]

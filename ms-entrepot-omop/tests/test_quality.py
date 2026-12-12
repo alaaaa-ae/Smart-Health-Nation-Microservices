@@ -219,7 +219,7 @@ def test_enregistrer_rapports_ecrit_bloquant_et_route_renvoie_date_bloquant(monk
     app.dependency_overrides[verify_jwt] = lambda: {"sub": "sa-1", "roles": ["SUPER_ADMIN"]}
     try:
         with TestClient(app) as client:
-            resp = client.get("/quality/reports")
+            resp = client.get("/api/v1/entrepot/quality/reports")
     finally:
         app.dependency_overrides.pop(verify_jwt, None)
 

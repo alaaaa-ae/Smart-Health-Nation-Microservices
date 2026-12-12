@@ -52,10 +52,18 @@ class InventoryController {
         return inventory.record(actors.resolve(jwt, office), medication, change.kind(), change.quantity(), change.reason());
     }
 
+    @PutMapping("/{medication}/threshold")
+    Threshold updateThreshold(@AuthenticationPrincipal Jwt jwt, @PathVariable String office,
+                              @PathVariable UUID medication, @Valid @RequestBody Threshold threshold) {
+        long saved = inventory.updateThreshold(actors.resolve(jwt, office), medication, threshold.reorderThreshold());
+        return new Threshold(saved);
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     ProblemDetail businessError(ResponseStatusException error) {
         return ProblemDetail.forStatusAndDetail(error.getStatusCode(), error.getReason());
     }
 
     record Change(@NotNull Kind kind, @NotNull @PositiveOrZero Long quantity, @Size(max = 500) String reason) {}
+    record Threshold(@NotNull @PositiveOrZero Long reorderThreshold) {}
 }

@@ -1,4 +1,4 @@
-_-- =============================================================================
+-- =============================================================================
 -- Profil professionnel du chercheur dans ms-recherche.
 -- La clé est l'identifiant unique (uid/sub) du JWT émis par ms-identite-ins.
 -- Aucune copie du nom, de l'e-mail ni du mot de passe : ces données restent

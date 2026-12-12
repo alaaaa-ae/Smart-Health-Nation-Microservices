@@ -3,6 +3,8 @@ package ma.smarthealth.g5.discharge.client;
 import ma.smarthealth.g5.discharge.dto.CreateEncounterRequest;
 import ma.smarthealth.g5.discharge.dto.EncounterSummaryDto;
 import ma.smarthealth.g5.discharge.dto.PatientSummaryDto;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ma.smarthealth.g5.discharge.exception.ApiException;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -26,6 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Uses strictly fictional TEST-INS / ENC-DEMO records.
  */
 @Component
+@ConditionalOnProperty(name="discharge.g4.mode", havingValue="mock")
 @Profile("local & !mysql & !prod & !production")
 public class LocalG4DpiClient implements G4DpiClient {
 
@@ -33,6 +36,7 @@ public class LocalG4DpiClient implements G4DpiClient {
 
     private static final String SOURCE = "LOCAL_ADAPTER";
     private final AtomicInteger encounterSeq = new AtomicInteger(100);
+    private final ObjectMapper mapper = new ObjectMapper();
 
     private final Map<String, PatientSummaryDto> patients = Map.of(
         "TEST-INS-001", new PatientSummaryDto("TEST-INS-001", "Alaoui", "Salma", "F", "1990-05-14", SOURCE),
@@ -79,6 +83,23 @@ public class LocalG4DpiClient implements G4DpiClient {
         return findPatientByIns(ins).map(p -> new G4PatientDto(p.ins(), p.ins(), p.prenom(), p.nom(),
                 p.birthDate() == null || p.birthDate().isBlank() ? null : java.time.LocalDate.parse(p.birthDate()), p.gender()))
                 .orElseThrow(() -> new G4ResourceNotFoundException(G4ResourceNotFoundException.Resource.PATIENT));
+    }
+    @Override public JsonNode getEverythingBundle(String ins, String encounterId) {
+        var patient = getPatientByIns(ins);
+        var encounter = findEncountersByPatientIns(ins).stream()
+                .filter(value -> encounterId.equals(value.encounterId()))
+                .findFirst().orElseThrow(() -> new G4ResourceNotFoundException(G4ResourceNotFoundException.Resource.ENCOUNTER));
+        var bundle = mapper.createObjectNode().put("resourceType", "Bundle").put("type", "searchset");
+        var entries = bundle.putArray("entry");
+        var p = mapper.createObjectNode().put("resourceType", "Patient").put("id", patient.patientReference());
+        p.putArray("identifier").addObject().put("value", patient.patientIns());
+        var e = mapper.createObjectNode().put("resourceType", "Encounter").put("id", encounter.encounterId())
+                .put("status", encounter.status());
+        e.putObject("subject").put("reference", "Patient/" + patient.patientReference());
+        e.putObject("serviceProvider").put("reference", "Organization/" + encounter.hospitalId());
+        entries.addObject().put("fullUrl", "Patient/" + patient.patientReference()).set("resource", p);
+        entries.addObject().put("fullUrl", "Encounter/" + encounter.encounterId()).set("resource", e);
+        return bundle;
     }
     @Override public G4EncounterDto getEncounterById(String id) {
         var match = findEncounterById(id);

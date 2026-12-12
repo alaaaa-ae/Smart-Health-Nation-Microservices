@@ -7,6 +7,13 @@ CREATE TABLE IF NOT EXISTS exchange_requests (
     target_hospital_id VARCHAR(64) NOT NULL,
     document_reference VARCHAR(255),
     reason VARCHAR(500) NOT NULL,
+    request_mode VARCHAR(20) NOT NULL DEFAULT 'NORMAL',
+    document_category VARCHAR(64) NOT NULL,
+    consent_token_hash CHAR(64),
+    consent_expires_at TIMESTAMP(3),
+    consent_decided_at TIMESTAMP(3),
+    authorization_expires_at TIMESTAMP(3),
+    email_delivery_status VARCHAR(20) NOT NULL DEFAULT 'NOT_REQUIRED',
     status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
     created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP

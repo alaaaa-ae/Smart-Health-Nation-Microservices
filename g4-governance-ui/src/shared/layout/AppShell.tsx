@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   Award,
   BarChart3,
@@ -9,11 +9,12 @@ import {
   FolderKanban,
   Gavel,
   Home,
+  Bell,
   LogOut,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { DEV_PERSONAS, useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/AuthContext';
 import { ROLES } from '../auth/jwt';
 
 interface NavItem {
@@ -62,6 +63,13 @@ const SECTIONS: NavSection[] = [
     ],
   },
   {
+    label: 'Gouvernance IA',
+    items: [
+      { to: '/ai-grc/registry', label: 'Registre des IA', icon: <Award size={ICON} />, roles: [ROLES.CHERCHEUR, ROLES.AGENT_AGENCE] },
+      { to: '/ai-grc/notifications', label: 'Notifications AI-GRC', icon: <Bell size={ICON} />, roles: [ROLES.CHERCHEUR, ROLES.AGENT_AGENCE] },
+    ],
+  },
+  {
     label: 'Comité de certification',
     items: [
       { to: '/certification/decisions', label: 'Décisions', icon: <Gavel size={ICON} />, roles: [ROLES.MEMBRE_COMITE_CERT] },
@@ -94,24 +102,19 @@ function currentSection(pathname: string): string {
     }
   }
   if (pathname.endsWith('/evaluation')) return 'Instruction · Évaluation du dossier';
+  if (pathname.startsWith('/ai-grc/review/')) return 'Gouvernance IA · Révision d’une déclaration';
+  if (pathname.startsWith('/ai-grc/')) return 'Gouvernance IA · AI-GRC';
   if (pathname.startsWith('/certification/dossiers/')) return 'Dossier de certification';
   return 'Certification des dispositifs médicaux d’IA';
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, activeDevPersonaId, authError, switching, hasAnyRole, switchDevPersona, logout } = useAuth();
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
-
-  // Changing profile lands on that profile's task board instead of a page it may not be allowed to see.
-  async function changePersona(personaId: string) {
-    await switchDevPersona(personaId);
-    navigate(personaId === 'public' ? '/certification/registry' : '/accueil');
-  }
+  const { user, authError, switching, hasAnyRole, startLogin, logout } = useAuth();
+  const location = useLocation();
+  const { pathname } = location;
 
   function handleLogout() {
-    logout();
-    navigate('/certification/registry');
+    void logout();
   }
 
   const sections = SECTIONS.map((section) => ({
@@ -179,31 +182,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="badge badge-neutral">Visiteur public</span>
               )}
 
-              {user && (
+              {user ? (
                 <button type="button" className="btn btn-sm" onClick={handleLogout} title="Se déconnecter">
                   <LogOut size={14} />
                   Déconnexion
                 </button>
-              )}
-
-              {import.meta.env.DEV && (
-                <label className="demo-switch">
-                  Profil de démonstration
-                  <select
-                    aria-label="Profil de développement"
-                    className="select-input"
-                    value={activeDevPersonaId}
-                    disabled={switching}
-                    onChange={(e) => void changePersona(e.target.value)}
-                  >
-                    {DEV_PERSONAS.map((persona) => (
-                      <option key={persona.id} value={persona.id}>
-                        {persona.label}
-                      </option>
-                    ))}
-                    {activeDevPersonaId === 'custom' && <option value="custom">Jeton externe</option>}
-                  </select>
-                </label>
+              ) : (
+                <button type="button" className="btn btn-primary btn-sm" disabled={switching} onClick={() => void startLogin(`${pathname}${location.search}`)}>
+                  {switching ? 'Connexion…' : 'Connexion G1'}
+                </button>
               )}
             </div>
           </div>

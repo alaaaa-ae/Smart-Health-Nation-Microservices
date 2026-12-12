@@ -1,5 +1,6 @@
 package com.g4.msaigrc.security;
 
+import com.g4.msaigrc.config.IntegrationClientProperties;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
@@ -17,16 +18,30 @@ import java.util.List;
 /** Maps the validated IAM roles array to ROLE_* authorities; actor identity remains the JWT uid claim. */
 public class PlatformJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
     private final JwtGrantedAuthoritiesConverter scopes = new JwtGrantedAuthoritiesConverter();
+    private final IntegrationClientProperties integrationClients;
+
+    public PlatformJwtAuthenticationConverter() {
+        this(new IntegrationClientProperties());
+    }
+
+    public PlatformJwtAuthenticationConverter(IntegrationClientProperties integrationClients) {
+        this.integrationClients = integrationClients;
+    }
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         String uid = jwt.getClaimAsString("uid");
-        if (uid == null || uid.isBlank()) {
+        boolean hasNoUid = uid == null || uid.isBlank();
+        Object rolesClaim = jwt.getClaims().get(PlatformRoles.ROLES_CLAIM);
+        boolean hasRoles = rolesClaim instanceof Collection<?> roles && !roles.isEmpty();
+        boolean rolelessClientToken = hasNoUid && jwt.hasClaim("scope") && !hasRoles;
+        boolean trustedServiceToken = integrationClients.trustsSubject(jwt.getSubject());
+        if (hasNoUid && !rolelessClientToken && !trustedServiceToken) {
             throw new OAuth2AuthenticationException(new OAuth2Error("invalid_token", "Required uid claim is missing.", null));
         }
 
         List<GrantedAuthority> authorities = new ArrayList<>(scopes.convert(jwt));
-        Object claim = jwt.getClaims().get(PlatformRoles.ROLES_CLAIM);
+        Object claim = rolesClaim;
         if (claim instanceof Collection<?> rawRoles) {
             List<String> roleNames = rawRoles.stream()
                     .filter(String.class::isInstance)
@@ -35,6 +50,7 @@ public class PlatformJwtAuthenticationConverter implements Converter<Jwt, Abstra
             PlatformRoles.parseAll(roleNames)
                     .forEach(role -> authorities.add(new SimpleGrantedAuthority(PlatformRoles.AUTHORITY_PREFIX + role.name())));
         }
-        return new JwtAuthenticationToken(jwt, authorities, uid);
+        return new JwtAuthenticationToken(jwt, authorities,
+                uid == null || uid.isBlank() ? jwt.getSubject() : uid);
     }
 }

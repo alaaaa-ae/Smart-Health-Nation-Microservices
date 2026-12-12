@@ -1,6 +1,6 @@
 # DPI — Référence du Dossier Patient Informatisé
 
-**Groupe Smart Health Nation · Service S4** · Version 2.4 · 5 décembre 2026
+**Groupe Smart Health Nation · Service S4** · Version 2.5 · 10 décembre 2026
 
 > Document de référence partagé entre tous les groupes. Décrit le **modèle de données interne** du DPI (comment S4 stocke les dossiers) et le **contrat d'API FHIR R4** que S4 expose aux autres services.
 
@@ -94,7 +94,7 @@ Opt-in explicite : par défaut `granted=false`. Le patient coche ou décoche la 
 |---|---|---|---|
 | `granted` | boolean | ✅ | État actuel du consentement (par défaut `false`) |
 | `updated_at` | dateTime | ✅ | Horodatage de la dernière mise à jour |
-| `updated_by` | string | ✅ | `patient` (via le portail) — seul acteur autorisé à modifier ce champ |
+| `updated_by` | string | ✅ | `patient` (via le portail) — seul acteur autorisé à modifier ce champ. Vaut `system` sur un dossier créé par une sortie (§4.5), avec `granted=false` |
 
 ---
 
@@ -120,6 +120,8 @@ Tout ce qui se passe pendant une visite patient : identité du soignant, observa
 | `prescriptions[]` | list | ❌ | Prescriptions émises — voir 2.2.6 |
 | `compte_rendu` | object | ❌ | Compte rendu structuré de la consultation (validé par le médecin) — voir 2.2.7 |
 | `attached_documents[]` | list | ❌ | Fichiers attachés (PDFs, imagerie) — voir 2.2.8 |
+
+Une consultation créée par une sortie (Topic B, §4.5) n'a ni `doctor` ni `organization`.
 
 #### 2.2.1 `doctor` (médecin — minimal, dénormalisé)
 
@@ -154,12 +156,12 @@ Tout ce qui se passe pendant une visite patient : identité du soignant, observa
 
 | Sous-champ | Type | Obligatoire | Description |
 |---|---|---|---|
-| `id` | string | ✅ | Identifiant stable attribué par S4 (ex. `dx-cons042-01`) |
+| `id` | string | ✅ | Identifiant attribué par S4 (ex. `dx-cons042-01`). **Pas encore stocké** : calculé d'après la position du diagnostic dans la liste |
 | `code` | string | ✅ | Code CIM-10 |
 | `text` | string | ✅ | Libellé |
 | `rank` | integer | ❌ | `1` principal, `2` secondaire, etc. |
 
-Note : si le diagnostic correspond à une condition chronique, elle sera créée ou mise à jour dans `patient.conditions[]` par la même opération.
+Note : si le diagnostic correspond à une condition chronique, elle sera créée ou mise à jour dans `patient.conditions[]` par la même opération. (Pas construit : aucune route n'écrit de diagnostic.)
 
 #### 2.2.5 `procedures[]` (par acte réalisé)
 
@@ -222,7 +224,7 @@ Compte rendu narratif structuré en sections, écrit ou validé par le médecin 
 | `validated_by.inpe` | string | ✅ | INPE du médecin validateur |
 | `validated_by.nom` | string | ✅ | Nom du médecin validateur |
 | `validated_at` | dateTime | ✅ | Horodatage de la validation |
-| `source` | code | ❌ | `manual` \| `scribe-assisted` — pour tracer l'assistance par Medical Scribe G5 |
+| `source` | code | ❌ | `manual` \| `scribe-assisted` — pour tracer l'assistance par Medical Scribe G5. `POST Composition` ne l'accepte pas encore |
 
 **`sections[]`** (par section narrative) :
 
@@ -250,7 +252,7 @@ Les fichiers binaires (comptes rendus PDF, scans, images) sont stockés dans un 
 
 ### 2.3 AuditEvent — journal d'accès
 
-Chaque lecture, écriture, création, suppression ou refus d'accès au DPI génère un `AuditEvent`. Séparé des collections Patient / Consultation (c'est un journal, pas une donnée patient).
+Chaque écriture, chaque refus et chaque accès à un dossier génère un `AuditEvent` ; la lecture d'une consultation ou d'une ressource clinique isolée par un médecin ou la réception n'est pas journalisée (détail : `conventions.md` §4). Séparé des collections Patient / Consultation (c'est un journal, pas une donnée patient).
 
 | Champ | Type | Obligatoire | Description |
 |---|---|---|---|
@@ -261,11 +263,11 @@ Chaque lecture, écriture, création, suppression ou refus d'accès au DPI gén�
 | `agent.type` | code | ✅ | `human` \| `system` |
 | `agent.identity` | string | ✅ | **`uid` G1** du compte (identifiant stable, clé de recherche M4) ; identifiant système pour les appelants machine (ex. `groupe-b.pharmacy-sentinel`) |
 | `agent.inpe` | string | ❌ | INPE du praticien quand présent (MEDECIN/PHARMACIEN) — identifiant métier secondaire |
-| `agent.role` | string | ❌ | **Un seul** rôle : celui effectivement utilisé pour l'opération, parmi les rôles multi-valués portés par le JWT. En pratique : le rôle lié à l'`etablissement_actif` du token, ou le rôle choisi par l'utilisateur à l'ouverture de session. Ex. `MEDECIN`, `PHARMACIEN`, `RECEPTIONNISTE`. |
+| `agent.role` | string | ❌ | **Un seul** rôle : celui effectivement utilisé pour l'opération, parmi les rôles multi-valués portés par le JWT. C'est le rôle qui a permis de passer la matrice (le JWT ne lie aucun rôle à un établissement). Ex. `MEDECIN`, `PHARMACIEN`, `RECEPTIONNISTE`. |
 | `agent.network` | string | ❌ | Adresse IP de l'appelant |
 | `agent.etablissement` | string | ❌ | `etablissement_actif` du compte au moment de l'accès → exposé en FHIR `source.site` (M4) |
-| `entity.resource` | string | ✅ | Type de ressource touchée (ex. `Patient`, `Consultation`, `Dispensation`) |
-| `entity.id` | string | ✅ | Identifiant de la ressource |
+| `entity.resource` | string | ✅ | Type de ressource touchée (ex. `Patient`, `Consultation`, `MedicationDispense`) |
+| `entity.id` | string | ❌ | Identifiant de la ressource (vide pour certains refus et certaines listes) |
 | `entity.patient_id` | string | ❌ | Patient concerné (si applicable) |
 | `scope` | string | ❌ | Portée accédée (ex. `prescriptions.active`, `allergies.read`) |
 | `reason` | string | ❌ | Motif métier (ex. `consultation`, `dispensation`, `audit forensique`) |
@@ -296,11 +298,13 @@ Bien que le stockage interne soit dénormalisé, l'API que S4 expose aux autres 
 **Consommateurs de l'API HTTP (externes)** :
 - Groupe E `ms-health-data-exchange`, `ms-medical-scribe`, `ms-hospital-discharge`, UI Réception / Médecin — lectures FHIR GET (voir §4.2)
 - Groupe B `ms-pharmacy-sentinel` — lecture scopée des prescriptions actives (GET) ; la dispensation nous arrive par événement Kafka (§4.6)
+- `ms-macert-soc` (S3) — recherche dans le journal d'audit (M4, §4.3)
+- `ms-entrepot-omop` (Groupe A) — statistiques de supervision (`/stats`)
 - Nous-mêmes — interface patient en lecture seule, interface d'administration
 
 **Flux Kafka** :
 - **Topic A** (G4-owned, §4.4) : S4 publie les dossiers des patients ayant accordé leur `research_consent` → `ms-entrepot-omop` (Groupe A) consomme
-- **Topic B** (G5-owned, §4.5) : G5 publie les dossiers mis à jour après consultation / sortie → S4 et `ms-facturation-amo` (G1) consomment
+- **Topic B** (G5-owned, §4.5) : G5 publie le dossier de sortie d'une hospitalisation → S4 consomme (`ms-facturation-amo` (G1) aussi, comme prévu, de son côté)
 
 Toutes les routes HTTP exposées via la gateway sous le préfixe `/fhir/v1/mdp/**` (port interne 8012).
 
@@ -309,8 +313,8 @@ Toutes les routes HTTP exposées via la gateway sous le préfixe `/fhir/v1/mdp/*
 | Ressource FHIR exposée | Source interne |
 |---|---|
 | `Patient` | Document Patient (sans les sous-collections) |
-| `Practitioner` | Dérivé de `consultation.doctor` (dédoublonné par INPE) — référentiel maître côté `ms-identite-ins` (G1) |
-| `Organization` | Dérivé de `consultation.organization` et `dispensation.pharmacie` (dédoublonné par id) |
+| `Practitioner` | Ni ressource ni route chez S4 : seulement des références `Practitioner/{inpe}` ; référentiel maître côté `ms-identite-ins` (G1) |
+| `Organization` | Dérivé de `consultation.organization` et `dispensation.pharmacie` (dédoublonné par id) ; dans `$everything` et le Topic A, sans route propre |
 | `Encounter` | Document Consultation (métadonnées : statut, class, période, motif, serviceProvider, participant) |
 | `Observation` | Chaque entrée de `consultation.observations[]` |
 | `Condition` | Chaque entrée de `patient.conditions[]` (antécédents / chroniques, `problem-list-item`) **et** chaque entrée de `consultation.diagnoses[]` (diagnostic de visite, `encounter-diagnosis`, lié à l'`Encounter`) |
@@ -325,56 +329,61 @@ Toutes les routes HTTP exposées via la gateway sous le préfixe `/fhir/v1/mdp/*
 
 **Identifiants des ressources** — ils sont attribués par S4 et ne changent jamais après création :
 
-- Entrées embarquées : `{préfixe}-{id parent sans tiret}-{NN}`, avec les préfixes `all-`, `cond-`, `obs-`, `proc-`, `disp-`, `doc-`, `dx-` (ex. `DocumentReference/doc-cons042-01`, `Condition/dx-cons042-01` pour un diagnostic de visite). Les prescriptions gardent la forme `pres-108`.
+- Entrées embarquées : `{préfixe}-{id parent sans tiret}-{NN}`, avec les préfixes `all-`, `cond-`, `obs-`, `proc-`, `disp-`, `doc-`, `dx-` (ex. `DocumentReference/doc-cons042-01`, `Condition/dx-cons042-01` pour un diagnostic de visite). Les prescriptions gardent la forme `pres-108` ; celles issues d'une sortie (Topic B, §4.5) ont la forme `pres-g5-{dischargeId}-{NN}`.
 - `Composition` : dérivé de la consultation (`comp-cons042`).
 - `DiagnosticReport` : dérivé de la consultation, un par consultation (`diag-cons042`).
 
 ### 4.2 Endpoints exposés
 
-**Convention** : routes FHIR-standard avec paramètres de recherche. L'INS est l'identifiant canonique du patient ; `{patientId}` accepte soit l'INS soit l'`id` interne S4.
+**Convention** : routes FHIR-standard avec paramètres de recherche. L'INS est l'identifiant canonique du patient ; `{patientId}` accepte soit l'INS soit l'`id` interne S4. Les routes `research-consent` et `Patient?identifier=` prennent l'INS seulement.
 
 #### Lecture
 
 | Méthode + route | Description | Consommateurs |
 |---|---|---|
-| `GET /fhir/Patient?identifier={ins}` | Résout un patient par INS → renvoie une `Patient` | G5 Exchange, G5 Reception, portail patient |
-| `GET /fhir/Patient/{patientId}` | Lecture directe d'une `Patient` par id | tous |
-| `GET /fhir/Patient/{patientId}/$everything` | Bundle complet du patient (Patient + Conditions + AllergyIntolerance + Encounters + Observations + MedicationRequests + Procedures + Compositions + DocumentReferences) | portail patient, G5 Exchange |
-| `GET /fhir/Encounter?patient={patientId}` | Liste des consultations d'un patient | G5 Exchange, G5 Reception, portail patient |
-| `GET /fhir/Encounter?practitioner={inpe}` | Consultations suivies par un médecin | G5 Medical Scribe, G5 Discharge |
-| `GET /fhir/Encounter/{encounterId}` | Lecture d'une `Encounter` | tous |
-| `GET /fhir/Observation?patient={patientId}[&category={cat}][&code={loinc}]` | Observations cliniques ou biologiques | G5 Exchange, G5 Discharge |
-| `GET /fhir/Condition?patient={patientId}` | Antécédents et conditions chroniques | G5 Exchange |
-| `GET /fhir/AllergyIntolerance?patient={patientId}` | Allergies | G5 Exchange, G2 Pharmacy Sentinel |
-| `GET /fhir/MedicationRequest?patient={patientId}[&status=active]` | Prescriptions (avec filtre `status=active` pour G2) | G5 Exchange, G2 Pharmacy Sentinel |
-| `GET /fhir/MedicationDispense?patient={patientId}` | Historique des dispensations | G5 Exchange, portail patient |
-| `GET /fhir/DiagnosticReport?patient={patientId}` | Rapports cliniques (labo + imagerie) | G5 Exchange, G5 Discharge |
-| `GET /fhir/DocumentReference?patient={patientId}[&type={code}]` | Catalogue des documents attachés | G5 Exchange, G5 Discharge |
-| `GET /fhir/Composition?patient={patientId}` | Comptes rendus structurés du patient | G5 Exchange, portail patient |
-| `GET /fhir/AuditEvent?agent={uid}&date=ge{from}&date=le{to}` | Journal d'accès d'un compte (`uid` G1) sur une fenêtre de dates ; `agent` et les deux bornes sont obligatoires (pour S3 lors d'un audit forensique) | S3 (via M4) |
+| `GET /fhir/v1/mdp/Patient?identifier={ins}` | Résout un patient par INS → renvoie une `Patient` | G5 Exchange, G5 Reception, portail patient |
+| `GET /fhir/v1/mdp/Patient/{patientId}` | Lecture directe d'une `Patient` par id | tous |
+| `GET /fhir/v1/mdp/Patient/{patientId}/$everything` | Bundle complet du patient (Patient + Organization + Conditions + AllergyIntolerance + Encounters + Observations + Procedures + MedicationRequests + MedicationDispenses + DiagnosticReports + Compositions + DocumentReferences) | portail patient, G5 Exchange |
+| `GET /fhir/v1/mdp/Encounter?patient={patientId}` | Liste des consultations d'un patient | G5 Exchange, G5 Reception, portail patient |
+| `GET /fhir/v1/mdp/Encounter?practitioner={inpe}` | Consultations suivies par un médecin | G5 Medical Scribe, G5 Discharge |
+| `GET /fhir/v1/mdp/Encounter/{encounterId}` | Lecture d'une `Encounter` | tous |
+| `GET /fhir/v1/mdp/Observation?patient={patientId}[&category={cat}][&code={loinc}]` | Observations cliniques ou biologiques | G5 Exchange, G5 Discharge |
+| `GET /fhir/v1/mdp/Condition?patient={patientId}` | Antécédents et conditions chroniques | G5 Exchange |
+| `GET /fhir/v1/mdp/AllergyIntolerance?patient={patientId}` | Allergies | G5 Exchange, G2 Pharmacy Sentinel |
+| `GET /fhir/v1/mdp/MedicationRequest?patient={patientId}[&status=active]` | Prescriptions (avec filtre `status=active` pour G2) | G5 Exchange, G2 Pharmacy Sentinel |
+| `GET /fhir/v1/mdp/MedicationDispense?patient={patientId}` | Historique des dispensations | G5 Exchange, portail patient |
+| `GET /fhir/v1/mdp/DiagnosticReport?patient={patientId}` | Rapports cliniques (labo + imagerie) | G5 Exchange, G5 Discharge |
+| `GET /fhir/v1/mdp/DocumentReference?patient={patientId}[&type={code}]` | Catalogue des documents attachés | G5 Exchange, G5 Discharge |
+| `GET /fhir/v1/mdp/Composition?patient={patientId}` | Comptes rendus structurés du patient | G5 Exchange, portail patient |
+| `GET /fhir/v1/mdp/AuditEvent?agent={uid}&date=ge{from}&date=le{to}` | Journal d'accès d'un compte (`uid` G1) sur une fenêtre de dates ; `agent` et les deux bornes sont obligatoires (pour S3 lors d'un audit forensique) | S3 (via M4) |
+| `GET /fhir/v1/mdp/patient/{ins}/research-consent` | Consentement recherche enregistré (JSON, non FHIR) | portail patient |
+| `GET /fhir/v1/mdp/stats` | Compteurs de supervision (JSON, non FHIR ; scope de service `stats.read`) | `ms-entrepot-omop` (G3) |
 
 #### Écriture
 
 | Méthode + route | Description | Écrivain autorisé |
 |---|---|---|
-| `POST /fhir/Encounter` | Crée une consultation (prise en charge) | G5 Reception |
-| `PATCH /fhir/Encounter/{encounterId}` | Met à jour une consultation (association médecin, `status`, `period.end`) | G5 Reception (association), Médecin (`status`, `period.end`), G5 Discharge (`status=finished` au départ réel), G5 Medical Scribe (clôture après CR) |
-| `POST /fhir/Composition` | Enregistre un compte rendu validé | Médecin, G5 Medical Scribe, G5 Discharge |
-| `POST /fhir/DocumentReference` | Référence un document attaché (après upload du binaire via `POST /files`) | Médecin, G5 Exchange, G5 Medical Scribe |
-| `POST /fhir/MedicationRequest` | Enregistre une prescription (consultation ou sortie) | Médecin, G5 Discharge |
-| `POST /fhir/Observation` | Enregistre une observation clinique ou biologique | Médecin, G5 Medical Scribe, G5 Exchange (résultats labo entrants) |
-| `POST /fhir/AllergyIntolerance` | Enregistre une allergie | Médecin, G5 Medical Scribe |
+| `POST /fhir/v1/mdp/Encounter` | Crée une consultation (prise en charge) | G5 Reception |
+| `PATCH /fhir/v1/mdp/Encounter/{encounterId}` | Met à jour une consultation (association médecin, `status`, `period.end`) | G5 Reception (association), Médecin (`status`, `period.end`), G5 Discharge (`status=finished` au départ réel), G5 Medical Scribe (clôture après CR) |
+| `POST /fhir/v1/mdp/Composition` | Enregistre un compte rendu validé | Médecin, G5 Medical Scribe, G5 Discharge |
+| `POST /fhir/v1/mdp/DocumentReference` | Référence un document attaché (après upload du binaire via `POST /fhir/v1/mdp/files`) | Médecin, G5 Exchange, G5 Medical Scribe |
+| `POST /fhir/v1/mdp/MedicationRequest` | Enregistre une prescription (consultation ou sortie) | Médecin, G5 Discharge |
+| `POST /fhir/v1/mdp/Observation` | Enregistre une observation clinique ou biologique | Médecin, G5 Medical Scribe, G5 Exchange (résultats labo entrants) |
+| `POST /fhir/v1/mdp/AllergyIntolerance` | Enregistre une allergie | Médecin, G5 Medical Scribe |
+| `PUT /fhir/v1/mdp/patient/{ins}/research-consent` | Enregistre le consentement recherche (`{"granted": true\|false}`) | Patient (portail) |
 
 « Médecin » désigne un jeton utilisateur portant le rôle `MEDECIN`, transmis par G5 : les droits sont ceux de ce jeton (§4.3). La réception n'écrit aucun contenu clinique.
 
-Il n'existe pas de `POST /fhir/MedicationDispense` : S4 écrit la dispensation à la réception d'un événement Kafka de G2 (§4.6).
+**Ce qui est construit** : seules les écritures faites avec un jeton utilisateur sont acceptées (`RECEPTIONNISTE`, `MEDECIN`, `PATIENT`). Les écrivains « système » de G5 (Medical Scribe, Discharge, Exchange), ici et en §4.3, ne le sont pas : G5 transmet le jeton de l'utilisateur et aucun client de service n'a été demandé.
+
+Il n'existe pas de `POST /fhir/v1/mdp/MedicationDispense` : S4 écrit la dispensation à la réception d'un événement Kafka de G2 (§4.6).
 
 #### Fichiers attachés
 
 | Méthode + route | Description |
 |---|---|
-| `POST /files` (multipart) | Upload d'un binaire dans MinIO → renvoie `storage_key` |
-| `GET /files/{storage_key}` | Streame les octets du fichier au client après contrôle JWT + matrice de permissions. Pas d'URL signée exposée. |
+| `POST /fhir/v1/mdp/files` (multipart) | Upload d'un binaire dans MinIO → renvoie `storage_key` |
+| `GET /fhir/v1/mdp/files/{storage_key}` | Streame les octets du fichier au client après contrôle JWT + matrice de permissions. Pas d'URL signée exposée. |
 
 #### Événements Kafka
 
@@ -398,6 +407,8 @@ Pour les utilisateurs humains, la matrice utilise directement les valeurs de la 
 | **Système G3 Entrepôt** | aucune (S4 pousse vers lui, pas l'inverse) | aucune |
 | **Analyste CERT** (`ANALYSTE_CERT`, via S3, M4) | `AuditEvent` filtré par agent + fenêtre temporelle | aucune |
 
+Pas encore construit : les trois lignes « Système G5 » (voir §4.2) et la liste `Practitioner` de la réception (aucune route).
+
 Toute opération d'écriture passant la matrice est enregistrée avec `AuditEvent.scope` et `AuditEvent.reason` conformes au contexte ; un refus est enregistré avec `outcome=4` (minor failure) ou supérieur.
 
 **M4 (accès au journal par S3)** : en pratique l'appelant est le **service S3**, pas un utilisateur. S4 accepte un jeton `client_credentials` `sub = ms-macert-soc` **uniquement** sur `GET AuditEvent` (recherche par `agent` = `uid` G1 + fenêtre de dates) ; toute autre ressource lui est refusée. La ligne « Analyste CERT » ci-dessus décrit l'acteur logique de l'enquête.
@@ -408,35 +419,42 @@ Toute opération d'écriture passant la matrice est enregistrée avec `AuditEven
 
 **Déclencheur de publication** : tout changement durable dans le dossier d'un patient dont `research_consent.granted == true`. Les changements proviennent soit d'une écriture directe via notre API, soit d'une mise à jour ingérée depuis le Topic B de G5 (§4.5). Un patient qui change d'avis et décoche la case voit ses publications futures stoppées ; les messages déjà publiés ne sont pas rappelés (G3 pseudonymise à l'ingestion, il n'y a pas de retour arrière utile).
 
+**Exception actuelle** : `POST` et `PATCH Encounter` ne publient rien ; leur changement part avec la publication suivante du patient (point non tranché).
+
 **Producteur** : S4 uniquement.
 **Consommateur attendu** : `ms-entrepot-omop` (G3), qui pseudonymise l'INS à l'entrée.
 
-**Payload de chaque message** : le dossier complet du patient sérialisé en **Bundle FHIR R4** (JSON) — la même sérialisation que `GET …/$everything` (§4.2), étendue aux ressources `Organization` et `DiagnosticReport`. Les `Patient.identifier` portent `system = "urn:ma:ins"` et les `Organization.identifier` `system = "urn:ma:etablissement"`. Groupe A ingère le Bundle et convertit vers OMOP de son côté. (Format FHIR retenu à la demande de G3 et du cadrage pédagogique.)
+**Payload de chaque message** : le dossier complet du patient sérialisé en **Bundle FHIR R4** (JSON) — la même sérialisation que `GET …/$everything` (§4.2), **sauf le `Patient`, réduit au minimum** (INS, nom, sexe, date de naissance, `active` ; ni CIN, ni téléphone, ni e-mail, ni adresse). Les `Patient.identifier` portent `system = "urn:ma:ins"` et les `Organization.identifier` `system = "urn:ma:etablissement"`. Groupe A ingère le Bundle et convertit vers OMOP de son côté. (Format FHIR retenu à la demande de G3 et du cadrage pédagogique.)
 
 **Non inclus dans le Bundle** : les binaires des fichiers attachés (seules les `DocumentReference` sont incluses, pas les octets), les `AuditEvent`, et le consentement lui-même (`research_consent` n'est pas exposé en FHIR ; la présence du message implique `granted=true`).
 
 **Contrôle d'accès** : le topic est écrit uniquement par S4. G3 s'abonne via le broker partagé ; l'autorisation côté broker reste à définir par l'équipe infrastructure (hors scope de ce document).
 
-### 4.5 Topic B — entrant depuis Groupe E
+### 4.5 Topic B — entrant depuis Groupe E (sortie hospitalière)
 
-**Topic Kafka détenu par G5.** S4 s'abonne au topic où G5 publie les dossiers mis à jour après une consultation (compte rendu du médecin, prescription de sortie, synchronisation `Encounter.status`, etc.).
+**Topic Kafka détenu par G5.** Nom : `g5.discharge.finalized` (contrat de G5, appliqué par S4 depuis le 10 décembre 2026). G5 publie un message quand le départ d'un patient hospitalisé est confirmé. Le contenu produit pendant une consultation arrive, lui, par les écritures REST de §4.2.
 
-**Producteur** : G5 (`ms-medical-scribe`, `ms-hospital-discharge`, `ms-health-data-exchange`).
-**Consommateurs** : S4 (nous) + `ms-facturation-amo` (G1) — même topic, consommation indépendante.
+**Producteur** : G5 (`ms-hospital-discharge`).
+**Consommateurs** : S4 (nous) ; `ms-facturation-amo` (G1) est prévu comme consommateur indépendant du même topic.
+
+**Format du payload** : `{ eventId, eventType: "g5.discharge.final-bundle.finalized", schemaVersion: 1, occurredAt, dischargeId, bundle }`. `bundle` est un Bundle FHIR R4 `collection` : une copie du dossier (notre `$everything`) prise par G5 à la validation médicale, plus les documents de sortie (compte rendu, ordonnance, consignes, décision de sortie). S4 ne lit que `Patient`, `Encounter` et `DocumentReference`.
 
 **Traitement côté S4** :
-1. Désérialiser le dossier mis à jour.
-2. Merger les changements dans MongoDB (upsert du document Patient + upsert des documents Consultation).
-3. Journaliser dans AuditEvent (`agent.type='system'`, `agent.identity='groupe-e.<service>'`).
-4. Si le patient a `research_consent.granted == true`, publier le dossier mis à jour sur le Topic A (§4.4) — dossier le plus à jour, pas de delta.
+1. Créer le patient et les consultations que S4 ne détient pas. Sur ceux qu'il détient, **ses valeurs priment** : la copie ne remplit que les champs vides et ne change aucun statut (la clôture du séjour reste `PATCH Encounter`). `insurance`, `research_consent` et les dispensations ne sont jamais écrasés.
+2. Ranger les documents : textes et JSON dans `compte_rendu` (le compte rendu remplacé est conservé dans `compte_rendu_history`), fichiers dans MinIO.
+3. Ordonnance de sortie : chaque médicament devient en plus une prescription `active` du séjour (`pres-g5-{dischargeId}-{NN}`, sans code ATC ni quantité), lisible par le pharmacien et délivrable (§4.6).
+4. Journaliser dans AuditEvent (`agent.type='system'`, `agent.identity='groupe-e.unknown'` : le message ne nomme pas de service).
+5. Si le patient a `research_consent.granted == true`, publier le dossier à jour sur le Topic A (§4.4).
 
-**Idempotence** : chaque message doit porter un identifiant stable (`encounter_id` + version ou timestamp de dernière modification) pour permettre à S4 de détecter et ignorer les relectures.
+S4 ne renvoie aucune réponse à G5, qui n'en attend pas.
 
-**Format du payload** : dossier complet du patient (document Patient + Consultations liées), JSON. Format à aligner avec G5 et G1 au moment de la convention de nommage du topic.
+**Idempotence** : par `eventId` (livraison au moins une fois) ; un `eventId` déjà appliqué n'écrit rien.
+
+**Rejet** : un message illisible ou incohérent part sur `<topic>.dlq` avec un AuditEvent `outcome=4` (`invalid_event`). Détail du mapping : `conventions.md` §6 (document interne S4).
 
 ### 4.6 Topic C — entrant depuis Groupe B (G2 Pharmacy Sentinel)
 
-**Topic Kafka détenu par G2** (décision du 6 décembre 2026, acceptée par G2 et G1). Nom à finaliser (candidat `g2.dispensation.completed`). La dispensation n'est plus écrite par REST : quand le pharmacien a remis le médicament, G2 publie un événement. S4 le consomme pour remplir `prescriptions[].dispensations[]` ; `ms-facturation-amo` (G1) le consomme de son côté pour la facturation.
+**Topic Kafka détenu par G2** (décision du 6 décembre 2026, acceptée par G2 et G1). Deux topics, un par secteur (arrêté le 11 décembre 2026) : `g2.dispensation.private.completed` (officines privées) et `g4.dispensation.public.completed` (pharmacies publiques). La dispensation n'est plus écrite par REST : quand le pharmacien a remis le médicament, G2 publie un événement. S4 le consomme pour remplir `prescriptions[].dispensations[]` ; `ms-facturation-amo` (G1) le consomme de son côté pour la facturation.
 
 **Producteur** : G2. **Consommateurs** : S4 + G1, consommation indépendante. **Clé de message recommandée** : l'identifiant de la prescription, pour que les dispensations d'une même prescription soient traitées dans l'ordre.
 
@@ -477,6 +495,8 @@ Tout le reste du message est ignoré (`status`, `subject`, noms, unités, systè
 ## 5. Exemple complet
 
 Patient fictif : **Salma Alaoui**, 36 ans, résidant à Rabat, assurée CNSS, hypertendue reconnue en ALD, allergique à la pénicilline. Consultation de suivi avec mesure de constantes, prescription d'Amlodipine, suture d'une petite plaie, et dispensation ultérieure en pharmacie.
+
+Les vues internes écrivent le médecin `INPE-000001`, l'ancienne forme : la forme réelle est `INPE` suivi de 9 chiffres (`INPE000000001`), comme dans la vue API (§5.5).
 
 ### 5.1 Vue interne — document Patient
 
@@ -692,7 +712,7 @@ Patient fictif : **Salma Alaoui**, 36 ans, résidant à Rabat, assurée CNSS, hy
 
 ### 5.5 Vue API FHIR — extrait du Bundle `$everything` pour Salma
 
-Serialization du même patient telle que renvoyée par `GET /fhir/v1/mdp/Patient/{patientId}/$everything` (utilisée par G5 Exchange et par le portail patient). Le payload publié sur Topic A (§4.4) suit désormais **cette même serialization FHIR** (Bundle), étendue aux ressources `Organization` et `DiagnosticReport`.
+Serialization du même patient telle que renvoyée par `GET /fhir/v1/mdp/Patient/{patientId}/$everything` (utilisée par G5 Exchange et par le portail patient). Le payload publié sur Topic A (§4.4) suit **cette même serialization FHIR** (Bundle), avec un `Patient` réduit. Les horodatages sont émis en UTC.
 
 ```json
 {
@@ -704,8 +724,10 @@ Serialization du même patient telle que renvoyée par `GET /fhir/v1/mdp/Patient
         "resourceType": "Patient",
         "id": "pat-001",
         "identifier": [
-          { "use": "official", "value": "INS-0000000001" }
+          { "use": "official", "system": "urn:ma:ins", "value": "INS-0000000001" },
+          { "use": "secondary", "system": "urn:ma:cin", "value": "L123456" }
         ],
+        "active": true,
         "name": [{ "family": "Alaoui", "given": ["Salma"] }],
         "gender": "female",
         "birthDate": "1990-05-14"
@@ -740,11 +762,14 @@ Serialization du même patient telle que renvoyée par `GET /fhir/v1/mdp/Patient
         "class": { "code": "AMB" },
         "subject": { "reference": "Patient/pat-001" },
         "period": {
-          "start": "2026-11-20T09:00:00+01:00",
-          "end": "2026-11-20T09:25:00+01:00"
+          "start": "2026-11-20T08:00:00Z",
+          "end": "2026-11-20T08:25:00Z"
         },
         "reasonCode": [{ "text": "Contrôle de la tension artérielle" }],
-        "serviceProvider": { "reference": "Organization/CHU-RAB-01" }
+        "serviceProvider": { "reference": "Organization/CHU-RAB-01" },
+        "participant": [
+          { "individual": { "reference": "Practitioner/INPE000000001", "identifier": { "system": "urn:ma:inpe", "value": "INPE000000001" }, "nom": "Bennani", "prenom": "Youssef", "specialite": "Médecine générale" } }
+        ]
       }
     },
     {
@@ -756,7 +781,7 @@ Serialization du même patient telle que renvoyée par `GET /fhir/v1/mdp/Patient
         "code": { "coding": [{ "code": "8867-4", "display": "Heart rate" }] },
         "subject": { "reference": "Patient/pat-001" },
         "encounter": { "reference": "Encounter/cons-042" },
-        "effectiveDateTime": "2026-11-20T09:05:00+01:00",
+        "effectiveDateTime": "2026-11-20T08:05:00Z",
         "valueQuantity": { "value": 72, "unit": "/min" }
       }
     },
@@ -768,7 +793,7 @@ Serialization du même patient telle que renvoyée par `GET /fhir/v1/mdp/Patient
         "code": { "coding": [{ "code": "18557009" }], "text": "Suture de plaie superficielle" },
         "subject": { "reference": "Patient/pat-001" },
         "encounter": { "reference": "Encounter/cons-042" },
-        "performedDateTime": "2026-11-20T09:15:00+01:00"
+        "performedDateTime": "2026-11-20T08:15:00Z"
       }
     },
     {
@@ -780,8 +805,8 @@ Serialization du même patient telle que renvoyée par `GET /fhir/v1/mdp/Patient
         "medicationCodeableConcept": { "text": "Amlodipine 5 mg, comprimé" },
         "subject": { "reference": "Patient/pat-001" },
         "encounter": { "reference": "Encounter/cons-042" },
-        "authoredOn": "2026-11-20T09:20:00+01:00",
-        "requester": { "reference": "Practitioner/INPE-000001" }
+        "authoredOn": "2026-11-20T08:00:00Z",
+        "requester": { "reference": "Practitioner/INPE000000001" }
       }
     },
     {
@@ -797,7 +822,7 @@ Serialization du même patient telle que renvoyée par `GET /fhir/v1/mdp/Patient
         "subject": { "reference": "Patient/pat-001" },
         "authorizingPrescription": [{ "reference": "MedicationRequest/pres-108" }],
         "performer": [{ "actor": { "reference": "Organization/PHARM-RAB-012" } }],
-        "whenHandedOver": "2026-11-21T11:30:00+01:00",
+        "whenHandedOver": "2026-11-21T10:30:00Z",
         "quantity": { "value": 30 },
         "daysSupply": { "value": 30, "unit": "jours" }
       }
@@ -814,13 +839,17 @@ Serialization du même patient telle que renvoyée par `GET /fhir/v1/mdp/Patient
 | # | Sujet | Statut |
 |---|---|---|
 | 1 | Finalisation du référentiel `etablissements.csv` avec Groupe A (contenu initial, dépôt partagé) | Résolu le 9 décembre 2026 pour les hôpitaux : `ms-entrepot-omop/data/etablissements.csv` (9 codes, Fès / Rabat / Tanger). Les pharmacies n'y figurent pas. |
-| 2 | Nommage définitif des topics Kafka (Topic A chez nous, Topic B chez G5) + convention de clé de message | Topic A réglé le 9 décembre 2026 (`g4.dossier.research-consented`, clé INS). Topic B à convenir avec G5 et G1 |
-| 3 | Format exact du payload Kafka (Topic B entrant) — dossier complet en JSON interne, mais nommage des champs à aligner | À convenir avec G5 et G1 |
-| 4 | Résolution INS ↔ `patientId` interne : S4 accepte les deux dans les routes `?patient={patientId}`. Convention d'appel à documenter côté clients (G5, G2). | À documenter |
-| 5 | Format du contexte autorisé pour G5 Exchange sur les appels FHIR GET (patient + médecin + établissement + motif). Nécessaire pour appliquer la matrice §4.3. | À spécifier avec G5 |
-| 6 | Précédence multi-rôle dans `AuditEvent.agent.role` quand un utilisateur cumule plusieurs rôles : convention retenue = rôle lié à `etablissement_actif` du JWT | À formaliser dans l'implémentation |
-| 7 | Recherche patient par CIN pour G2 : G2 enverrait le CIN directement à S4 au lieu de passer par G1 (`/api/v1/ins/match`) pour obtenir l'INS. Chez nous `cin` est facultatif et non unique ; G2 doit de toute façon interroger G1 pour les droits AMO. Si G1 en a besoin ou l'a déjà implémenté, on ne le fait pas. | **En attente de confirmation de G1** ; rien n'est implémenté |
-| 8 | Nom définitif du Topic C (`g2.dispensation.completed` proposé), clé de message, rebut `<topic>.dlq` et autorisation côté broker (§4.6) | À convenir avec G2 et G1 |
+| 2 | Nommage définitif des topics Kafka (Topic A chez nous, Topic B chez G5) + convention de clé de message | Réglé : Topic A le 9 décembre 2026 (`g4.dossier.research-consented`, clé INS), Topic B le 10 décembre 2026 (`g5.discharge.finalized`, clé fixée par G5) |
+| 3 | Format exact du payload Kafka (Topic B entrant) | Réglé le 10 décembre 2026 : enveloppe de G5 et Bundle FHIR R4 (§4.5) |
+| 4 | Résolution INS ↔ `patientId` interne dans les routes `?patient={patientId}` | Réglé : S4 accepte les deux (§4.2) |
+| 5 | Contexte autorisé pour G5 Exchange sur les appels FHIR GET (patient + médecin + établissement + motif) | Réglé le 7 décembre 2026 : G5 transmet le jeton de l'utilisateur, la matrice §4.3 s'applique à ce jeton ; aucun contexte séparé |
+| 6 | Précédence multi-rôle dans `AuditEvent.agent.role` quand un utilisateur cumule plusieurs rôles | Réglé le 7 décembre 2026 : le rôle qui a permis de passer la matrice (§2.3) |
+| 7 | Recherche patient par CIN pour G2 | Clos le 7 décembre 2026 : G2 obtient l'INS auprès de G1 à partir du CIN, puis appelle S4 avec l'INS ; aucune recherche par CIN chez S4 |
+| 8 | Topic C : `g2.dispensation.private.completed` et `g4.dispensation.public.completed`, leurs rebuts `<topic>.dlq` et l'autorisation côté broker (§4.6) | Noms arrêtés le 11 décembre 2026. Reste : créer les topics sur le broker et prévenir G1 (la clé de message est indifférente à S4) |
+
+### Points résolus depuis la v2.4
+
+- **Alignement sur le service construit** (10 décembre 2026) : routes écrites avec leur préfixe `/fhir/v1/mdp` (§4.2) ; routes `research-consent` et `stats` ajoutées ; `participant.individual.identifier` (`urn:ma:inpe`) sur `Encounter` ; `Patient` réduit sur le Topic A (§4.4) ; Topic B appliqué selon le contrat de G5 (§4.5).
 
 ### Points résolus le 6 décembre 2026
 
@@ -840,10 +869,10 @@ Serialization du même patient telle que renvoyée par `GET /fhir/v1/mdp/Patient
 - **URL signées MinIO** : abandonnées — accès aux fichiers via S4 directement avec streaming.
 - **Chiffrement au repos / sauvegarde MinIO** : hors scope école.
 - **Rétention AuditEvent (CNDP)** : hors scope école.
-- **Ressource compte-rendu** : n'est plus un sujet FHIR — stocké comme champ `consultation.compte_rendu` et transporté via Topic B (dossier complet).
+- **Ressource compte-rendu** : n'est plus un sujet FHIR — stocké comme champ `consultation.compte_rendu`, exposé en `Composition` ; à la sortie, les documents de G5 arrivent par le Topic B (§4.5).
 - **Référentiel Practitioner** : G1 confirme l'ajout de la colonne `inpe` sur `medecin`/`pharmacien`, l'ajout de la claim `inpe` au JWT, et l'exposition dans `GET /api/v1/practitioners?hospitalId={id}`.
 - **Permission d'écriture granulaire** sur les dispensations : S4 n'écrit que dans la prescription d'origine (depuis le 6 décembre 2026, à la réception d'un événement Kafka, §4.6).
 
 ---
 
-*Fin du document — version 2.4, 5 décembre 2026.*
+*Fin du document — version 2.5, 10 décembre 2026.*

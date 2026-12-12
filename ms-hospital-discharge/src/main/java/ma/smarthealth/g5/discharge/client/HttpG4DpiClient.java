@@ -25,9 +25,7 @@ import java.util.Optional;
  * Provisional HTTP adapter. Existing patient/list routes are assumptions, not confirmed G4 contracts.
  * Activated when discharge.g4.use-local-adapter=false.
  */
-@Component
-@Profile("!local & !dev & !test")
-@ConditionalOnProperty(name = "discharge.g4.use-local-adapter", havingValue = "false")
+@Deprecated // Superseded by FhirG4DpiReadClient; deliberately not registered as a bean.
 public class HttpG4DpiClient implements G4DpiClient {
 
     private static final Logger log = LoggerFactory.getLogger(HttpG4DpiClient.class);
@@ -124,7 +122,7 @@ public class HttpG4DpiClient implements G4DpiClient {
     @Override
     public boolean closeEncounter(String encounterId) {
         // G4 write/close endpoint is not yet confirmed in G4 documentation.
-        // Returns false so workflow safely stays in WAITING_G4_SYNC until G4 confirms API or Kafka consumption.
+        // Discharge publication completion is tracked by the Kafka outbox, independently of G4 write APIs.
         log.info("G4 Encounter closure endpoint not yet configured; keeping synchronization pending.");
         return false;
     }

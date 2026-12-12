@@ -18,7 +18,7 @@ class G1PharmacistDirectoryTest {
         var directory = new G1PharmacistDirectory(builder.build(), "http://g1.test", "client-test", "secret-test");
         server.expect(requestTo("http://g1.test/oauth2/token"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(content().string("grant_type=client_credentials&scope=comptes.gestion"))
+                .andExpect(content().string("grant_type=client_credentials&scope=comptes.lecture+comptes.pharmaciens.creation+comptes.pharmaciens.association"))
                 .andRespond(withSuccess("""
                         {"access_token":"fixture-token"}
                         """, MediaType.APPLICATION_JSON));

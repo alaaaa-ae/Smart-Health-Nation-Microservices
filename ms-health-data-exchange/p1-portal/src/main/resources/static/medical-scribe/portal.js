@@ -1,6 +1,6 @@
 // Workspace navigation around the existing HDE and Medical Scribe components.
 (() => {
-  let context = null, role = '', panel = null, frame = null, hidden = [];
+  let context = null, role = '', panel = null, frame = null, hidden = [], frameReadyTimer = null;
   const sidebar = document.querySelector('#professional-sidebar');
   const button = document.querySelector('#nav-scribe');
   const patients = document.querySelector('#nav-patients');
@@ -45,6 +45,7 @@
 
   function close(force = false) {
     if (!panel) return true;
+    if (frameReadyTimer) { clearTimeout(frameReadyTimer); frameReadyTimer = null; }
     const event = new Event('beforeunload', {cancelable: true});
     try { frame.contentWindow.dispatchEvent(event); } catch { /* A failed frame has no editable Scribe document. */ }
     if (!force && event.defaultPrevented && !window.confirm('Des modifications ou un enregistrement ne sont pas sauvegardés. Quitter Medical Scribe ?')) return false;
@@ -54,6 +55,27 @@
     active('patients');
     button.focus();
     return true;
+  }
+
+  window.addEventListener('message', event => {
+    if (!frame || event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
+    if (event.data?.type === 'g5-scribe-ready') {
+      if (frameReadyTimer) { clearTimeout(frameReadyTimer); frameReadyTimer = null; }
+      return;
+    }
+    if (event.data?.type === 'g5-scribe-load-error') showFrameError();
+  });
+
+  function showFrameError() {
+    if (!panel || panel.querySelector('[data-scribe-frame-error]')) return;
+    if (frameReadyTimer) { clearTimeout(frameReadyTimer); frameReadyTimer = null; }
+    frame.hidden = true;
+    const error = document.createElement('p');
+    error.className = 'scribe-frame-error';
+    error.setAttribute('role', 'alert');
+    error.setAttribute('data-scribe-frame-error', 'true');
+    error.textContent = "Medical Scribe ne s'est pas initialisé. Vérifiez le chargement de ses fichiers et réessayez.";
+    panel.append(error);
   }
 
   button.addEventListener('click', () => {
@@ -76,7 +98,9 @@
     frame = document.createElement('iframe');
     frame.title = 'AI Medical Scribe — consultation sélectionnée';
     frame.allow = 'microphone'; frame.className = 'medical-scribe-frame';
-    frame.src = '/medical-scribe/frame.html?' + new URLSearchParams({patientIns: context.patientIns, encounterId: context.encounterId});
+    frame.name = JSON.stringify({patientIns: context.patientIns, encounterId: context.encounterId});
+    frame.srcdoc = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="/"><title>Medical Scribe</title><link rel="stylesheet" href="/medical-scribe/PortalMedicalScribe.css"></head><body style="margin:0"><div id="root"><p role="status">Chargement de Medical Scribe…</p></div><script src="/medical-scribe/PortalMedicalScribe.js"></script></body></html>';
+    frameReadyTimer = setTimeout(showFrameError, 10000);
     panel.append(back, heading, frame);
     workspace.append(panel);
     active('scribe');

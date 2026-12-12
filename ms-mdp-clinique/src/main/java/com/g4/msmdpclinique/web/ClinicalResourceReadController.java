@@ -104,7 +104,8 @@ public class ClinicalResourceReadController {
         return FhirBundle.searchset(items);
     }
 
-    @GetMapping("/fhir/v1/mdp/MedicationRequest")
+    /** The second path is the one G2's pharmacy calls ({@code DispensationClients.FHIR_PATH} in their code). */
+    @GetMapping({"/fhir/v1/mdp/MedicationRequest", "/fhir/v1/mdp/fhir/MedicationRequest"})
     public FhirBundle medicationRequests(
             @RequestParam("patient") String patientIdOrIns,
             @RequestParam(value = "status", required = false) String status) {

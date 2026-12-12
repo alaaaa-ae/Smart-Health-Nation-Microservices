@@ -58,6 +58,27 @@ public class FhirG4DpiClient implements G4DpiFhirClient {
     }
 
     @Override
+    public Optional<String> getConsentEmail(PatientIdentity patient, UserContext user) {
+        JsonNode resource = get("/Patient/{patientId}", user, patient.patientReference());
+        if (!"Patient".equals(text(resource, "resourceType"))) {
+            throw integrationError("G4 did not return a FHIR Patient for contact lookup");
+        }
+        JsonNode telecom = resource.path("telecom");
+        if (!telecom.isArray()) {
+            return Optional.empty();
+        }
+        for (JsonNode contact : telecom) {
+            if ("email".equalsIgnoreCase(text(contact, "system"))) {
+                String value = text(contact, "value");
+                if (value != null && !value.isBlank()) {
+                    return Optional.of(value.trim());
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    @Override
     public List<EncounterSummary> getEncountersByIns(String ins, UserContext user) {
         PatientIdentity patient = getPatientByIns(ins, user)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Patient not found"));
@@ -166,6 +187,11 @@ public class FhirG4DpiClient implements G4DpiFhirClient {
                 List.of(),
                 matchingEncounterItems(allResources, "DocumentReference",
                         encounterReference, this::documentReference)));
+    }
+
+    @Override
+    public JsonNode getEverythingBundle(String patientReference, UserContext user) {
+        return get("/Patient/{patientId}/$everything", user, patientReference);
     }
 
     private JsonNode get(String path, UserContext user, Object... uriVariables) {

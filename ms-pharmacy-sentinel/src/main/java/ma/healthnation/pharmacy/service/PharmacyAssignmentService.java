@@ -24,11 +24,11 @@ public class PharmacyAssignmentService {
     }
 
     public List<Assignment> list(String code) {
-        return repository.list(pharmacies.find(code).code());
+        return repository.list(pharmacies.requirePublic(code).code());
     }
 
     public Assignment create(String code, long uid) {
-        var office = pharmacies.find(code);
+        var office = pharmacies.requirePublic(code);
         if (!office.active()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Officine désactivée.");
         }
@@ -40,7 +40,7 @@ public class PharmacyAssignmentService {
     }
 
     public Assignment end(String code, UUID id) {
-        return repository.end(pharmacies.find(code).code(), id)
+        return repository.end(pharmacies.requirePublic(code).code(), id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Affectation introuvable."));
     }
 

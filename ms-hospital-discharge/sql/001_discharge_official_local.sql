@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS discharge_workflows (
                                  'PREPARING',
                                  'WAITING_MEDICAL_VALIDATION',
                                  'WAITING_DEPARTURE',
+                                 'WAITING_PUBLICATION',
+                                 'PUBLISHED',
                                  'WAITING_G4_SYNC',
                                  'COMPLETED',
                                  'CANCELLED'
@@ -26,6 +28,8 @@ CREATE TABLE IF NOT EXISTS discharge_workflows (
     invoice_id               VARCHAR(100) NULL,             -- Reference facture chez G1 uniquement
     invoice_status           ENUM('NOT_CREATED', 'CREATED', 'FAILED')
                              NOT NULL DEFAULT 'NOT_CREATED',
+    final_bundle_json        LONGTEXT NULL,
+    final_bundle_inputs_json LONGTEXT NULL,
     created_at               DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     updated_at               DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
                                       ON UPDATE CURRENT_TIMESTAMP(3),

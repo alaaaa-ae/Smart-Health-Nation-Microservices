@@ -1,0 +1,68 @@
+# Filming stack, layered over ../verify/compose.yml (project "mdp-demo", driven by demo.py).
+# Adds G1's service registry and api-gateway, our built portal and mongo-express, all on plain localhost
+# addresses so any browser works. Other teams' services are built unchanged and configured only through environment settings.
+# Relative paths resolve from verify/ (the first compose file); demo/ is its sibling, so they read the same.
+# Dev secrets and tmpfs only: nothing survives "down".
+services:
+  ms-identite-ins:
+    environment:
+      IDENTITY_ISSUER: http://localhost:8080   # as deployed: the issuer is the gateway's public URL
+      OTP_RESEND_COOLDOWN: 1s
+      EUREKA_CLIENT_ENABLED: "true"
+      EUREKA_URL: http://service-registry:8761/eureka/
+  service-registry:
+    build: ../../service-registry
+    image: mdp-demo-service-registry
+    environment:
+      EUREKA_SELF_PRESERVATION: "false"
+      EUREKA_RESPONSE_CACHE_UPDATE_INTERVAL_MS: "3000"
+    ports: ["127.0.0.1:8761:8761"]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    tmpfs: [/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+  api-gateway:
+    build: ../../api-gateway
+    image: g4-verify-api-gateway
+    environment:
+      EUREKA_CLIENT_ENABLED: "true"
+      EUREKA_URL: http://service-registry:8761/eureka/
+      EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
+      IDENTITY_SERVICE_URI: http://ms-identite-ins:8001
+      IDENTITY_ISSUER: http://localhost:8080
+      IDENTITY_JWK_SET_URI: http://ms-identite-ins:8001/oauth2/jwks
+      JWT_AUDIENCE: platform-api
+      REDIS_HOST: redis
+      CORS_ALLOWED_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:5176
+      GATEWAY_TRUSTED_PROXIES: '10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|127\.0\.0\.1'
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      redis: {condition: service_healthy}
+      ms-identite-ins: {condition: service_started}
+  ms-mdp-clinique:
+    environment:
+      IDENTITY_ISSUER: http://localhost:8080
+      EUREKA_CLIENT_ENABLED: "true"   # registers at service-registry:8761, our default address
+  portal:
+    build:
+      context: ../portal
+      args:
+        VITE_OIDC_AUTHORITY: http://localhost:8080
+        VITE_OIDC_CLIENT_ID: mdp-portal
+        VITE_OIDC_SCOPE: openid profile
+    image: mdp-demo-portal
+    ports: ["127.0.0.1:5174:80"]
+    depends_on:
+      ms-mdp-clinique: {condition: service_started}
+  mongo-express:
+    image: mongo-express:1.0
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/
+      ME_CONFIG_BASICAUTH: "false"   # loopback only, throwaway data
+    ports: ["127.0.0.1:8081:8081"]
+    depends_on:
+      mongo: {condition: service_healthy}

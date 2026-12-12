@@ -28,6 +28,11 @@ export const MOCK_WORKSPACE_CONTENT: Record<string, WorkspaceContent> = {
       { label: "Réunions à venir", value: 2 },
     ],
   },
+  "/admin": {
+    description:
+      "Créez les comptes des professionnels, attribuez les rôles et gérez les affectations aux établissements.",
+    metrics: [],
+  },
 };
 
 const hoursAgo = (hours: number) =>

@@ -9,6 +9,17 @@ import {
   getSupervisionHub,
   triggerCollecte,
 } from "./api/client";
+import {
+  accessTokenExpiresAt,
+  clearSession,
+  getValidAccessToken,
+  logout,
+  refreshTokens,
+  startLogin,
+} from "./auth/oidc";
+import { hasSuperAdminRole } from "./auth/roles";
+import { resolveSession } from "./auth/session";
+import type { PageState } from "./auth/session";
 import brandLogo from "./assets/smart-health-nation-logo.png";
 import { HistoriqueModal } from "./components/HistoriqueModal";
 import { IndicateurCard } from "./components/IndicateurCard";
@@ -30,6 +41,13 @@ import type {
 const THEME_KEY = "shn-theme";
 type Theme = "light" | "dark";
 type PageId = "services" | "hub" | "qualite" | "volumes";
+
+function sessionExpiree(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
+// Resolved once per page load (React StrictMode runs effects twice in dev; a code works only once).
+let initialSession: Promise<PageState> | null = null;
 
 function getInitialTheme(): Theme {
   const saved = window.localStorage.getItem(THEME_KEY);
@@ -119,6 +137,7 @@ function IconSun() {
 }
 
 export default function App() {
+  const [pageState, setPageState] = useState<PageState>({ status: "loading" });
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [activePage, setActivePage] = useState<PageId>("services");
   const [sources, setSources] = useState<SourceEtat[]>([]);
@@ -143,6 +162,41 @@ export default function App() {
   } | null>(null);
 
   useEffect(() => {
+    let active = true;
+    initialSession ??= resolveSession();
+    void initialSession.then((state) => {
+      if (active) setPageState(state);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Renew the access token a minute before it expires (the refresh token is rotated each time); the
+  // new token may carry other roles, so the access state is recomputed. No expiry = demo mode.
+  useEffect(() => {
+    if (IS_DEMO_MODE) return;
+    if (pageState.status !== "ready" && pageState.status !== "unauthorized") return;
+    const expiresAt = accessTokenExpiresAt();
+    if (!expiresAt) return;
+    const timer = window.setTimeout(async () => {
+      try {
+        await refreshTokens();
+        const token = await getValidAccessToken();
+        setPageState(
+          token && hasSuperAdminRole(token) ? { status: "ready" } : { status: "unauthorized" },
+        );
+      } catch {
+        setPageState({
+          status: "error",
+          message: "Votre session a expiré. Veuillez vous reconnecter.",
+        });
+      }
+    }, Math.max(expiresAt - Date.now() - 60_000, 5_000));
+    return () => window.clearTimeout(timer);
+  }, [pageState]);
+
+  useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     window.localStorage.setItem(THEME_KEY, theme);
   }, [theme]);
@@ -159,6 +213,15 @@ export default function App() {
       getQualityReports(),
       getStats(),
     ]);
+
+    // A 401 after the single refresh attempt means the session is over: back to the login screen.
+    if ([supRes, hubRes, qualRes, statsRes].some((r) => r.status === "rejected" && sessionExpiree(r.reason))) {
+      clearSession();
+      setPageState({
+        status: "error",
+        message: "Votre session a expiré. Veuillez vous reconnecter.",
+      });
+    }
 
     if (supRes.status === "fulfilled") {
       const [srcs, inds] = supRes.value;
@@ -219,12 +282,28 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (pageState.status !== "ready") return;
     void chargerDonnees();
     const timer = window.setInterval(() => {
       void chargerDonnees();
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [chargerDonnees]);
+  }, [pageState.status, chargerDonnees]);
+
+  const handleRetry = () => {
+    setPageState({ status: "redirecting" });
+    void startLogin().catch(() => {
+      setPageState({
+        status: "error",
+        message: "Le service de connexion est injoignable.",
+      });
+    });
+  };
+
+  const handleLogout = () => {
+    setPageState({ status: "loading" });
+    void logout(); // revokes the session, then back to this page logged out
+  };
 
   const handleActualiser = async () => {
     setCollecting(true);
@@ -278,6 +357,76 @@ export default function App() {
   };
 
   const hubDate = extraireDateHub(hubData);
+
+  const authLogo = (
+    <img
+      src={brandLogo}
+      alt="Logo Smart Health Nation – Maroc 2030"
+      className="brand-logo"
+    />
+  );
+
+  if (pageState.status === "loading") {
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          {authLogo}
+          <p className="auth-text" role="status">
+            Vérification de votre session…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (pageState.status === "redirecting") {
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          {authLogo}
+          <p className="auth-text" role="status">
+            Redirection vers la connexion…
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (pageState.status === "error") {
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          {authLogo}
+          <h1 className="auth-title">Échec de la connexion</h1>
+          <p className="auth-text">
+            {pageState.message ??
+              "Une erreur est survenue lors de la connexion. Veuillez réessayer."}
+          </p>
+          <button className="btn btn-primary" type="button" onClick={handleRetry}>
+            Réessayer
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (pageState.status === "unauthorized") {
+    return (
+      <div className="auth-screen">
+        <div className="auth-card">
+          {authLogo}
+          <h1 className="auth-title">Accès réservé au super admin</h1>
+          <p className="auth-text">
+            Votre compte ne dispose pas du rôle SUPER_ADMIN requis pour accéder à la supervision du
+            système.
+          </p>
+          <button className="btn btn-secondary" type="button" onClick={handleLogout}>
+            Se déconnecter
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="dashboard-layout">
@@ -384,6 +533,14 @@ export default function App() {
                 title={theme === "light" ? "Thème sombre" : "Thème clair"}
               >
                 {theme === "light" ? <IconMoon /> : <IconSun />}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleLogout}
+                title="Se déconnecter"
+              >
+                Se déconnecter
               </button>
             </div>
           </div>

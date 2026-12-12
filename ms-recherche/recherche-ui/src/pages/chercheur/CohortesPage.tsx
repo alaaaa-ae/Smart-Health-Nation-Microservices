@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { getCohortStats, type CohortStats } from "../../api/cohortes";
+import AvertissementDonnees from "../../components/ui/AvertissementDonnees";
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -12,7 +13,7 @@ function errorMessage(error: unknown): string {
 }
 
 function formatEffectif(value: number | null): string {
-  if (value === null || value < 10) return "< 10";
+  if (value === null) return "—";
   return new Intl.NumberFormat("fr-MA").format(value);
 }
 
@@ -28,7 +29,7 @@ export default function CohortesPage() {
         1,
         ...((stats?.byRegion ?? [])
           .map(({ count }) => count)
-          .filter((count): count is number => count !== null && count >= 10)),
+          .filter((count): count is number => count !== null)),
       ),
     [stats],
   );
@@ -57,7 +58,7 @@ export default function CohortesPage() {
         <h2>Cohortes et statistiques</h2>
         <p>
           Consultez les effectifs agrégés calculés selon le périmètre structuré
-          de votre projet. Les effectifs inférieurs à 10 sont masqués.
+          de votre projet.
         </p>
       </header>
 
@@ -120,7 +121,7 @@ export default function CohortesPage() {
             <article className="p3-kpi">
               <span>Effectif patient</span>
               <strong>{formatEffectif(stats.patientCount)}</strong>
-              <small>Patients de la cohorte</small>
+              <small>Patients distincts, toutes régions</small>
             </article>
             <article className="p3-kpi">
               <span>Régions</span>
@@ -134,11 +135,12 @@ export default function CohortesPage() {
             </article>
           </div>
 
+          <AvertissementDonnees contexte="cohorte" />
+
           <section className="p3-panel">
             <div className="p3-panel-heading">
               <div>
                 <h3>Répartition des effectifs par région</h3>
-                <p>Les effectifs inférieurs à 10 sont masqués.</p>
               </div>
               {stats.updatedAt && (
                 <time dateTime={stats.updatedAt}>
@@ -158,7 +160,7 @@ export default function CohortesPage() {
                   <li key={region}>
                     <span>{region}</span>
                     <div className="p3-bar-track" aria-hidden="true">
-                      {count !== null && count >= 10 && (
+                      {count !== null && (
                         <span
                           className="p3-bar"
                           style={{

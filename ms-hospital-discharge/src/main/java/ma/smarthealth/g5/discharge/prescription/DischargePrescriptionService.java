@@ -80,7 +80,7 @@ public class DischargePrescriptionService {
         try {
             transactions.executeWithoutResult(tx -> {
                 var w=locked(id,user); var s=step(id);
-                store.putPrescription(id,new ReportDraftStore.PrescriptionDraft(input,Instant.now()));
+                store.putPrescription(id,new ReportDraftStore.PrescriptionDraft(input,Instant.now(),user.userId()));
                 if (s.getStatus()!=DischargeStepStatus.PENDING && (before.isEmpty() || !before.get().content().equals(input))) {
                     s.setStatus(DischargeStepStatus.PENDING); s.setCompletedAt(null); s.setCompletedBy(null); steps.save(s); event(w,"PRESCRIPTION_REOPENED",user.userId());
                 }
@@ -106,7 +106,7 @@ public class DischargePrescriptionService {
         try {
             transactions.executeWithoutResult(tx -> { var w=locked(id,user); var s=step(id);
                 if (s.getStatus()==DischargeStepStatus.NOT_APPLICABLE && before.isPresent() && before.get().content().equals(replacement)) return;
-                store.putPrescription(id,new ReportDraftStore.PrescriptionDraft(replacement,Instant.now()));
+                store.putPrescription(id,new ReportDraftStore.PrescriptionDraft(replacement,Instant.now(),user.userId()));
                 s.setStatus(DischargeStepStatus.NOT_APPLICABLE); s.setCompletedAt(Instant.now()); s.setCompletedBy(user.userId()); steps.save(s); event(w,"PRESCRIPTION_NOT_APPLICABLE",user.userId());
             });
         } catch (RuntimeException ex) { store.restorePrescription(id,before); throw ex; }

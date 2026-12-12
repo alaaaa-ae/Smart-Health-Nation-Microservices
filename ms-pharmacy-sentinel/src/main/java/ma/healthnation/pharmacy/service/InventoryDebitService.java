@@ -2,6 +2,7 @@ package ma.healthnation.pharmacy.service;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.Instant;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -16,9 +17,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class InventoryDebitService {
     private final JdbcTemplate db;
+    private final InventoryShortageSynchronizer shortageSynchronizer;
 
-    public InventoryDebitService(JdbcTemplate db) {
+    public InventoryDebitService(JdbcTemplate db, InventoryShortageSynchronizer shortageSynchronizer) {
         this.db = db;
+        this.shortageSynchronizer = shortageSynchronizer;
     }
 
     @Transactional
@@ -75,6 +78,7 @@ public class InventoryDebitService {
                     (pharmacy_code, medication_id, kind, previous_quantity, new_quantity, actor_uid, occurred_at, dispensation_id)
                 VALUES (?, ?, 'DISPENSATION', ?, ?, ?, ?, ?)
                 """, officeCode, medication, balance + quantity, balance, actorUid, OffsetDateTime.now(ZoneOffset.UTC), dispensationId);
+            shortageSynchronizer.synchronize(officeCode, medication, actorUid, Instant.now());
         }
         return Result.APPLIED;
     }

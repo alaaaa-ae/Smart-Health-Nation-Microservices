@@ -70,6 +70,20 @@ public class SecurityConfig {
             "/api/v1/citizen/subscriptions/unsubscribe/confirm"
     };
 
+    /**
+     * S2 ms-certification-dm-ia: public registry of certified AI medical devices, readable without an
+     * account (ms-certification-dm-ia also permits /public/** itself). GET only.
+     */
+    static final String PUBLIC_CERTIFICATION_GET_PATH = "/api/v1/certification/public/**";
+
+    /** KPI endpoints polled by the supervision collector (entrepot-omop, scope stats.read), see StatsAccess. */
+    static final String[] STATS_PATHS = {
+            "/api/v1/identite/stats",
+            "/api/v1/amo/stats",
+            "/api/v1/fraude/stats",
+            "/api/v1/certification/stats"
+    };
+
     @Bean
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, CorsProperties corsProperties) {
         // 401 + WWW-Authenticate: Bearer, never a redirect (API behaviour); 403 + WWW-Authenticate for
@@ -101,12 +115,13 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, PUBLIC_CITIZEN_GET_PATHS).permitAll()
                         .pathMatchers(HttpMethod.POST, PUBLIC_CITIZEN_POST_PATHS).permitAll()
                         .pathMatchers(HttpMethod.DELETE, "/api/v1/citizen/subscriptions/*").permitAll()
+                        .pathMatchers(HttpMethod.GET, PUBLIC_CERTIFICATION_GET_PATH).permitAll()
                         .pathMatchers("/api/v1/fraud/cases", "/api/v1/fraud/cases/**",
                                 "/api/v1/fraude/cases", "/api/v1/fraude/cases/**")
                         .access((authentication, context) -> authentication
                                 .map(token -> new AuthorizationDecision(amoAgent(token)))
                                 .defaultIfEmpty(new AuthorizationDecision(false)))
-                        .pathMatchers("/api/v1/identite/stats", "/api/v1/amo/stats", "/api/v1/fraude/stats")
+                        .pathMatchers(STATS_PATHS)
                         .access((authentication, context) -> authentication
                                 .map(token -> new AuthorizationDecision(StatsAccess.allows(token)))
                                 .defaultIfEmpty(new AuthorizationDecision(false)))

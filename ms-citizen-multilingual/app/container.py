@@ -7,9 +7,18 @@ from .ai.embedder import Embedder, build_embedder
 from .ai.rag import KnowledgeStore, MemoryKnowledgeStore, build_index
 from .ai.service import CitizenAssistant
 from .config import Settings, get_settings
-from .sentinel import NullSentinelAdapter, SentinelAdapter
-from .storage.memory import MemoryNotificationStore, MemorySubscriptionStore
-from .storage.postgres import PgKnowledgeStore, PgNotificationStore, PgSubscriptionStore
+from .sentinel import HttpSentinelAdapter, NullSentinelAdapter, SentinelAdapter
+from .storage.memory import (
+    MemoryNotificationStore,
+    MemoryPharmacyIntegrationStore,
+    MemorySubscriptionStore,
+)
+from .storage.postgres import (
+    PgKnowledgeStore,
+    PgNotificationStore,
+    PgPharmacyIntegrationStore,
+    PgSubscriptionStore,
+)
 from .verification import VerificationStore
 
 logger = logging.getLogger(__name__)
@@ -22,6 +31,7 @@ class Container:
     knowledge: KnowledgeStore
     subscriptions: MemorySubscriptionStore | PgSubscriptionStore
     notifications: MemoryNotificationStore | PgNotificationStore
+    pharmacy_integrations: MemoryPharmacyIntegrationStore | PgPharmacyIntegrationStore
     assistant: CitizenAssistant
     sentinel: SentinelAdapter
     verification: VerificationStore
@@ -29,10 +39,8 @@ class Container:
 
 def _build_sentinel(settings: Settings) -> SentinelAdapter:
     if settings.pharmacy_sentinel_base_url:
-        logger.warning(
-            "pharmacy_sentinel_base_url is set but no Sentinel contract is implemented "
-            "yet: pharmacy, medication and alert endpoints stay empty"
-        )
+        logger.info("Sentinel integration enabled at %s", settings.pharmacy_sentinel_base_url)
+        return HttpSentinelAdapter(settings)
     return NullSentinelAdapter()
 
 
@@ -50,6 +58,8 @@ def _build_stores(settings: Settings, embedder: Embedder):
             )
             subscriptions = PgSubscriptionStore(settings)
             subscriptions.migrate()
+            pharmacy_integrations = PgPharmacyIntegrationStore(settings)
+            pharmacy_integrations.migrate()
             logger.info(
                 "storage: PostgreSQL (knowledge, subscriptions, notifications) at %s",
                 _redacted_database_url(settings.database_url),
@@ -58,6 +68,7 @@ def _build_stores(settings: Settings, embedder: Embedder):
                 knowledge,
                 subscriptions,
                 PgNotificationStore(settings),
+                pharmacy_integrations,
             )
         except Exception:
             logger.warning(
@@ -67,7 +78,12 @@ def _build_stores(settings: Settings, embedder: Embedder):
     else:
         logger.info("storage: in-memory (DATABASE_URL is not set)")
 
-    return MemoryKnowledgeStore(documents), MemorySubscriptionStore(), MemoryNotificationStore()
+    return (
+        MemoryKnowledgeStore(documents),
+        MemorySubscriptionStore(),
+        MemoryNotificationStore(),
+        MemoryPharmacyIntegrationStore(),
+    )
 
 
 def _redacted_database_url(url: str) -> str:
@@ -80,7 +96,7 @@ def _redacted_database_url(url: str) -> str:
 def get_container() -> Container:
     settings = get_settings()
     embedder = build_embedder(settings.embedding_provider, settings.embedding_model)
-    knowledge, subscriptions, notifications = _build_stores(settings, embedder)
+    knowledge, subscriptions, notifications, pharmacy_integrations = _build_stores(settings, embedder)
     assistant = CitizenAssistant(settings, embedder, knowledge)
     return Container(
         settings=settings,
@@ -88,6 +104,7 @@ def get_container() -> Container:
         knowledge=knowledge,
         subscriptions=subscriptions,
         notifications=notifications,
+        pharmacy_integrations=pharmacy_integrations,
         assistant=assistant,
         sentinel=_build_sentinel(settings),
         verification=VerificationStore(

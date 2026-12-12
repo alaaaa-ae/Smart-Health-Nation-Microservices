@@ -1,9 +1,11 @@
-const clientId = 'pharmacy-sentinel';
+const clientId = import.meta.env.VITE_OAUTH_CLIENT_ID || 'pharmacy-sentinel';
 const gatewayUrl = import.meta.env.VITE_IDENTITY_GATEWAY_URL || 'http://localhost:8080';
 const callbackUrl = import.meta.env.VITE_OAUTH_REDIRECT_URI || 'http://localhost:5173/auth/callback';
+const postLogoutRedirectUrl = import.meta.env.VITE_OAUTH_POST_LOGOUT_REDIRECT_URI || `${window.location.origin}/`;
 const verifierKey = 'pharmacy-oauth-verifier';
 const stateKey = 'pharmacy-oauth-state';
 const returnToKey = 'pharmacy-oauth-return-to';
+const refreshTokenKey = 'pharmacy-oauth-refresh-token';
 let callbackExchange;
 
 function base64Url(bytes) {
@@ -68,10 +70,52 @@ async function exchangeAuthorizationCode() {
   }
 
   localStorage.setItem('token', result.access_token);
+  if (result.id_token) localStorage.setItem('pharmacy-id-token', result.id_token);
+  if (result.refresh_token) sessionStorage.setItem(refreshTokenKey, result.refresh_token);
   sessionStorage.removeItem('pharmacy-dev-token');
   const returnTo = sessionStorage.getItem(returnToKey) || '/';
   sessionStorage.removeItem(verifierKey);
   sessionStorage.removeItem(stateKey);
   sessionStorage.removeItem(returnToKey);
   return returnTo;
+}
+
+export async function logoutFromG1() {
+  const idToken = localStorage.getItem('pharmacy-id-token');
+  const refreshToken = sessionStorage.getItem(refreshTokenKey);
+
+  // Revoke the browser's refresh token first; logout must still continue if revocation fails.
+  if (refreshToken) {
+    try {
+      await fetch(`${gatewayUrl}/oauth2/revoke`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: clientId,
+          token: refreshToken,
+          token_type_hint: 'refresh_token',
+        }),
+      });
+    } catch {
+      // The G1 logout endpoint below remains the authoritative session logout.
+    }
+  }
+
+  localStorage.removeItem('token');
+  localStorage.removeItem('pharmacy-id-token');
+  sessionStorage.removeItem(refreshTokenKey);
+  sessionStorage.removeItem('pharmacy-dev-token');
+
+  if (!idToken) {
+    window.location.assign('/');
+    return;
+  }
+
+  const logout = new URL('/connect/logout', gatewayUrl);
+  logout.search = new URLSearchParams({
+    id_token_hint: idToken,
+    client_id: clientId,
+    post_logout_redirect_uri: postLogoutRedirectUrl,
+  });
+  window.location.assign(logout.toString());
 }

@@ -118,7 +118,7 @@ class _ConnexionIngest:
 def app_test():
     """Application FastAPI minimale avec le seul routeur ``ingest``, JWT neutralisé."""
     application = FastAPI()
-    application.include_router(ingest_router)
+    application.include_router(ingest_router, prefix="/api/v1/entrepot")
     # Court-circuite la vérification JWT : on fournit un claim portant le scope
     # attendu (la sécurité JWT est testée dans tests/test_jwt_auth.py).
     application.dependency_overrides[verify_jwt] = lambda: {"scope": get_ingest_scope()}
@@ -197,7 +197,7 @@ def test_accepte_retourne_200(client, etat):
         nb_anomalies=3,
     )
 
-    response = client.post("/ingest/fhir", json={"resourceType": "Bundle", "entry": []})
+    response = client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle", "entry": []})
 
     assert response.status_code == 200
     assert response.json() == {
@@ -213,7 +213,7 @@ def test_accepte_retourne_200(client, etat):
 def test_sans_region_retourne_200(client, etat):
     etat["comportement"] = _resultat(STATUT_SANS_REGION)
 
-    response = client.post("/ingest/fhir", json={"resourceType": "Bundle", "entry": []})
+    response = client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle", "entry": []})
 
     assert response.status_code == 200
     assert response.json()["statut"] == "sans_region"
@@ -228,7 +228,7 @@ def test_sans_region_retourne_200(client, etat):
 def test_rejete_400_bundle_illisible(client, etat):
     etat["comportement"] = _resultat(STATUT_REJETE, code_http=400)
 
-    response = client.post("/ingest/fhir", json={"resourceType": "Bundle"})
+    response = client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle"})
 
     assert response.status_code == 400
     assert response.json() == {"detail": "Bundle illisible."}
@@ -237,7 +237,7 @@ def test_rejete_400_bundle_illisible(client, etat):
 def test_rejete_422_bundle_inutilisable(client, etat):
     etat["comportement"] = _resultat(STATUT_REJETE, code_http=422)
 
-    response = client.post("/ingest/fhir", json={"resourceType": "Bundle"})
+    response = client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle"})
 
     assert response.status_code == 422
     assert response.json() == {"detail": "Bundle inutilisable."}
@@ -249,25 +249,25 @@ def test_rejete_422_bundle_inutilisable(client, etat):
 
 def test_erreur_traitement_retourne_500(client, etat):
     etat["comportement"] = ErreurTraitement("échec écriture")
-    response = client.post("/ingest/fhir", json={"resourceType": "Bundle"})
+    response = client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle"})
     assert response.status_code == 500
 
 
 def test_erreur_journal_retourne_500(client, etat):
     etat["comportement"] = ErreurJournal("échec journal")
-    response = client.post("/ingest/fhir", json={"resourceType": "Bundle"})
+    response = client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle"})
     assert response.status_code == 500
 
 
 def test_value_error_retourne_500(client, etat):
     etat["comportement"] = ValueError("source inconnue")
-    response = client.post("/ingest/fhir", json={"resourceType": "Bundle"})
+    response = client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle"})
     assert response.status_code == 500
 
 
 def test_erreur_imprevue_retourne_500(client, etat):
     etat["comportement"] = RuntimeError("panne inattendue")
-    response = client.post("/ingest/fhir", json={"resourceType": "Bundle"})
+    response = client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle"})
     assert response.status_code == 500
 
 
@@ -275,7 +275,7 @@ def test_500_ne_fuite_aucune_donnee_sensible(client, etat):
     # L'exception porte un marqueur « sensible » qui ne doit JAMAIS apparaître.
     etat["comportement"] = ErreurTraitement("INS=SECRET-INS-9999 pseudonyme=P-DEADBEEF")
 
-    response = client.post("/ingest/fhir", json={"resourceType": "Bundle"})
+    response = client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle"})
 
     assert response.status_code == 500
     assert response.json() == {"detail": "Erreur interne lors du traitement du Bundle."}
@@ -292,7 +292,7 @@ def test_payload_et_source_transmis_exactement(client, etat):
     bundle = {"resourceType": "Bundle", "type": "collection", "entry": [{"resource": {"id": "x"}}]}
     etat["comportement"] = _resultat(STATUT_ACCEPTE, regions=("region_fes",))
 
-    client.post("/ingest/fhir", json=bundle)
+    client.post("/api/v1/entrepot/ingest/fhir", json=bundle)
 
     assert len(etat["appels"]) == 1
     appel = etat["appels"][0]
@@ -304,7 +304,7 @@ def test_corps_json_de_type_quelconque_est_accepte(client, etat):
     # ``bundle: Any = Body(...)`` : aucun 422 Pydantic sur un corps non-dict.
     etat["comportement"] = _resultat(STATUT_REJETE, code_http=422)
 
-    response = client.post("/ingest/fhir", json=["pas", "un", "bundle", 42])
+    response = client.post("/api/v1/entrepot/ingest/fhir", json=["pas", "un", "bundle", 42])
 
     assert response.status_code == 422  # rejet MÉTIER (service), pas Pydantic
     assert etat["appels"][0]["bundle"] == ["pas", "un", "bundle", 42]
@@ -313,7 +313,7 @@ def test_corps_json_de_type_quelconque_est_accepte(client, etat):
 def test_connexion_utilisee_en_autocommit(client, etat):
     etat["comportement"] = _resultat(STATUT_ACCEPTE)
 
-    client.post("/ingest/fhir", json={"resourceType": "Bundle"})
+    client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle"})
 
     conn = etat["appels"][0]["conn"]
     assert conn is etat["connexions"][0]
@@ -323,7 +323,7 @@ def test_connexion_utilisee_en_autocommit(client, etat):
 def test_connexion_fermee_apres_succes(client, etat):
     etat["comportement"] = _resultat(STATUT_ACCEPTE)
 
-    client.post("/ingest/fhir", json={"resourceType": "Bundle"})
+    client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle"})
 
     assert etat["connexions"][0].fermee is True
 
@@ -331,6 +331,6 @@ def test_connexion_fermee_apres_succes(client, etat):
 def test_connexion_fermee_apres_exception(client, etat):
     etat["comportement"] = ErreurTraitement("échec")
 
-    client.post("/ingest/fhir", json={"resourceType": "Bundle"})
+    client.post("/api/v1/entrepot/ingest/fhir", json={"resourceType": "Bundle"})
 
     assert etat["connexions"][0].fermee is True

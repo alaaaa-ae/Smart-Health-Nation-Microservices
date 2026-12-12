@@ -31,7 +31,7 @@ import static org.mockito.Mockito.when;
 class StatsRoutesTest {
 
     private static final Map<String, WireMockServer> BACKENDS = Map.of(
-            "identite", startBackend(), "amo", startBackend(), "fraude", startBackend());
+            "identite", startBackend(), "amo", startBackend(), "fraude", startBackend(), "certification", startBackend());
 
     @Autowired private WebTestClient client;
     @MockitoBean private ReactiveJwtDecoder decoder;
@@ -41,6 +41,7 @@ class StatsRoutesTest {
         registry.add("IDENTITY_SERVICE_URI", BACKENDS.get("identite")::baseUrl);
         registry.add("FACTURATION_SERVICE_URI", BACKENDS.get("amo")::baseUrl);
         registry.add("FRAUDE_SERVICE_URI", BACKENDS.get("fraude")::baseUrl);
+        registry.add("CERTIFICATION_SERVICE_URI", BACKENDS.get("certification")::baseUrl);
     }
 
     @AfterAll
@@ -49,7 +50,7 @@ class StatsRoutesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"identite", "amo", "fraude"})
+    @ValueSource(strings = {"identite", "amo", "fraude", "certification"})
     void authorizesAndForwardsWithoutRewriting(String source) {
         String path = "/api/v1/" + source + "/stats";
         WireMockServer backend = BACKENDS.get(source);
@@ -78,6 +79,23 @@ class StatsRoutesTest {
 
     private static Jwt.Builder token(String value) {
         return Jwt.withTokenValue(value).header("alg", "RS256").subject("supervision-test");
+    }
+
+    /** S2's public registry: GET without a token is forwarded; other methods and other S2 paths still need one. */
+    @Test
+    void certificationPublicRegistryIsOpenToGetOnly() {
+        WireMockServer s2 = BACKENDS.get("certification");
+        s2.stubFor(get(urlPathMatching("/api/v1/certification/public/registry.*")).willReturn(okJson("[]")));
+        s2.stubFor(any(urlPathEqualTo("/api/v1/certification/dossiers")).willReturn(okJson("[]")));
+
+        client.get().uri("/api/v1/certification/public/registry").exchange().expectStatus().isOk();
+        client.get().uri("/api/v1/certification/public/registry/ai-42").exchange().expectStatus().isOk();
+        s2.verify(1, getRequestedFor(urlEqualTo("/api/v1/certification/public/registry")).withoutHeader("Authorization"));
+
+        client.post().uri("/api/v1/certification/public/registry").exchange().expectStatus().isUnauthorized();
+        client.get().uri("/api/v1/certification/dossiers").exchange().expectStatus().isUnauthorized();
+        client.get().uri("/api/v1/certification/stats").exchange().expectStatus().isUnauthorized();
+        s2.verify(0, getRequestedFor(urlEqualTo("/api/v1/certification/dossiers")));
     }
 
     @Test

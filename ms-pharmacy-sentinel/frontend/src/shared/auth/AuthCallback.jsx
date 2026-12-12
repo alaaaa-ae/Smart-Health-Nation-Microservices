@@ -7,14 +7,14 @@ export default function AuthCallback() {
     let mounted = true;
     finishLogin()
       .then(path => { if (mounted) window.location.replace(path); })
-      .catch(cause => { if (mounted) setError(cause.message || 'La connexion a échoué.'); });
+      .catch(() => { if (mounted) setError('La connexion a échoué. Relancez la connexion.'); });
     return () => { mounted = false; };
   }, []);
 
   return <main className="auth-callback">
     <section className="panel">
       <h1>{error ? 'Connexion impossible' : 'Connexion en cours'}</h1>
-      <p role={error ? 'alert' : 'status'}>{error || 'Vérification de votre session auprès de G1…'}</p>
+      <p role={error ? 'alert' : 'status'}>{error || 'Vérification de votre session…'}</p>
       {error && <a className="button primary" href="/">Retour à Sentinel</a>}
     </section>
   </main>;

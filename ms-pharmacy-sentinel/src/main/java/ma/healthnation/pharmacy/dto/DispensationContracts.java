@@ -13,12 +13,12 @@ public final class DispensationContracts {
     public record Eligibility(UUID contextId, String organismeAmo, boolean droitsOuverts) {}
     public record Confirm(@NotNull UUID dispensationId, @NotNull UUID contextId,
                    @NotBlank @Size(max = 128) String prescriptionRef,
-                   @NotEmpty @Size(max = 50) List<@NotNull @Valid SelectedLine> lines) {}
-    public record SelectedLine(@NotBlank @Size(max = 128) String lineRef, @Positive int quantity) {}
+                   @NotEmpty @Size(max = 1) List<@NotNull @Valid SelectedLine> lines) {}
+    public record SelectedLine(@NotBlank @Size(max = 128) String lineRef, @Positive int quantity,
+                               @NotNull UUID medicationId, @Positive int daysSupply) {}
     public record Prescription(String prescriptionRef, List<PrescriptionLine> lines) {}
     public record PrescriptionLine(String lineRef, String medicationCode, String name, String dosage,
                             java.math.BigDecimal prescribedQuantity, String unit) {}
     public record DpiPrescription(Prescription view, String subject, JsonNode medication, String quantityCode) {}
-    public record DispensedLine(String prescriptionLineRef, String medicationCode, int quantityDispensed, String unit) {}
-    public record Status(UUID dispensationId, String dpi, String facturation) {}
+    public record Status(UUID dispensationId, String dpi, String facturation, String publication) {}
 }

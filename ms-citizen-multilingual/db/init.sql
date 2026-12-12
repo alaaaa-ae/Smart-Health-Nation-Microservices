@@ -77,6 +77,20 @@ CREATE UNIQUE INDEX IF NOT EXISTS notification_events_dedup_idx
     ON notification_events (subscription_id, alert_id)
     WHERE subscription_id IS NOT NULL AND alert_id IS NOT NULL;
 
+CREATE TABLE IF NOT EXISTS pharmacy_integration_requests (
+    id                    uuid PRIMARY KEY,
+    external_request_id   uuid NOT NULL UNIQUE,
+    payload               jsonb NOT NULL,
+    status                varchar(48) NOT NULL,
+    sentinel_request_id   varchar(128),
+    error                 text,
+    created_at            timestamptz NOT NULL DEFAULT now(),
+    updated_at            timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS pharmacy_integration_requests_status_idx
+    ON pharmacy_integration_requests (status, created_at);
+
 -- Every subscription is ACTIVE as soon as consent is recorded: every channel is
 -- simulated, so there is no contact verification to wait for. Promote rows
 -- created before this rule; consent is traceable on every row. The store also

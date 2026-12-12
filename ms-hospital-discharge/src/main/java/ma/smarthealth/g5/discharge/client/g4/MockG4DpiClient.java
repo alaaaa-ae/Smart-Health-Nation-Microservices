@@ -1,5 +1,7 @@
 package ma.smarthealth.g5.discharge.client.g4;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ma.smarthealth.g5.discharge.client.g4.dto.*;
 import ma.smarthealth.g5.discharge.dto.request.*;
 import ma.smarthealth.g5.discharge.exception.DpiServiceUnavailableException;
@@ -29,6 +31,7 @@ public class MockG4DpiClient implements G4DpiClient {
     private final EnumSet<DocumentKind> failedWrites = EnumSet.noneOf(DocumentKind.class);
     private boolean unavailable;
     private int sequence;
+    private final ObjectMapper mapper = new ObjectMapper();
 
     private static G4EncounterDto encounter(String id, String hospital, String doctor, String kind, String status, Instant end) {
         return new G4EncounterDto(id, PATIENT.patientIns(), hospital, doctor, "Cardiologie", kind, status, ADMISSION, end);
@@ -38,6 +41,24 @@ public class MockG4DpiClient implements G4DpiClient {
         checkAvailable();
         if (!PATIENT.patientIns().equals(patientIns)) throw new G4ResourceNotFoundException(G4ResourceNotFoundException.Resource.PATIENT);
         return PATIENT;
+    }
+
+    @Override public synchronized JsonNode getEverythingBundle(String patientIns, String encounterId) {
+        checkAvailable();
+        if (!PATIENT.patientIns().equals(patientIns)) throw new G4ResourceNotFoundException(G4ResourceNotFoundException.Resource.PATIENT);
+        G4EncounterDto encounter = getEncounterById(encounterId);
+        if (!patientIns.equals(encounter.patientIns())) throw new G4ResourceNotFoundException(G4ResourceNotFoundException.Resource.ENCOUNTER);
+        var bundle = mapper.createObjectNode().put("resourceType", "Bundle").put("type", "searchset");
+        var entries = bundle.putArray("entry");
+        var patient = mapper.createObjectNode().put("resourceType", "Patient").put("id", PATIENT.patientReference());
+        patient.putArray("identifier").addObject().put("value", PATIENT.patientIns());
+        var stay = mapper.createObjectNode().put("resourceType", "Encounter").put("id", encounter.encounterId())
+                .put("status", encounter.status());
+        stay.putObject("subject").put("reference", "Patient/" + PATIENT.patientReference());
+        stay.putObject("serviceProvider").put("reference", "Organization/" + encounter.hospitalId());
+        entries.addObject().put("fullUrl", "Patient/" + PATIENT.patientReference()).set("resource", patient);
+        entries.addObject().put("fullUrl", "Encounter/" + encounter.encounterId()).set("resource", stay);
+        return bundle;
     }
 
     @Override public synchronized G4EncounterDto getEncounterById(String encounterId) {

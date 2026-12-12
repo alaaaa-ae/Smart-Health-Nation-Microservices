@@ -193,8 +193,11 @@
                                 <option value="">Tous les statuts</option>
                                 <option value="PREPARING">En préparation médicale</option>
                                 <option value="WAITING_MEDICAL_VALIDATION">En attente de validation médicale</option>
-                                <option value="WAITING_G4_SYNC">Attente synchronisation DPI</option>
-                                <option value="COMPLETED">Sorties finalisées</option>
+                                <option value="WAITING_DEPARTURE">Départ à confirmer</option>
+                                <option value="WAITING_PUBLICATION">Publication Kafka en attente</option>
+                                <option value="PUBLISHED">Bundle diffusé (ack Kafka)</option>
+                                <option value="WAITING_G4_SYNC">Ancien état à reprendre</option>
+                                <option value="COMPLETED">Anciennes sorties clôturées</option>
                                 <option value="CANCELLED">Sorties annulées</option>
                             </select>
                             <button class="btn-ghost" onclick="loadDischarges()">Actualiser</button>

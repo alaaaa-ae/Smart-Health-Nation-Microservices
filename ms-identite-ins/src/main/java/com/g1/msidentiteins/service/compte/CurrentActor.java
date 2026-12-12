@@ -31,15 +31,21 @@ public class CurrentActor {
 
     /**
      * True if the caller is limited to creating brand-new PHARMACIEN accounts: it holds the
-     * pharmacist-creation scope (G2 Sentinel) but cannot manage every account.
+     * pharmacist-creation scope (G2 Sentinel) but neither the pharmacist-association scope nor the
+     * right to manage every account.
      */
     public boolean isLimitedToNewPharmacists() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated() || canManageAllAccounts()) {
             return false;
         }
-        String scope = "SCOPE_" + MethodSecurityConfig.PHARMACIST_CREATION_SCOPE;
-        return authentication.getAuthorities().stream().anyMatch(a -> scope.equals(a.getAuthority()));
+        return hasScope(authentication, MethodSecurityConfig.PHARMACIST_CREATION_SCOPE)
+                && !hasScope(authentication, MethodSecurityConfig.PHARMACIST_ASSOCIATION_SCOPE);
+    }
+
+    private static boolean hasScope(Authentication authentication, String scope) {
+        String authority = "SCOPE_" + scope;
+        return authentication.getAuthorities().stream().anyMatch(a -> authority.equals(a.getAuthority()));
     }
 
     /**

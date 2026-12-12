@@ -9,7 +9,7 @@ spring:
       uri: ${SPRING_DATA_MONGODB_URI:mongodb://mongo:27017/mdp}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
-    # Messages travel as JSON text: Topic C in, Topic A out, and the dead-letter copies.
+    # Messages travel as JSON text: Topics B and C in, Topic A out, and the dead-letter copies.
     consumer:
       group-id: ms-mdp-clinique
       auto-offset-reset: earliest
@@ -35,8 +35,9 @@ mdp:
   kafka:
     topics:
       outbound-a: ${KAFKA_TOPIC_A:g4.dossier.research-consented}
-      inbound-b: ${KAFKA_TOPIC_B:g5.dossier.updated}
-      inbound-c: ${KAFKA_TOPIC_C:g2.dispensation.completed}
+      inbound-b: ${KAFKA_TOPIC_B:g5.discharge.finalized}
+      # Comma-separated: G2 publishes private and public pharmacies on separate topics.
+      inbound-c: ${KAFKA_TOPIC_C:g2.dispensation.private.completed,g4.dispensation.public.completed}
   minio:
     endpoint: ${MINIO_ENDPOINT:http://minio:9000}
     access-key: ${MINIO_ACCESS_KEY}

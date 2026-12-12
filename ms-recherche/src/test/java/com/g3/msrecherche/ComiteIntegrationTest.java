@@ -193,7 +193,7 @@ class ComiteIntegrationTest {
                 .andExpect(jsonPath("$.perimetreStructure").isEmpty());
 
         jdbc.update("UPDATE recherche.projet SET perimetre_structure = ?::jsonb WHERE id = ?", """
-                {"regions":["FES","TANGER"],"periode":{"debut":"2024-01-01","fin":"2024-12-31"},
+                {"regions":["FES_MEKNES","TANGER_TETOUAN_AL_HOCEIMA"],"periode":{"debut":"2024-01-01","fin":"2024-12-31"},
                  "diagnostics":["http://snomed.info/sct|44054006"],"domaines":["CONDITION"]}
                 """, id);
 

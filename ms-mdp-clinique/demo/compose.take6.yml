@@ -1,0 +1,12 @@
+# Take 6: layered after ../verify/compose.integration.yml, compose.take2.yml (S3 and its UI), compose.take4.yml
+# (S1 and the screens) and compose.s2.yml (S2). Points S3 and S2 at each other and at S1, through G1's gateway.
+services:
+  ms-macert-soc:
+    environment:
+      S1_BASE_URL: http://api-gateway:8080
+      S2_BASE_URL: http://api-gateway:8080
+  ms-certification-dm-ia:
+    environment:
+      S3_BASE_URL: http://api-gateway:8080
+      # S2 sends its decisions to S3 every 30 s; 5 s for filming.
+      OUTBOX_DISPATCH_DELAY_MS: "5000"

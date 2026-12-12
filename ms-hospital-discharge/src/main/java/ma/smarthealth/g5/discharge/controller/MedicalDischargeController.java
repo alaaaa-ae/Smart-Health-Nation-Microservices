@@ -9,6 +9,8 @@ import ma.smarthealth.g5.discharge.dto.request.CreateDischargeRequest;
 import ma.smarthealth.g5.discharge.dto.response.DischargeDetailsResponse;
 import ma.smarthealth.g5.discharge.dto.response.DischargeContextResponse;
 import ma.smarthealth.g5.discharge.dto.response.DischargeResponse;
+import ma.smarthealth.g5.discharge.dto.response.PreparedDischargeBundleResponse;
+import ma.smarthealth.g5.discharge.service.DischargeFinalBundleService;
 import ma.smarthealth.g5.discharge.service.MedicalDischargeService;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -18,7 +20,11 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/discharge")
 public class MedicalDischargeController {
     private final MedicalDischargeService service;
-    public MedicalDischargeController(MedicalDischargeService service) { this.service = service; }
+    private final DischargeFinalBundleService bundles;
+    public MedicalDischargeController(MedicalDischargeService service, DischargeFinalBundleService bundles) {
+        this.service = service;
+        this.bundles = bundles;
+    }
 
     @Operation(summary = "Initialiser une sortie hospitalière", description = "JWT G1 médecin requis ; règle provisoire : établissement actif et médecin du séjour identiques, classe IMP et statut in-progress. G4 est simulé tant que son contrat réel n'est pas intégré.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(examples = @ExampleObject(value = "{\"encounterId\":\"ENC-001\"}"))),
@@ -38,6 +44,12 @@ public class MedicalDischargeController {
 
     @GetMapping("/{id}/context")
     public DischargeContextResponse context(@PathVariable long id) { return service.getDischargeContext(id); }
+
+    @PostMapping("/{id}/final-bundle")
+    public PreparedDischargeBundleResponse prepareFinalBundle(@PathVariable long id) { return bundles.prepare(id); }
+
+    @GetMapping("/{id}/final-bundle")
+    public PreparedDischargeBundleResponse getFinalBundle(@PathVariable long id) { return bundles.getPrepared(id); }
 
     @GetMapping("/my")
     public Page<DischargeResponse> mine(@RequestParam(defaultValue = "0") int page,

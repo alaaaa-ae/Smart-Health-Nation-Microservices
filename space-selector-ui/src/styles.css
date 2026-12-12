@@ -1134,3 +1134,22 @@ button {
     transform: none;
   }
 }
+
+/* Other groups' frontends: plain links, same card look as the G1 spaces. */
+.partner-section {
+  margin-top: var(--space-8);
+}
+
+.partner-heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-xl);
+}
+
+.partner-intro {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.partner-card {
+  min-height: 0;
+}

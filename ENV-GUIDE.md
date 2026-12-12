@@ -98,26 +98,55 @@ On the control plane, each LXC clones the repository and runs **its** service fr
 | `172.16.1.242` | `scripts/setup-env.sh` | `scripts/control-plane.sh gateway` | `… gateway logs -f api-gateway` |
 | `172.16.1.244` | | `scripts/control-plane.sh kafka`, then `scripts/create-kafka-topics.sh` | `… kafka logs -f` |
 
-### Services métier G1 sur le LXC `172.16.1.221`
+G1's own LXC (`172.16.1.221`) runs two Compose files from the repository root:
 
-Depuis la racine du dépôt dans le LXC, renseigner `FACTURATION_POSTGRES_PASSWORD` et `FRAUDE_POSTGRES_PASSWORD` dans un fichier `.env` accessible uniquement à son propriétaire. Générer deux mots de passe distincts et conserver les mêmes valeurs tant que les volumes PostgreSQL sont utilisés.
+| File | Runs | Ports |
+|---|---|---|
+| `deploy-compose.g1-frontends.yml` | space-selector-ui, g1-portal-ui, admin-ui (static files served by nginx; the portal forwards `/api/` to the gateway) | 5174, 5173, 5178 |
+| `deploy-compose.g1-backends.yml` | ms-facturation-amo and ms-ia-fraude, each with its PostgreSQL (not published); optional fraud Kafka worker (`--profile kafka`) | 8002, 8003 |
 
-Quand Eureka, l’identité et Kafka sont disponibles, démarrer les deux API et le consommateur Kafka G1.
+Every address defaults to the deployment plan. On the G1 LXC, from the repository root, after the control plane is up:
 
 ```bash
-docker compose -f deploy-compose.yml up -d --build ms-facturation-amo ms-ia-fraude ms-ia-fraude-kafka
-docker compose -f deploy-compose.yml ps -a
-curl -fsS http://172.16.1.221:8002/actuator/health
-curl -fsS http://172.16.1.221:8003/health
-curl -fsS -H 'Accept: application/json' http://172.16.1.241:8761/eureka/apps/MS-FACTURATION-AMO
-curl -fsS -H 'Accept: application/json' http://172.16.1.241:8761/eureka/apps/MS-IA-FRAUDE
+cp deploy-g1.env.example .env      # then fill FACTURATION_DB_PASSWORD and FRAUDE_POSTGRES_PASSWORD
+docker compose -f deploy-compose.g1-backends.yml up -d --build
+docker compose -f deploy-compose.g1-frontends.yml up -d --build
 ```
 
-Les deux services d’initialisation doivent terminer avec le code 0. Vérifier dans Eureka que les deux instances annoncent `172.16.1.221` et leurs ports respectifs `8002` et `8003`.
+- **The root `.env` comes from `deploy-g1.env.example`, never from the root `.env.example`.** Compose reads the root `.env` automatically. The root `.env.example` is for the local all-in-one `docker-compose.yml`, and its `IDENTITY_ISSUER` / `EUREKA_URL` / `KAFKA_BOOTSTRAP_SERVERS` would replace the plan addresses: tokens would be rejected and Eureka unreachable, with no clear error.
+- **Database passwords:** set both before the first start. Each database keeps the password it was created with.
+- **Frontends have no `.env` of their own.** Their `VITE_*` values are build args, filled in by `deploy-compose.g1-frontends.yml` from `G1_HOST`, `GATEWAY_URL` and the partner URLs (plan addresses by default), and baked into the JavaScript when the image is built. After changing one, build again (`up -d --build`). Only g1-portal-ui also reads `GATEWAY_URL` at run time, for its nginx `/api/` proxy.
+- **Checks:**
+  - `http://172.16.1.241:8761` lists `MS-FACTURATION-AMO` and `MS-IA-FRAUDE` at `172.16.1.221`;
+  - `http://172.16.1.221:8002/actuator/health` and `http://172.16.1.221:8003/health` answer `UP`;
+  - `http://172.16.1.221:5174` shows the login button.
 
-Si Kafka est indisponible, la vérification HTTP seule se fait en lançant les deux API avec `FACTURATION_KAFKA_ENABLED=false` et en omettant `ms-ia-fraude-kafka`. Rétablir `FACTURATION_KAFKA_ENABLED=true` puis relancer la commande complète quand le courtier répond.
+### Activer Kafka et reprendre un déploiement G1 existant
 
-Les portails peuvent être démarrés séparément avec `docker compose -f deploy-compose.yml up -d --build space-selector-ui g1-portal-ui`. Le sélecteur écoute sur `5174` et le portail sur `5173`. Reconstruire leurs images après modification de `G1_HOST` ou `GATEWAY_URL`.
+Quand Kafka est joignable, régler `FACTURATION_KAFKA_ENABLED=true` dans le `.env` du LXC, puis lancer les composants métier et le consommateur.
+
+```bash
+docker compose -f deploy-compose.g1-backends.yml --profile kafka up -d --build
+docker compose -f deploy-compose.g1-backends.yml --profile kafka ps -a
+```
+
+Les tâches `fraude-db-init` et `g1-kafka-init` doivent terminer avec le code 0. Les topics G1 sont créés sur le broker du plan de contrôle. Pour une vérification HTTP avant sa mise en service, conserver `FACTURATION_KAFKA_ENABLED=false` et démarrer le Compose des API sans le profil `kafka`.
+
+Sur le LXC qui utilise déjà l’ancien `deploy-compose.yml`, réutiliser le `.env` existant et ses mots de passe. Le nouveau Compose accepte aussi l’ancien nom `FACTURATION_POSTGRES_PASSWORD`. S’assurer que les volumes existent avec `docker volume inspect g1_facturation-postgres-data g1_fraude-postgres-data`, puis déclarer ces volumes comme externes dans le `.env` utilisé par le nouveau Compose. Conserver aussi le réglage `USE_MOCK_EXTERNAL` souhaité. Le nouveau Compose active par défaut les adaptateurs simulés, réservés aux données de démonstration.
+
+```dotenv
+G1_POSTGRES_VOLUMES_EXTERNAL=true
+FACTURATION_POSTGRES_VOLUME=g1_facturation-postgres-data
+FRAUDE_POSTGRES_VOLUME=g1_fraude-postgres-data
+```
+
+Depuis le répertoire de l’ancien déploiement, arrêter ses composants métier avant de lancer les API depuis le nouveau clone.
+
+```bash
+docker compose -f deploy-compose.yml stop ms-facturation-amo ms-ia-fraude ms-ia-fraude-kafka postgres-facturation postgres-fraude
+```
+
+Vérifier les deux URL de santé et les deux instances Eureka indiquées ci-dessus.
 
 Each LXC runs `setup-env.sh` itself: no secret has to be copied between LXCs (the identity secrets and keystore are only used on `.243`, the gateway only needs its own Redis password, the registry has none). Then check, in this order:
 

@@ -9,7 +9,7 @@ public record DepartureConfirmationResponse(
     DischargeStatus status,
     Instant departureConfirmedAt,
     String confirmedBy,
-    boolean g4SyncConfirmed,
+    boolean publicationAcknowledged,
     String message,
     DischargeDossierUpdatedEvent kafkaEventPreview
 ) {}

@@ -12,6 +12,17 @@ spring:
       ddl-auto: none
     properties:
       hibernate.jdbc.time_zone: UTC
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      retries: 2147483647
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        delivery.timeout.ms: 120000
   security:
     oauth2:
       resourceserver:
@@ -34,10 +45,14 @@ springdoc:
   swagger-ui:
     path: /docs
 discharge:
+  scribe:
+    enabled: ${DISCHARGE_SCRIBE_ENABLED:true}
+    base-url: ${SCRIBE_BASE_URL:http://localhost:8015}
   auth:
     mode: ${DISCHARGE_AUTH_MODE:g1}
   g4:
-    base-url: ${G4_DPI_BASE_URL:http://localhost:8012}
+    mode: ${DISCHARGE_G4_MODE:fhir}
+    base-url: ${G4_DPI_BASE_URL:http://localhost:8012/fhir/v1/mdp}
     use-local-adapter: false
     connect-timeout-ms: 3000
     read-timeout-ms: 5000
@@ -47,6 +62,15 @@ discharge:
     default-consultation-rate: 300.00
     default-procedure-rate: 450.00
   kafka:
-    enabled: false
+    enabled: ${DISCHARGE_KAFKA_ENABLED:false}
     topic: discharge.dossier.updated
     schema-version: 1
+    final-bundle-topic: ${DISCHARGE_FINAL_BUNDLE_TOPIC:g5.discharge.finalized}
+    final-bundle-partitions: ${DISCHARGE_FINAL_BUNDLE_PARTITIONS:1}
+    final-bundle-replicas: ${DISCHARGE_FINAL_BUNDLE_REPLICAS:1}
+    relay-delay-ms: ${DISCHARGE_KAFKA_RELAY_DELAY_MS:1000}
+    send-timeout-ms: ${DISCHARGE_KAFKA_SEND_TIMEOUT_MS:5000}
+    outbox-backfill-delay-ms: ${DISCHARGE_KAFKA_OUTBOX_BACKFILL_DELAY_MS:30000}
+  bundle:
+    snapshot-max-age-ms: ${DISCHARGE_BUNDLE_SNAPSHOT_MAX_AGE_MS:86400000}
+    retry-delay-ms: ${DISCHARGE_BUNDLE_RETRY_DELAY_MS:30000}

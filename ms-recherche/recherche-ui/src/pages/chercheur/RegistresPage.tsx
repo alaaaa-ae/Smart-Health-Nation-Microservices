@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { searchRegistry, type RegistryResult } from "../../api/cohortes";
+import AvertissementDonnees from "../../components/ui/AvertissementDonnees";
 
 export default function RegistresPage() {
   const [query, setQuery] = useState("");
@@ -40,7 +41,7 @@ export default function RegistresPage() {
         <h2>Registres de pathologies</h2>
         <p>
           Consultez les effectifs agrégés par région pour un code de pathologie
-          présent dans l’entrepôt. Les effectifs inférieurs à 10 sont masqués.
+          présent dans l’entrepôt.
         </p>
       </header>
 
@@ -110,8 +111,8 @@ export default function RegistresPage() {
                 <div key={item.label}>
                   <dt>{item.label}</dt>
                   <dd>
-                    {item.value === null || item.value < 10
-                      ? "< 10"
+                    {item.value === null
+                      ? "—"
                       : new Intl.NumberFormat("fr-MA").format(item.value)}
                     {item.unit ? ` ${item.unit}` : ""}
                   </dd>
@@ -121,6 +122,7 @@ export default function RegistresPage() {
           )}
         </article>
       )}
+      {state === "ready" && result && <AvertissementDonnees contexte="registre" />}
     </section>
   );
 }

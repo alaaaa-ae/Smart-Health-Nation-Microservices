@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.DataClassRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import ma.healthnation.pharmacy.entity.PharmacySector;
 
 @Repository
 public class PharmacyAssignmentRepository {
@@ -21,7 +22,11 @@ public class PharmacyAssignmentRepository {
     public record Assignment(UUID id, String pharmacyCode, String pharmacistUid, String inpe,
                              OffsetDateTime startedAt, OffsetDateTime endedAt) {}
 
-    public record Office(String code, String name) {}
+    public record Office(String code, String name, PharmacySector sector) {
+        public Office(String code, String name) {
+            this(code, name, PharmacySector.PRIVATE);
+        }
+    }
 
     public List<Assignment> list(String office) {
         return jdbc.query("""
@@ -50,7 +55,7 @@ public class PharmacyAssignmentRepository {
 
     public List<Office> accessibleOffices(String uid, String inpe) {
         return jdbc.query("""
-                SELECT o.code, o.name FROM pharmacy_office o
+                SELECT o.code, o.name, o.sector FROM pharmacy_office o
                 JOIN pharmacist_assignment a ON a.pharmacy_code = o.code
                 WHERE a.pharmacist_uid = ? AND a.inpe = ? AND a.ended_at IS NULL AND o.active
                 ORDER BY o.name, o.code

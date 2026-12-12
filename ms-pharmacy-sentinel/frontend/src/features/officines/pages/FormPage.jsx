@@ -8,8 +8,8 @@ import { directory, officeApi } from '../paths';
 export default function FormPage({ token, office, state }) {
   const editing = Boolean(state);
   const closeHref = directory + window.location.search;
-  return <FormDrawer title={editing ? 'Modifier une officine' : 'Créer une officine'}
-    description={office?.name || 'Renseignez les informations administratives et géographiques.'} closeHref={closeHref}>
+  return <FormDrawer title={editing ? 'Modifier la pharmacie' : 'Ajouter une pharmacie publique'}
+    context="Secteur public" description={office?.name || 'Renseignez la fiche et le pharmacien responsable.'} closeHref={closeHref}>
     {state && <DataFeedback state={state} />}
     {(!editing || office) && <OfficeForm token={token} office={office} cancel={closeHref} />}
   </FormDrawer>;

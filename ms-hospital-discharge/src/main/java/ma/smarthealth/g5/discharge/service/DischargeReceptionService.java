@@ -7,6 +7,8 @@ import ma.smarthealth.g5.discharge.domain.DischargeStatus;
 import ma.smarthealth.g5.discharge.domain.DischargeStatusTransitionPolicy;
 import ma.smarthealth.g5.discharge.domain.DischargeStep;
 import ma.smarthealth.g5.discharge.domain.DischargeWorkflow;
+import ma.smarthealth.g5.discharge.domain.InvoiceRecordStatus;
+import ma.smarthealth.g5.discharge.domain.InvoiceStatus;
 import ma.smarthealth.g5.discharge.dto.DepartureConfirmationResponse;
 import ma.smarthealth.g5.discharge.dto.DischargeDetailsDto;
 import ma.smarthealth.g5.discharge.dto.DischargeDossierUpdatedEvent;
@@ -26,6 +28,7 @@ import ma.smarthealth.g5.discharge.security.ReceptionistContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
@@ -41,6 +44,7 @@ public class DischargeReceptionService {
     private final InvoiceGenerationService invoiceGenerationService;
     private final KafkaEventPreviewService kafkaEventPreviewService;
     private final G4DpiClient g4DpiClient;
+    private final ApplicationEventPublisher events;
 
     public DischargeReceptionService(
         DischargeWorkflowRepository workflowRepository,
@@ -49,7 +53,8 @@ public class DischargeReceptionService {
         DischargeInvoiceRepository invoiceRepository,
         InvoiceGenerationService invoiceGenerationService,
         KafkaEventPreviewService kafkaEventPreviewService,
-        G4DpiClient g4DpiClient
+        G4DpiClient g4DpiClient,
+        ApplicationEventPublisher events
     ) {
         this.workflowRepository = workflowRepository;
         this.stepRepository = stepRepository;
@@ -58,6 +63,7 @@ public class DischargeReceptionService {
         this.invoiceGenerationService = invoiceGenerationService;
         this.kafkaEventPreviewService = kafkaEventPreviewService;
         this.g4DpiClient = g4DpiClient;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -116,63 +122,58 @@ public class DischargeReceptionService {
             throw new ApiException(HttpStatus.FORBIDDEN, "HOSPITAL_FORBIDDEN", "Accès interdit pour cet établissement.");
         }
 
-        if (workflow.getStatus() == DischargeStatus.COMPLETED) {
+        if (DischargeStatusTransitionPolicy.isTerminal(workflow.getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT, "ALREADY_COMPLETED", "Le départ a déjà été confirmé.");
         }
 
         if (workflow.getStatus() != DischargeStatus.WAITING_DEPARTURE
+            && workflow.getStatus() != DischargeStatus.WAITING_PUBLICATION
             && workflow.getStatus() != DischargeStatus.WAITING_G4_SYNC) {
             throw new ApiException(
                 HttpStatus.UNPROCESSABLE_ENTITY,
                 "INVALID_STATUS_FOR_DEPARTURE",
-                "Le dossier doit être au statut WAITING_DEPARTURE ou WAITING_G4_SYNC pour confirmer le départ."
+                "Le dossier doit être prêt au départ ou en attente de publication Kafka."
             );
         }
         if (workflow.getMedicalValidatedAt() == null) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "MEDICAL_VALIDATION_MISSING", "La validation médicale est requise avant le départ.");
         }
 
+        DischargeInvoice invoice = invoiceRepository.findByDischargeId(dischargeId)
+            .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVOICE_REQUIRED", "Générez la facture de sortie avant de confirmer le départ."));
+        if (invoice.getStatus() != InvoiceRecordStatus.GENERATED
+            || invoice.getIssuedBy() == null || invoice.getIssuedBy().isBlank()
+            || invoice.getLines() == null || invoice.getLines().isEmpty()
+            || !workflow.getPatientIns().equals(invoice.getPatientIns())
+            || !workflow.getEncounterId().equals(invoice.getEncounterId())
+            || !workflow.getHospitalId().equals(invoice.getHospitalId())
+            || workflow.getInvoiceStatus() != InvoiceStatus.CREATED
+            || workflow.getInvoiceId() == null || !workflow.getInvoiceId().equals(invoice.getInvoiceNumber())) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVOICE_INCOMPLETE", "La facture de sortie n'est pas complète dans G5.");
+        }
+
         if (workflow.getDepartureConfirmedAt() == null) {
             workflow.setDepartureConfirmedAt(Instant.now());
             workflow.setConfirmedBy(ctx.uid());
-            saveEvent(workflow, "DEPARTURE_CONFIRMATION_REQUESTED", ctx.uid(), "Confirmation administrative du départ");
+            saveEvent(workflow, "DEPARTURE_CONFIRMED_G5", ctx.uid(), "Départ confirmé dans G5; publication du Bundle en attente");
         }
-
-        boolean g4Closed;
-        try {
-            g4Closed = g4DpiClient.closeEncounter(workflow.getEncounterId());
-        } catch (DpiServiceUnavailableException | RestClientException ex) {
-            g4Closed = false;
-        } catch (ApiException ex) {
-            if (!ex.getStatus().is5xxServerError()) throw ex;
-            g4Closed = false;
-        }
-        if (g4Closed) {
-            DischargeStatusTransitionPolicy.requireAllowed(workflow.getStatus(), DischargeStatus.COMPLETED);
-            workflow.setStatus(DischargeStatus.COMPLETED);
-            saveEvent(workflow, "DEPARTURE_CONFIRMED", ctx.uid(), "Départ confirmé et séjour clôturé dans G4");
-        } else {
-            if (workflow.getStatus() != DischargeStatus.WAITING_G4_SYNC) {
-                DischargeStatusTransitionPolicy.requireAllowed(workflow.getStatus(), DischargeStatus.WAITING_G4_SYNC);
-                workflow.setStatus(DischargeStatus.WAITING_G4_SYNC);
-            }
-            saveEvent(workflow, "G4_DEPARTURE_SYNC_FAILED", ctx.uid(), "Clôture G4 non confirmée; dossier en attente de synchronisation");
+        if (workflow.getStatus() != DischargeStatus.WAITING_PUBLICATION) {
+            DischargeStatusTransitionPolicy.requireAllowed(workflow.getStatus(), DischargeStatus.WAITING_PUBLICATION);
+            workflow.setStatus(DischargeStatus.WAITING_PUBLICATION);
         }
 
         DischargeWorkflow saved = workflowRepository.save(workflow);
-        DischargeInvoice invoice = invoiceRepository.findByDischargeId(dischargeId).orElse(null);
+        events.publishEvent(new DepartureConfirmedG5Event(saved.getId()));
         DischargeDossierUpdatedEvent kafkaPreview = kafkaEventPreviewService.buildPreview(saved, invoice);
 
-        String message = g4Closed
-            ? "Départ confirmé et dossier finalisé (COMPLETED)."
-            : "Départ enregistré localement; en attente de confirmation de clôture G4 (WAITING_G4_SYNC).";
+        String message = "Départ confirmé dans G5. Publication du Bundle en attente (WAITING_PUBLICATION); ce statut ne confirme aucun enregistrement dans le DPI G4.";
 
         return new DepartureConfirmationResponse(
             saved.getId(),
             saved.getStatus(),
             saved.getDepartureConfirmedAt(),
             saved.getConfirmedBy(),
-            g4Closed,
+            false,
             message,
             kafkaPreview
         );

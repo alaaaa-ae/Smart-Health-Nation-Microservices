@@ -3,7 +3,6 @@ package ma.smarthealth.g5.portal.scribe;
 import java.util.List;
 import ma.smarthealth.g5.portal.patient.PatientRecordService;
 import ma.smarthealth.g5.portal.security.UserContextResolver;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -16,13 +15,13 @@ import org.springframework.web.server.ResponseStatusException;
 public class ScribeContextController {
     private final PatientRecordService patients;
     private final UserContextResolver users;
-    private final boolean fictitious;
+    private final SyntheticContextPolicy synthetic;
 
     public ScribeContextController(PatientRecordService patients, UserContextResolver users,
-            @Value("${app.g4.mode}") String g4Mode) {
+            SyntheticContextPolicy synthetic) {
         this.patients = patients;
         this.users = users;
-        this.fictitious = "mock".equalsIgnoreCase(g4Mode);
+        this.synthetic = synthetic;
     }
 
     @GetMapping("/{ins}/scribe-context")
@@ -40,7 +39,9 @@ public class ScribeContextController {
                 .map(encounter -> new Consultation(patient.patientIns(), encounter.encounterId(),
                         patient.givenName() + " " + patient.familyName(), encounter.start(), user.professionalId(),
                         encounter.hospitalId(), encounter.reason(), String.join("; ", summary.allergies()),
-                        fictitious, encounter.type()))
+                        false, encounter.type()))
+                .map(c -> new Consultation(c.patientIns(), c.encounterId(), c.patientName(), c.consultationDate(),
+                        c.doctorInpe(), c.establishment(), c.motif(), c.allergies(), synthetic.permits(c), c.medicalService()))
                 .toList();
     }
 

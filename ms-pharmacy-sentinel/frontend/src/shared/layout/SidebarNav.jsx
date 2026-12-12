@@ -13,6 +13,11 @@ export default function SidebarNav({ expanded, groups, subtitle = "Administratio
       { label: 'Médicaments', href: '/admin/medicaments', icon: 'pill' },
     ] : []),
     ...(admin ? [{ label: 'Consolidation des ruptures', href: '/admin/securite-sanitaire/ruptures', icon: 'grid' }] : []),
+    ...(admin ? [
+      { label: 'Réseau sentinelle', href: '/admin/collecte/reseau-sentinelle', icon: 'users', group: 'collecte' },
+      { label: 'Signaux sanitaires', href: '/admin/surveillance/signaux', icon: 'warning', group: 'collecte' },
+      { label: 'Statistiques', href: '/admin/statistiques', icon: 'grid', group: 'collecte' },
+    ] : []),
     ...(pharmacist ? [
       { label: 'Mes ruptures', href: '/pharmacien/securite-sanitaire/ruptures', icon: 'pill' },
       { label: 'Pharmacovigilance', href: '/pharmacien/securite-sanitaire/pharmacovigilance', icon: 'bell' },
@@ -32,6 +37,9 @@ export default function SidebarNav({ expanded, groups, subtitle = "Administratio
       {(admin || pharmacist) && <div className="admin-nav-group"><h2>Sécurité sanitaire</h2>
         {links.filter(({ href }) => href.includes('/securite-sanitaire/'))
           .map(link => <NavLink key={link.href} link={link} path={path} />)}
+      </div>}
+      {admin && <div className="admin-nav-group"><h2>Collecte et surveillance</h2>
+        {links.filter(({ group }) => group === 'collecte').map(link => <NavLink key={link.href} link={link} path={path} />)}
       </div>}
       </>}
     </nav>

@@ -2,6 +2,8 @@ package ma.smarthealth.g5.portal.auth;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import ma.smarthealth.g5.portal.security.UserContextResolver;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -21,6 +23,8 @@ import tools.jackson.databind.JsonNode;
 /** Same-origin transport for the registered public G1 client. No client secret or local identity. */
 @Component
 public class G1OAuthClient {
+    private static final Pattern OAUTH_ERROR = Pattern.compile(
+            "\\\"error\\\"\\s*:\\s*\\\"(invalid_request|invalid_client|invalid_grant|unauthorized_client|unsupported_grant_type|invalid_scope)\\\"");
     private final String mode, clientId, redirectUri, authorizationEndpoint, tokenEndpoint, revocationEndpoint;
     private final RestClient http;
     private final JwtDecoder decoder;
@@ -90,13 +94,32 @@ public class G1OAuthClient {
             users.resolve(decoder.decode(access), null, false);
             return new TokenResponse(access, type, ttl, refresh, idToken);
         } catch (RestClientResponseException ex) {
-            throw new ResponseStatusException(ex.getStatusCode().is4xxClientError()
-                    ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_GATEWAY, "G1 a refusé la demande OAuth2");
+            String error = oauthErrorCode(ex.getResponseBodyAsString());
+            HttpStatus status = "invalid_grant".equals(error) ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_GATEWAY;
+            throw new ResponseStatusException(status, safeOAuthMessage(error));
         } catch (RestClientException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Le serveur G1 est indisponible");
         } catch (JwtException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Jeton G1 invalide");
         }
+    }
+
+    /** Extracts only the standard OAuth error identifier; never forwards/logs G1's response body. */
+    static String oauthErrorCode(String responseBody) {
+        if (responseBody == null || responseBody.length() > 4096) return "unknown_error";
+        Matcher matcher = OAUTH_ERROR.matcher(responseBody);
+        return matcher.find() ? matcher.group(1) : "unknown_error";
+    }
+
+    private static String safeOAuthMessage(String error) {
+        return switch (error) {
+            case "invalid_grant" -> "G1 OAuth2 invalid_grant : code expiré/déjà utilisé ou vérification PKCE refusée.";
+            case "invalid_client" -> "G1 OAuth2 invalid_client : vérifier l'enregistrement public du client g1-portal.";
+            case "invalid_request" -> "G1 OAuth2 invalid_request : G1 a refusé un paramètre de l'échange.";
+            case "unauthorized_client", "unsupported_grant_type", "invalid_scope" ->
+                    "G1 OAuth2 " + error + " : vérifier les autorisations du client g1-portal.";
+            default -> "G1 a refusé la demande OAuth2 (erreur non détaillée).";
+        };
     }
 
     private static String text(JsonNode json, String key) {

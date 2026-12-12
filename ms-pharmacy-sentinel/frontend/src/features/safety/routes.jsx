@@ -17,7 +17,7 @@ export default function renderSafetyRoute(path) {
   if (!token) return <AdminLayout compact title={route.title}><SessionRequired roleLabel={route.label} /></AdminLayout>;
   if (!(getTokenClaims(token).roles || []).includes(route.role)) {
     return <AdminLayout compact title={route.title}><section className="safety-notice" role="alert">
-      <h2>Accès non autorisé</h2><p>Cette page exige le rôle {route.role}.</p>
+      <h2>Accès non autorisé</h2><p>Connectez-vous avec un compte Administrateur pharmacie.</p>
     </section></AdminLayout>;
   }
   return <Page token={token} />;

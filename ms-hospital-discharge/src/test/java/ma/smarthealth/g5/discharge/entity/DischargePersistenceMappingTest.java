@@ -75,6 +75,7 @@ class DischargePersistenceMappingTest {
                 {DischargeStepRepository.class, DischargeStep.class},
                 {DischargeEventRepository.class, DischargeEvent.class}}) {
             for (Method method : pair[0].getDeclaredMethods()) {
+                if (method.isAnnotationPresent(org.springframework.data.jpa.repository.Query.class)) continue;
                 assertThatCode(() -> new PartTree(method.getName(), pair[1]))
                         .as(method.getName()).doesNotThrowAnyException();
             }

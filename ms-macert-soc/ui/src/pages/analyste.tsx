@@ -293,7 +293,7 @@ export function IncidentAnalyste() {
             <div><span>Cible</span><strong>{incident.cible ?? "—"}</strong></div>
             <div><span>Détection</span><strong>{dateCourte(incident.date_detection)}</strong></div>
             <div><span>Gravité estimée</span><strong>{incident.gravite_estimee}</strong></div>
-            {incident.ia_id && <div><span>IA</span><strong>{libelleIa(incident.ia_id, s.modeReel)}{incident.certificat_id ? ` · ${incident.certificat_id}` : " · non certifiée"}</strong></div>}
+            {incident.ia_id && <div><span>IA</span><strong>{libelleIa(incident.ia_id, s.modeReel)}{incident.certificat_id ? ` · ${incident.certificat_id}` : s.modeReel ? "" : " · non certifiée"}</strong></div>}
             {incident.perimetre && <div><span>Périmètre</span><strong>{incident.perimetre}</strong></div>}
             <div><span>Analyste</span><strong>{incident.analyste ?? "Non assigné"}</strong></div>
           </div>

@@ -13,14 +13,17 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @Component
 @ConditionalOnProperty(name = "app.g4.mode", havingValue = "mock", matchIfMissing = true)
 public class MockG4DpiFhirClient implements G4DpiFhirClient {
     private static final String RABAT = "HOSPITAL-RABAT";
+    private static final String CASA = "HOSPITAL-CASA";
     private static final PatientIdentity PATIENT_1 = new PatientIdentity(
             "patient-fhir-demo-1001", "INS-DEMO-001", "Amine", "Exemple",
-            "1985-04-12", "male", RABAT);
+            "1985-04-12", "male", CASA);
     private static final PatientIdentity PATIENT_2 = new PatientIdentity(
             "patient-fhir-demo-1002", "INS-DEMO-002", "Nadia", "Fictive",
             "1978-09-23", "female", RABAT);
@@ -129,8 +132,40 @@ public class MockG4DpiFhirClient implements G4DpiFhirClient {
                 PROCEDURES, MEDICATIONS, REPORTS, DOCUMENTS));
     }
 
+    @Override
+    public JsonNode getEverythingBundle(String patientReference, UserContext user) {
+        PatientIdentity patient = getPatient(patientReference, user).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Patient not found"));
+        var bundle = JsonNodeFactory.instance.objectNode();
+        bundle.put("resourceType", "Bundle");
+        bundle.put("type", "searchset");
+        var entries = bundle.putArray("entry");
+        var patientResource = JsonNodeFactory.instance.objectNode();
+        patientResource.put("resourceType", "Patient");
+        patientResource.put("id", patient.patientReference());
+        var identifiers = patientResource.putArray("identifier");
+        identifiers.addObject().put("value", patient.patientIns());
+        entries.addObject().put("fullUrl", "Patient/" + patient.patientReference()).set("resource", patientResource);
+        for (EncounterSummary encounter : getEncountersByIns(patient.patientIns(), user)) {
+            var resource = JsonNodeFactory.instance.objectNode();
+            resource.put("resourceType", "Encounter");
+            resource.put("id", encounter.encounterId());
+            resource.put("status", encounter.status());
+            resource.putObject("subject").put("reference", "Patient/" + patient.patientReference());
+            resource.putObject("serviceProvider").put("reference", "Organization/" + encounter.hospitalId());
+            entries.addObject().put("fullUrl", "Encounter/" + encounter.encounterId()).set("resource", resource);
+        }
+        return bundle;
+    }
+
     private boolean canAccess(PatientIdentity patient, UserContext user) {
-        return user.activeHospitalId().equals(patient.currentHospitalId());
+        if (PATIENT_1.patientReference().equals(patient.patientReference())) {
+            // Explicit fictitious DPI grant: the demo physician at Rabat may view this Casa patient.
+            return "INPE-DEMO-001".equals(user.professionalId())
+                    && RABAT.equals(user.activeHospitalId());
+        }
+        return RABAT.equals(user.activeHospitalId())
+                && RABAT.equals(patient.currentHospitalId());
     }
 
     private void verifyAccess(PatientIdentity patient, UserContext user) {

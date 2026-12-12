@@ -58,6 +58,7 @@ class BundleLu:
         ecartees          : comptage des ressources jetées, par type.
         entrees_invalides : nombre d'« entry » inexploitables (sans resource / type invalide).
         index             : id de ressource -> ressource utile (résolution des références).
+        index_fullurl     : fullUrl d'entrée -> ressource utile (résolution ``urn:``).
         ins               : INS du patient, en mémoire seule, exclu de ``repr()``.
     """
 
@@ -65,7 +66,21 @@ class BundleLu:
     ecartees: dict[str, int]
     entrees_invalides: int
     index: dict[str, dict]
+    index_fullurl: dict[str, dict]
     ins: str = field(repr=False)
+
+    def resoudre(self, reference):
+        """Ressource visée par ``reference`` (fullUrl puis id), ou ``None``."""
+        return resoudre_reference(reference, self.index, self.index_fullurl)
+
+    def id_reference(self, reference):
+        """Id de la ressource visée par ``reference``, sinon son dernier segment."""
+        ressource = self.resoudre(reference)
+        if isinstance(ressource, dict):
+            identifiant = ressource.get("id")
+            if isinstance(identifiant, str) and identifiant:
+                return identifiant
+        return _segment_reference(reference)
 
 
 # --- Extraction en liste blanche ------------------------------------------------
@@ -110,6 +125,47 @@ def _reference(ressource: dict, cle: str):
     if isinstance(valeur, dict):
         return valeur.get("reference")
     return None
+
+
+def _nettoyer_reference(reference):
+    """Retire fragment/requête et ``/`` final d'une référence, ou ``None``."""
+    if not isinstance(reference, str) or not reference:
+        return None
+    reference = reference.split("#", 1)[0].split("?", 1)[0].rstrip("/")
+    return reference or None
+
+
+def _segment_reference(reference):
+    """Dernier segment d'une référence (après ``/`` ou ``:``), ou ``None``."""
+    reference = _nettoyer_reference(reference)
+    if reference is None:
+        return None
+    if "/" in reference:
+        return reference.rsplit("/", 1)[-1] or None
+    if reference.startswith("urn:"):
+        return reference.rsplit(":", 1)[-1] or None
+    return reference
+
+
+def resoudre_reference(reference, index, index_fullurl):
+    """
+    Ressource indexée visée par une référence FHIR, ou ``None``.
+
+    - ``urn:<…>`` : correspondance EXACTE sur le ``fullUrl`` d'entrée d'abord,
+      puis repli sur l'``id`` (dernier segment) ;
+    - ``Type/<id>`` / URL ``…/Type/<id>`` / id nu : par ``id`` (inchangé).
+    """
+    reference = _nettoyer_reference(reference)
+    if reference is None:
+        return None
+    if reference.startswith("urn:"):
+        ressource = index_fullurl.get(reference)
+        if ressource is not None:
+            return ressource
+        return index.get(reference.rsplit(":", 1)[-1] or None)
+    if "/" in reference:
+        return index.get(reference.rsplit("/", 1)[-1] or None)
+    return index.get(reference)
 
 
 def _ins_de(patient: dict):
@@ -217,6 +273,7 @@ def _garde_medication_request(ressource: dict) -> dict:
         "medication_codings": _codings(med),
         "medication_text": med.get("text"),
         "authored_on": ressource.get("authoredOn"),
+        "prescribed_quantity": _valeur_objet(dispense.get("quantity")),
         "expected_supply_duration": _valeur_objet(dispense.get("expectedSupplyDuration")),
         "encounter_ref": _reference(ressource, "encounter"),
     }
@@ -280,6 +337,7 @@ def lire_bundle(payload) -> BundleLu:
     ressources: dict[str, list[dict]] = {}
     ecartees: dict[str, int] = {}
     index: dict[str, dict] = {}
+    index_fullurl: dict[str, dict] = {}
     patients_bruts: list[dict] = []
     invalides = 0
 
@@ -306,6 +364,9 @@ def lire_bundle(payload) -> BundleLu:
         identifiant = gardee.get("id")
         if isinstance(identifiant, str) and identifiant:
             index[identifiant] = gardee
+        source = entree.get("fullUrl")
+        if isinstance(source, str) and source:
+            index_fullurl[source] = gardee
 
     if not patients_bruts:
         raise BundleInutilisable()
@@ -318,5 +379,6 @@ def lire_bundle(payload) -> BundleLu:
         ecartees=ecartees,
         entrees_invalides=invalides,
         index=index,
+        index_fullurl=index_fullurl,
         ins=next(iter(ins_trouves)),
     )

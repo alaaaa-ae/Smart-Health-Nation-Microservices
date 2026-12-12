@@ -43,8 +43,9 @@ public class CompteSupport {
      *     its old roles, so adding one would silently bring them back);</li>
      *     <li>new account: the e-mail must be unused (409 EMAIL_DEJA_UTILISE).</li>
      * </ul>
-     * A caller limited to the pharmacist-creation scope (G2 Sentinel) may only create new accounts:
-     * an existing CIN is refused (409 CIN_DEJA_UTILISE) instead of getting the role added.
+     * A caller limited to the pharmacist-creation scope (G2 Sentinel without the association scope)
+     * may only create new accounts: an existing CIN is refused (409 CIN_DEJA_UTILISE) instead of
+     * getting the role added. With the association scope, the rules above apply as for any caller.
      */
     public User createOrAddRole(Role role, CompteCreateRequest request) {
         if (role == Role.SUPER_ADMIN) {

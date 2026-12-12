@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 /**
- * Inserts Salma (DPI_Reference.md §5) when absent; existing documents are left untouched.
+ * Inserts Salma (DPI_Reference.md §5) and the class's test patients when absent; existing documents are left untouched.
  * The reference writes INPEs as {@code INPE-000001}; they are rewritten to G1's live
  * {@code INPE000000001} form (conventions.md §2).
  */
@@ -46,15 +46,23 @@ public class SeedRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws IOException {
-        Patient patient = read("seed/salma-patient.json", Patient.class);
-        if (!patients.existsById(patient.id())) {
-            patients.insert(patient);
-            log.info("Seeded patient {}", patient.id());
-        }
+        seedPatient("seed/salma-patient.json");
+        // The class's shared identities (seed/mysql/01-identite-ins-demo.sql).
+        seedPatient("seed/class-alami-patient.json");
+        seedPatient("seed/class-tazi-patient.json");
+        seedPatient("seed/class-mansouri-patient.json");
         Consultation consultation = read("seed/salma-consultation.json", Consultation.class);
         if (!consultations.existsById(consultation.id())) {
             consultations.insert(consultation);
             log.info("Seeded consultation {}", consultation.id());
+        }
+    }
+
+    private void seedPatient(String resource) throws IOException {
+        Patient patient = read(resource, Patient.class);
+        if (patients.findByIns(patient.ins()).isEmpty() && !patients.existsById(patient.id())) {
+            patients.insert(patient);
+            log.info("Seeded patient {}", patient.id());
         }
     }
 

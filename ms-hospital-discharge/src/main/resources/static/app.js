@@ -40,7 +40,9 @@ const LABELS = {
     PREPARING: 'En préparation médicale',
     WAITING_MEDICAL_VALIDATION: 'Attente validation médecin',
     WAITING_DEPARTURE: 'Prêt pour départ',
-    WAITING_G4_SYNC: 'Attente synchro DPI',
+    WAITING_PUBLICATION: 'Publication Kafka en attente',
+    PUBLISHED: 'Bundle diffusé (ack Kafka)',
+    WAITING_G4_SYNC: 'Ancien dossier : publication à reprendre',
     COMPLETED: 'Sortie finalisée',
     CANCELLED: 'Annulé',
     NOT_CREATED: 'Non générée',
@@ -127,10 +129,10 @@ async function apiFetch(path, options = {}) {
 
 function statusBadge(status) {
     const text = escapeHtml(labelOf(status));
-    if (status === 'COMPLETED' || status === 'WAITING_DEPARTURE' || status === 'CREATED' || status === 'GENERATED' || status === 'NOT_APPLICABLE' || status === 'finished') {
+    if (status === 'COMPLETED' || status === 'PUBLISHED' || status === 'WAITING_DEPARTURE' || status === 'CREATED' || status === 'GENERATED' || status === 'NOT_APPLICABLE' || status === 'finished') {
         return `<span class="badge badge-mint">${text}</span>`;
     }
-    if (status === 'PREPARING' || status === 'WAITING_MEDICAL_VALIDATION' || status === 'WAITING_G4_SYNC' || status === 'in-progress') {
+    if (status === 'PREPARING' || status === 'WAITING_MEDICAL_VALIDATION' || status === 'WAITING_PUBLICATION' || status === 'WAITING_G4_SYNC' || status === 'in-progress') {
         return `<span class="badge badge-warn">${text}</span>`;
     }
     return `<span class="badge ${status === 'FAILED' ? 'badge-error' : 'badge-slate'}">${text}</span>`;
@@ -151,10 +153,10 @@ async function loadDashboard() {
     showLoading(target, 'Chargement des dossiers…');
     try {
         const all = await apiFetch('/discharges');
-        const waitingCount = all.filter(d => d.status === 'WAITING_DEPARTURE' || d.status === 'WAITING_G4_SYNC').length;
+        const waitingCount = all.filter(d => d.status === 'WAITING_DEPARTURE' || d.status === 'WAITING_PUBLICATION' || d.status === 'WAITING_G4_SYNC').length;
         document.getElementById('kpi-waiting').textContent = waitingCount;
         document.getElementById('kpi-invoiced').textContent = all.filter(d => (d.workflowInvoiceStatus || d.invoiceStatus) === 'CREATED' || d.invoiceStatus === 'GENERATED').length;
-        document.getElementById('kpi-completed').textContent = all.filter(d => d.status === 'COMPLETED').length;
+        document.getElementById('kpi-completed').textContent = all.filter(d => d.status === 'PUBLISHED' || d.status === 'COMPLETED').length;
         document.getElementById('kpi-preparing').textContent = all.filter(d => d.status === 'PREPARING').length;
         document.getElementById('nav-pending-count').textContent = waitingCount;
 
@@ -315,8 +317,8 @@ async function loadDischargeDetails(id) {
     try {
         const d = await apiFetch(`/discharges/${id}`);
         const w = d.workflow;
-        const canBill = w.status === 'WAITING_DEPARTURE' || w.status === 'WAITING_G4_SYNC';
-        const canConfirm = w.status === 'WAITING_DEPARTURE' || w.status === 'WAITING_G4_SYNC';
+        const canBill = w.status === 'WAITING_DEPARTURE';
+        const canConfirm = w.status === 'WAITING_DEPARTURE';
 
         detailEl.removeAttribute('aria-busy');
         detailEl.innerHTML = `
@@ -379,13 +381,13 @@ async function loadDischargeDetails(id) {
 
                 <div class="sand-callout">
                     <div>
-                        <div class="callout-title">${w.status === 'WAITING_G4_SYNC' ? 'Synchronisation DPI en attente' : 'Confirmation du départ effectif'}</div>
+                        <div class="callout-title">${w.status === 'WAITING_PUBLICATION' || w.status === 'WAITING_G4_SYNC' ? 'Publication du Bundle en attente' : w.status === 'PUBLISHED' ? 'Bundle diffusé sur Kafka' : 'Confirmation du départ effectif'}</div>
                         <div class="callout-desc">
-                            ${w.departureConfirmedAt ? `Départ confirmé le ${escapeHtml(new Date(w.departureConfirmedAt).toLocaleString('fr-FR'))} par ${escapeHtml(w.confirmedBy)}` : 'Vérifiez la facture et confirmez la sortie physique du patient.'}
+                            ${w.departureConfirmedAt ? `Départ confirmé le ${escapeHtml(new Date(w.departureConfirmedAt).toLocaleString('fr-FR'))} par ${escapeHtml(w.confirmedBy)}. ${w.status === 'PUBLISHED' ? 'PUBLISHED signifie que Kafka a acquitté la diffusion ; cela ne confirme pas un enregistrement dans le DPI G4.' : w.status === 'WAITING_PUBLICATION' || w.status === 'WAITING_G4_SYNC' ? 'La diffusion sera reprise automatiquement. Aucun accusé G4 n’est fourni.' : ''}` : 'Vérifiez la facture et confirmez la sortie physique du patient.'}
                         </div>
                     </div>
-                    <button class="btn-navy" ${canConfirm && safeId(w.id) ? '' : 'disabled'} onclick="confirmDeparture('${safeId(w.id)}', ${w.status === 'WAITING_G4_SYNC'})">
-                        ${w.status === 'WAITING_G4_SYNC' ? 'Réessayer la synchronisation DPI' : 'Confirmer le départ effectif'}
+                    <button class="btn-navy" ${canConfirm && safeId(w.id) ? '' : 'disabled'} onclick="confirmDeparture('${safeId(w.id)}')">
+                        ${w.status === 'WAITING_DEPARTURE' ? 'Confirmer le départ effectif' : 'Départ déjà confirmé'}
                     </button>
                 </div>
 
@@ -436,12 +438,12 @@ async function generateInvoice(dischargeId, stayOnInvoices = false) {
     } finally { actionPending = false; }
 }
 
-async function confirmDeparture(dischargeId, retry = false) {
-    if (actionPending || !confirm(retry ? 'Réessayer la synchronisation du départ avec le DPI ?' : 'Confirmer le départ effectif du patient ?')) return;
+async function confirmDeparture(dischargeId) {
+    if (actionPending || !confirm('Confirmer le départ effectif du patient ?')) return;
     actionPending = true;
     try {
         const res = await apiFetch(`/discharges/${dischargeId}/confirm-departure`, { method: 'POST' });
-        showToast(res.message, res.g4SyncConfirmed ? 'success' : 'warning');
+        showToast(res.message, 'success');
         await loadDischargeDetails(dischargeId);
         loadDashboard();
         loadDischarges();
@@ -462,7 +464,7 @@ async function loadInvoicesPage() {
             apiFetch('/invoices')
         ]);
 
-        const unbilled = waiting.filter(d => ['WAITING_DEPARTURE','WAITING_G4_SYNC'].includes(d.status) && (d.workflowInvoiceStatus || d.invoiceStatus) !== 'CREATED' && d.invoiceStatus !== 'GENERATED');
+        const unbilled = waiting.filter(d => ['WAITING_DEPARTURE','WAITING_PUBLICATION','WAITING_G4_SYNC'].includes(d.status) && (d.workflowInvoiceStatus || d.invoiceStatus) !== 'CREATED' && d.invoiceStatus !== 'GENERATED');
         document.getElementById('unbilled-discharges-wrap').innerHTML = unbilled.length === 0
             ? '<p class="panel-sub">Tous les dossiers validés ont déjà une facture.</p>'
             : `<table>

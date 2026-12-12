@@ -64,12 +64,20 @@ class MedicalScribeWorkflowTest {
  @Test void dischargeHandoffCannotPublishFromScribe() throws Exception {
   var r=mvc.perform(doctor(post(BASE)).contentType("application/json").content("{\"patientIns\":\"INS-FICTIF-001\",\"encounterId\":\"CONSULT-FICTIVE-001\",\"sourceWorkflow\":\"HOSPITAL_DISCHARGE\"}")).andExpect(status().isCreated()).andReturn();
   String id=mapper.readTree(r.getResponse().getContentAsString()).path("id").asText();
+  mvc.perform(doctor(get(BASE+"/"+id+"/handoff"))).andExpect(status().isConflict());
   mvc.perform(doctor(post(BASE+"/"+id+"/recording-authorization")).contentType("application/json").content("{\"confirmed\":true}"));
   mvc.perform(multipart(BASE+"/"+id+"/audio").file(new MockMultipartFile("audio","demo.webm","audio/webm",new byte[]{1})).with(user("INPE-TEST").roles("MEDECIN"))).andExpect(status().isOk());
   mvc.perform(doctor(post(BASE+"/"+id+"/structure"))).andExpect(status().isOk());
+  mvc.perform(doctor(put(BASE+"/"+id+"/draft")).contentType("application/json").content(REPORT)).andExpect(status().isOk());
   mvc.perform(doctor(post(BASE+"/"+id+"/validate")).contentType("application/json").content("{\"confirmed\":true}")).andExpect(status().isOk());
   mvc.perform(doctor(post(BASE+"/"+id+"/publish"))).andExpect(status().isConflict());
-  mvc.perform(doctor(get(BASE+"/"+id+"/handoff"))).andExpect(status().isOk()).andExpect(jsonPath("$.published").value(false)).andExpect(jsonPath("$.idempotencyKey").value(id));
+  mvc.perform(doctor(get(BASE+"/"+id+"/handoff"))).andExpect(status().isOk())
+   .andExpect(jsonPath("$.published").value(false)).andExpect(jsonPath("$.idempotencyKey").value(id))
+   .andExpect(jsonPath("$.patientIns").value("INS-FICTIF-001"))
+   .andExpect(jsonPath("$.encounterId").value("CONSULT-FICTIVE-001"))
+   .andExpect(jsonPath("$.validatedBy").value("INPE-TEST"))
+   .andExpect(jsonPath("$.validatedAt").isNotEmpty())
+   .andExpect(jsonPath("$.draft.motif_consultation").value("Suivi fictif"));
  }
   @Test void generationFailureIsPersistedAndRetriable() throws Exception {
   String id=transcribed();doThrow(new com.g5.scribe.exception.AiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS,"AI_RATE_LIMIT","Quota Groq atteint")).doCallRealMethod().when(structurer).structure(anyString());

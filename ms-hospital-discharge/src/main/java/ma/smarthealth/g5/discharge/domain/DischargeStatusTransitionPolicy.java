@@ -16,10 +16,11 @@ public final class DischargeStatusTransitionPolicy {
             case WAITING_MEDICAL_VALIDATION -> target == DischargeStatus.PREPARING
                     || target == DischargeStatus.WAITING_DEPARTURE
                     || target == DischargeStatus.CANCELLED;
-            case WAITING_DEPARTURE -> target == DischargeStatus.WAITING_G4_SYNC
-                    || target == DischargeStatus.COMPLETED;
-            case WAITING_G4_SYNC -> target == DischargeStatus.COMPLETED;
-            case COMPLETED, CANCELLED -> false;
+            case WAITING_DEPARTURE -> target == DischargeStatus.WAITING_PUBLICATION;
+            case WAITING_PUBLICATION -> target == DischargeStatus.PUBLISHED;
+            case WAITING_G4_SYNC -> target == DischargeStatus.WAITING_PUBLICATION
+                    || target == DischargeStatus.PUBLISHED;
+            case PUBLISHED, COMPLETED, CANCELLED -> false;
         };
     }
 
@@ -34,6 +35,7 @@ public final class DischargeStatusTransitionPolicy {
         if (status == null) {
             throw new IllegalArgumentException("Discharge status must not be null");
         }
-        return status == DischargeStatus.COMPLETED || status == DischargeStatus.CANCELLED;
+        return status == DischargeStatus.PUBLISHED || status == DischargeStatus.COMPLETED
+                || status == DischargeStatus.CANCELLED;
     }
 }

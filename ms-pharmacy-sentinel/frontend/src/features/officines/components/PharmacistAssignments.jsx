@@ -67,11 +67,11 @@ export default function PharmacistAssignments({ office, token }) {
     <DataFeedback state={initial} />
     {office.active && rows && <div className="assignment-content">
       {!directory && <button className="button secondary" onClick={() => loadPharmacists(0)} disabled={lookupPending || pending}>
-        {lookupPending ? 'Chargement…' : 'Consulter les pharmaciens G1'}
+        {lookupPending ? 'Chargement…' : 'Afficher les pharmaciens'}
       </button>}
       {lookupError && <p className="error" role="alert">{lookupError}</p>}
       {directory && <form className="assignment-form" onSubmit={assign}>
-        <label>Pharmacien G1
+        <label>Pharmacien
           <select value={selected} onChange={(event) => setSelected(event.target.value)} disabled={lookupPending || pending} required>
             <option value="">Sélectionner un pharmacien</option>
             {directory.content.map(({ uid, prenom, nom, inpe }) =>
@@ -92,9 +92,9 @@ export default function PharmacistAssignments({ office, token }) {
     {error && <p className="feedback error" role="alert">{error}</p>}
     {rows && (!rows.length ? <p className="feedback">Aucune affectation enregistrée.</p> : <div className="table-scroll">
       <table>
-        <thead><tr><th>Compte G1</th><th>INPE</th><th>Début</th><th>Fin</th><th>Actions</th></tr></thead>
+        <thead><tr><th>INPE</th><th>Début</th><th>Fin</th><th>Actions</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id}>
-          <td>{row.pharmacistUid}</td><td>{row.inpe}</td>
+          <td>{row.inpe}</td>
           <td>{dates.format(new Date(row.startedAt))}</td>
           <td>{row.endedAt ? dates.format(new Date(row.endedAt)) : 'En cours'}</td>
           <td>{!row.endedAt && (ending === row.id ? <div className="actions">

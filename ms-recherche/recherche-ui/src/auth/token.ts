@@ -14,8 +14,9 @@ export interface Utilisateur {
   email: string | null;
 }
 
+/** Jeton de la connexion G1 (sessionStorage, rangé par oidc.ts), sinon le jeton de dev (localStorage). */
 export function getToken(): string | null {
-  return window.localStorage.getItem(TOKEN_KEY);
+  return window.sessionStorage.getItem(TOKEN_KEY) ?? window.localStorage.getItem(TOKEN_KEY);
 }
 
 /** Claims du JWT (affichage uniquement : la signature est vérifiée par le backend). */

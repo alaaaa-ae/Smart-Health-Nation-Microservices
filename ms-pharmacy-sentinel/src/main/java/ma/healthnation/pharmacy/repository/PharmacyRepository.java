@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import ma.healthnation.pharmacy.entity.PharmacyEntity;
+import ma.healthnation.pharmacy.entity.PharmacySector;
 import org.springframework.jdbc.core.DataClassRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -18,18 +19,25 @@ public class PharmacyRepository {
 
     private static final String SELECT_OFFICE = """
             SELECT code, name, address, region_code, province_code, commune_code,
-                   phone, active, latitude, longitude
+                   phone, active, latitude, longitude, sector
             FROM pharmacy_office
             """;
 
-    public List<PharmacyEntity> findAll(String query, String province, String region, Boolean active) {
+    public List<PharmacyEntity> findAll(String query, String province, String region, Boolean active,
+                                        PharmacySector sector) {
         return jdbc.query(SELECT_OFFICE + """
                 WHERE (strpos(lower(name), lower(?)) > 0 OR strpos(lower(code), lower(?)) > 0)
                   AND province_code = COALESCE(?, province_code)
                   AND region_code = COALESCE(?, region_code)
                   AND active = COALESCE(?, active)
+                  AND sector = COALESCE(?, sector)
                 ORDER BY name, code
-                """, new DataClassRowMapper<>(PharmacyEntity.class), query, query, province, region, active);
+                """, new DataClassRowMapper<>(PharmacyEntity.class), query, query, province, region, active,
+                sector == null ? null : sector.name());
+    }
+
+    public List<PharmacyEntity> findAll(String query, String province, String region, Boolean active) {
+        return findAll(query, province, region, active, null);
     }
 
     public Optional<PharmacyEntity> findByCode(String code) {
@@ -41,6 +49,11 @@ public class PharmacyRepository {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM pharmacy_territory WHERE province_code = ? AND region_code = ?)
                 """, Boolean.class, province, region));
+    }
+
+    public Optional<PharmacySector> findSector(String code) {
+        return jdbc.query("SELECT sector FROM pharmacy_office WHERE code = ?",
+                (rs, row) -> PharmacySector.valueOf(rs.getString(1)), code).stream().findFirst();
     }
 
     public Optional<PharmacyEntity> update(PharmacyEntity office) {
@@ -71,12 +84,12 @@ public class PharmacyRepository {
     public boolean insert(PharmacyEntity office) {
         return jdbc.update("""
                 INSERT INTO pharmacy_office
-                    (code, name, address, region_code, province_code, commune_code,
-                     phone, active, latitude, longitude)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (code, name, address, region_code, province_code, commune_code,
+                 phone, active, latitude, longitude, sector)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (code) DO NOTHING
                 """, office.code(), office.name(), office.address(), office.regionCode(),
                 office.provinceCode(), office.communeCode(), office.phone(), office.active(),
-                office.latitude(), office.longitude()) == 1;
+            office.latitude(), office.longitude(), office.sector().name()) == 1;
     }
 }

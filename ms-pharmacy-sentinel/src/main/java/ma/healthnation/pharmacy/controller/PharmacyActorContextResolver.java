@@ -39,7 +39,7 @@ public class PharmacyActorContextResolver {
         var offices = offices(pharmacist);
         if (selected != null && !selected.isBlank()) {
             return offices.stream().filter(office -> office.code().equalsIgnoreCase(selected.strip()))
-                    .findFirst().map(office -> new Actor(pharmacist.uid(), office.code(), pharmacist.inpe()))
+                    .findFirst().map(office -> new Actor(pharmacist.uid(), office.code(), pharmacist.inpe(), office.sector()))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès à cette officine refusé."));
         }
         if (offices.isEmpty()) {
@@ -48,7 +48,7 @@ public class PharmacyActorContextResolver {
         if (offices.size() > 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sélectionnez une officine avec X-Pharmacy-Code.");
         }
-        return new Actor(pharmacist.uid(), offices.getFirst().code(), pharmacist.inpe());
+        return new Actor(pharmacist.uid(), offices.getFirst().code(), pharmacist.inpe(), offices.getFirst().sector());
     }
 
     private List<Office> offices(Pharmacist pharmacist) {
@@ -72,5 +72,9 @@ public class PharmacyActorContextResolver {
 
     private record Pharmacist(String uid, String inpe) {}
 
-    public record Actor(String uid, String officeCode, String inpe) {}
+    public record Actor(String uid, String officeCode, String inpe, ma.healthnation.pharmacy.entity.PharmacySector sector) {
+        public Actor(String uid, String officeCode, String inpe) {
+            this(uid, officeCode, inpe, ma.healthnation.pharmacy.entity.PharmacySector.PRIVATE);
+        }
+    }
 }

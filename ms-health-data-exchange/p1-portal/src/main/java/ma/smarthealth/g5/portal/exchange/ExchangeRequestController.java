@@ -27,7 +27,6 @@ public class ExchangeRequestController {
             Set.of("application/pdf", "image/jpeg", "image/png", "text/plain");
     private final ExchangeRequestService service;
     private final UserContextResolver contextResolver;
-
     public ExchangeRequestController(ExchangeRequestService service, UserContextResolver contextResolver) {
         this.service = service;
         this.contextResolver = contextResolver;
@@ -46,6 +45,22 @@ public class ExchangeRequestController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader(name = "X-Active-Hospital-Id", required = false) String activeHospitalId) {
         return service.create(body, contextResolver.resolve(jwt, activeHospitalId, true));
+    }
+
+    @PostMapping("/requests/emergency")
+    public ExchangeRequestResponse createEmergency(
+            @Valid @RequestBody CreateExchangeRequestRequest body,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = "X-Active-Hospital-Id", required = false) String activeHospitalId) {
+        return service.createEmergency(body, contextResolver.resolve(jwt, activeHospitalId, true));
+    }
+
+    @PostMapping("/requests/{requestId}/consent-email/retry")
+    public ExchangeRequestResponse retryConsentEmail(
+            @PathVariable Long requestId,
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = "X-Active-Hospital-Id", required = false) String activeHospitalId) {
+        return service.retryConsentEmail(requestId, contextResolver.resolve(jwt, activeHospitalId, true));
     }
 
     @GetMapping("/requests")

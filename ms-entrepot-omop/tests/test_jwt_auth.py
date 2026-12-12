@@ -44,8 +44,8 @@ def _construire_app_de_test() -> FastAPI:
     dépendances de sécurité testé est strictement identique.
     """
     application = FastAPI(title="ms-entrepot-omop")
-    application.include_router(_ingest_router)
-    application.include_router(_quality_router)
+    application.include_router(_ingest_router, prefix="/api/v1/entrepot")
+    application.include_router(_quality_router, prefix="/api/v1/entrepot")
 
     @application.get("/health")
     def health():
@@ -173,7 +173,7 @@ def test_config_jwt_defaults():
     assert get_roles_claim() == "roles"
     assert get_ingest_scope() == "entrepot.ingest"
     assert get_opposition_scope() == "entrepot.opposition"
-    assert get_role_supervision() == "SUPER_ADMIN"
+    assert get_role_supervision() == ["SUPER_ADMIN"]
 
 
 def test_config_jwt_env_overrides(monkeypatch):
@@ -191,7 +191,7 @@ def test_config_jwt_env_overrides(monkeypatch):
     assert get_roles_claim() == "realm_roles"
     assert get_ingest_scope() == "custom.ingest"
     assert get_opposition_scope() == "custom.opposition"
-    assert get_role_supervision() == "HUB_ADMIN"
+    assert get_role_supervision() == ["HUB_ADMIN"]
 
 
 # ---------------------------------------------------------------------------
@@ -213,9 +213,9 @@ def test_endpoints_publics_accessibles_sans_jwt(client, path):
 @pytest.mark.parametrize(
     "method,path",
     [
-        ("POST", "/ingest/fhir"),
-        ("GET", "/quality/reports"),
-        ("GET", "/stats"),
+        ("POST", "/api/v1/entrepot/ingest/fhir"),
+        ("GET", "/api/v1/entrepot/quality/reports"),
+        ("GET", "/api/v1/entrepot/stats"),
     ],
 )
 def test_sans_jeton_retourne_401(client, method, path):
@@ -224,12 +224,12 @@ def test_sans_jeton_retourne_401(client, method, path):
 
 
 def test_schema_non_bearer_retourne_401(client):
-    response = client.get("/stats", headers={"Authorization": "Basic dXNlcjpwYXNz"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": "Basic dXNlcjpwYXNz"})
     assert response.status_code == 401
 
 
 def test_jeton_malforme_retourne_401(client):
-    response = client.get("/stats", headers={"Authorization": "Bearer pas.un.jwt"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": "Bearer pas.un.jwt"})
     assert response.status_code == 401
 
 
@@ -246,19 +246,19 @@ def test_jeton_hs256_refuse_401(client):
         algorithm="HS256",
         headers={"kid": "key-1"},
     )
-    response = client.get("/stats", headers={"Authorization": f"Bearer {token}"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
 
 def test_jeton_sans_kid_retourne_401(client, rsa_keys, mock_jwks):
     token = _make_token(rsa_keys["priv1"], kid=None, extra_claims={"roles": ["SUPER_ADMIN"]})
-    response = client.get("/stats", headers={"Authorization": f"Bearer {token}"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
 
 def test_jeton_kid_inconnu_apres_refresh_retourne_401(client, rsa_keys, mock_jwks):
     token = _make_token(rsa_keys["priv2"], kid="kid-inexistant", extra_claims={"roles": ["SUPER_ADMIN"]})
-    response = client.get("/stats", headers={"Authorization": f"Bearer {token}"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
     assert mock_jwks["calls"] == 1
 
@@ -266,19 +266,19 @@ def test_jeton_kid_inconnu_apres_refresh_retourne_401(client, rsa_keys, mock_jwk
 def test_jeton_mauvaise_signature_retourne_401(client, rsa_keys, mock_jwks):
     # Signé avec priv2 mais annonce kid="key-1" (dont la clé publique est jwk1)
     token = _make_token(rsa_keys["priv2"], kid="key-1", extra_claims={"roles": ["SUPER_ADMIN"]})
-    response = client.get("/stats", headers={"Authorization": f"Bearer {token}"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
 
 def test_jeton_expire_retourne_401(client, rsa_keys, mock_jwks):
     token = _make_token(rsa_keys["priv1"], exp_offset=-60, extra_claims={"roles": ["SUPER_ADMIN"]})
-    response = client.get("/stats", headers={"Authorization": f"Bearer {token}"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
 
 def test_jeton_nbf_futur_retourne_401(client, rsa_keys, mock_jwks):
     token = _make_token(rsa_keys["priv1"], nbf_offset=300, exp_offset=600, extra_claims={"roles": ["SUPER_ADMIN"]})
-    response = client.get("/stats", headers={"Authorization": f"Bearer {token}"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
 
@@ -293,19 +293,19 @@ def test_jeton_nbf_futur_retourne_401(client, rsa_keys, mock_jwks):
 )
 def test_jeton_claim_obligatoire_manquant_retourne_401(client, rsa_keys, mock_jwks, kwargs):
     token = _make_token(rsa_keys["priv1"], extra_claims={"roles": ["SUPER_ADMIN"]}, **kwargs)
-    response = client.get("/stats", headers={"Authorization": f"Bearer {token}"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
 
 def test_jeton_mauvais_iss_retourne_401(client, rsa_keys, mock_jwks):
     token = _make_token(rsa_keys["priv1"], iss="http://evil-issuer:9999", extra_claims={"roles": ["SUPER_ADMIN"]})
-    response = client.get("/stats", headers={"Authorization": f"Bearer {token}"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
 
 def test_jeton_mauvais_aud_retourne_401(client, rsa_keys, mock_jwks):
     token = _make_token(rsa_keys["priv1"], aud="autre-api", extra_claims={"roles": ["SUPER_ADMIN"]})
-    response = client.get("/stats", headers={"Authorization": f"Bearer {token}"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
 
@@ -315,7 +315,7 @@ def test_jwks_injoignable_retourne_401(client, rsa_keys, monkeypatch):
 
     monkeypatch.setattr("app.security.jwt_auth.httpx.get", failing_get)
     token = _make_token(rsa_keys["priv1"], extra_claims={"roles": ["SUPER_ADMIN"]})
-    response = client.get("/stats", headers={"Authorization": f"Bearer {token}"})
+    response = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
 
@@ -333,8 +333,8 @@ def test_cache_jwks_et_refresh_sur_nouveau_kid(client, rsa_keys, mock_jwks, monk
     monkeypatch.setattr("app.routers.quality.build_stats", lambda conn: {"region_fes": {"person": 0}})
 
     token1 = _make_token(rsa_keys["priv1"], kid="key-1", extra_claims={"roles": ["SUPER_ADMIN"]})
-    r1 = client.get("/stats", headers={"Authorization": f"Bearer {token1}"})
-    r2 = client.get("/stats", headers={"Authorization": f"Bearer {token1}"})
+    r1 = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token1}"})
+    r2 = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token1}"})
     assert r1.status_code == 200
     assert r2.status_code == 200
     assert mock_jwks["calls"] == 1  # mis en cache
@@ -347,7 +347,7 @@ def test_cache_jwks_et_refresh_sur_nouveau_kid(client, rsa_keys, mock_jwks, monk
         aud=["other-service", "platform-api"],
         extra_claims={"roles": ["SUPER_ADMIN"]},
     )
-    r3 = client.get("/stats", headers={"Authorization": f"Bearer {token2}"})
+    r3 = client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token2}"})
     assert r3.status_code == 200
     assert mock_jwks["calls"] == 2  # rechargement déclenché par kid inconnu
 
@@ -369,7 +369,7 @@ def test_ingest_scope_valide_autorise(client, rsa_keys, mock_jwks, scope_claim):
     token = _make_token(rsa_keys["priv1"], extra_claims={"scope": scope_claim})
     # Bundle vide -> passe l'auth (pas 401/403) et échoue sur validation métier (422)
     response = client.post(
-        "/ingest/fhir",
+        "/api/v1/entrepot/ingest/fhir",
         json={"resourceType": "Bundle", "entry": []},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -389,7 +389,7 @@ def test_ingest_scope_valide_autorise(client, rsa_keys, mock_jwks, scope_claim):
 def test_ingest_scope_manquant_ou_insuffisant_retourne_403(client, rsa_keys, mock_jwks, extra_claims):
     token = _make_token(rsa_keys["priv1"], extra_claims=extra_claims)
     response = client.post(
-        "/ingest/fhir",
+        "/api/v1/entrepot/ingest/fhir",
         json={"resourceType": "Bundle", "entry": []},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -402,12 +402,12 @@ def test_ingest_scope_personnalise_via_env(client, rsa_keys, mock_jwks, monkeypa
     token_custom = _make_token(rsa_keys["priv1"], extra_claims={"scope": "dpi.write"})
 
     r1 = client.post(
-        "/ingest/fhir",
+        "/api/v1/entrepot/ingest/fhir",
         json={"resourceType": "Bundle", "entry": []},
         headers={"Authorization": f"Bearer {token_default}"},
     )
     r2 = client.post(
-        "/ingest/fhir",
+        "/api/v1/entrepot/ingest/fhir",
         json={"resourceType": "Bundle", "entry": []},
         headers={"Authorization": f"Bearer {token_custom}"},
     )
@@ -440,8 +440,8 @@ def test_supervision_role_valide_autorise_quality_et_stats(client, rsa_keys, moc
     token = _make_token(rsa_keys["priv1"], extra_claims={"roles": roles_claim})
     headers = {"Authorization": f"Bearer {token}"}
 
-    assert client.get("/quality/reports", headers=headers).status_code == 200
-    assert client.get("/stats", headers=headers).status_code == 200
+    assert client.get("/api/v1/entrepot/quality/reports", headers=headers).status_code == 200
+    assert client.get("/api/v1/entrepot/stats", headers=headers).status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -458,8 +458,8 @@ def test_supervision_role_absent_ou_insuffisant_retourne_403(client, rsa_keys, m
     token = _make_token(rsa_keys["priv1"], extra_claims=extra_claims)
     headers = {"Authorization": f"Bearer {token}"}
 
-    assert client.get("/quality/reports", headers=headers).status_code == 403
-    assert client.get("/stats", headers=headers).status_code == 403
+    assert client.get("/api/v1/entrepot/quality/reports", headers=headers).status_code == 403
+    assert client.get("/api/v1/entrepot/stats", headers=headers).status_code == 403
 
 
 def test_supervision_role_et_claim_personnalises_via_env(client, rsa_keys, mock_jwks, monkeypatch):
@@ -476,5 +476,63 @@ def test_supervision_role_et_claim_personnalises_via_env(client, rsa_keys, mock_
     token_ok = _make_token(rsa_keys["priv1"], extra_claims={"custom_roles": ["USER", "HUB_SUPERVISOR"]})
     token_ko = _make_token(rsa_keys["priv1"], extra_claims={"roles": ["SUPER_ADMIN"]})
 
-    assert client.get("/stats", headers={"Authorization": f"Bearer {token_ok}"}).status_code == 200
-    assert client.get("/stats", headers={"Authorization": f"Bearer {token_ko}"}).status_code == 403
+    assert client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token_ok}"}).status_code == 200
+    assert client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token_ko}"}).status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# ROLE_SUPERVISION sous forme de LISTE séparée par des virgules
+# ---------------------------------------------------------------------------
+
+
+def test_role_supervision_liste_separee_par_virgules(monkeypatch):
+    monkeypatch.setenv("ROLE_SUPERVISION", "SUPER_ADMIN, ROLE_SUPER_ADMIN ,SUPERVISION")
+    assert get_role_supervision() == ["SUPER_ADMIN", "ROLE_SUPER_ADMIN", "SUPERVISION"]
+
+
+def test_supervision_accepte_le_role_par_defaut(client, rsa_keys, mock_jwks, monkeypatch):
+    @contextmanager
+    def fake_read_conn():
+        yield object()
+
+    monkeypatch.setattr("app.routers.quality.get_read_connection", fake_read_conn)
+    monkeypatch.setattr("app.routers.quality.lire_derniers_rapports", lambda conn, regions=None: [])
+    monkeypatch.setattr("app.routers.quality.enregistrer_rapports", lambda: [])
+    monkeypatch.setattr("app.routers.quality.build_stats", lambda conn: {})
+
+    token = _make_token(rsa_keys["priv1"], extra_claims={"roles": ["SUPER_ADMIN"]})
+    headers = {"Authorization": f"Bearer {token}"}
+
+    assert client.get("/api/v1/entrepot/quality/reports", headers=headers).status_code == 200
+    assert client.get("/api/v1/entrepot/stats", headers=headers).status_code == 200
+
+
+def test_supervision_autre_role_refuse(client, rsa_keys, mock_jwks):
+    # ROLE_SUPER_ADMIN est la forme Spring, pas la valeur du claim : refusée par défaut.
+    token = _make_token(
+        rsa_keys["priv1"], extra_claims={"roles": ["CHERCHEUR", "MEDECIN", "ROLE_SUPER_ADMIN"]}
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    assert client.get("/api/v1/entrepot/quality/reports", headers=headers).status_code == 403
+    assert client.get("/api/v1/entrepot/stats", headers=headers).status_code == 403
+
+
+def test_supervision_liste_personnalisee_accepte_un_des_roles(client, rsa_keys, mock_jwks, monkeypatch):
+    monkeypatch.setenv("ROLE_SUPERVISION", "HUB_SUPERVISOR,ROLE_HUB_SUPERVISOR")
+
+    @contextmanager
+    def fake_read_conn():
+        yield object()
+
+    monkeypatch.setattr("app.routers.quality.get_read_connection", fake_read_conn)
+    monkeypatch.setattr("app.routers.quality.build_stats", lambda conn: {})
+
+    for role in ("HUB_SUPERVISOR", "ROLE_HUB_SUPERVISOR"):
+        token = _make_token(rsa_keys["priv1"], extra_claims={"roles": [role]})
+        assert client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+    token_ko = _make_token(
+        rsa_keys["priv1"], extra_claims={"roles": ["SUPER_ADMIN", "ROLE_SUPER_ADMIN"]}
+    )
+    assert client.get("/api/v1/entrepot/stats", headers={"Authorization": f"Bearer {token_ko}"}).status_code == 403

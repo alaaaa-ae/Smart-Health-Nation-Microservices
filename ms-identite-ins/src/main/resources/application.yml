@@ -95,9 +95,9 @@ identity:
       client-secret: ${CITIZEN_MULTILINGUAL_CLIENT_SECRET:}
       access-token-ttl: ${CITIZEN_MULTILINGUAL_CLIENT_ACCESS_TOKEN_TTL:15m}
     ms-pharmacy-sentinel:          # G2 ms-pharmacy-sentinel backend (not the pharmacy-sentinel login client): S3 alert
-      client-id: ${PHARMACY_SENTINEL_SERVICE_CLIENT_ID:ms-pharmacy-sentinel}   # source (sub), reads accounts, creates new pharmacists
+      client-id: ${PHARMACY_SENTINEL_SERVICE_CLIENT_ID:ms-pharmacy-sentinel}   # source (sub), reads accounts, creates pharmacists
       client-secret: ${PHARMACY_SENTINEL_SERVICE_CLIENT_SECRET:}
-      scopes: comptes.lecture,comptes.pharmaciens.creation
+      scopes: comptes.lecture,comptes.pharmaciens.creation,comptes.pharmaciens.association
       access-token-ttl: ${PHARMACY_SENTINEL_SERVICE_CLIENT_ACCESS_TOKEN_TTL:15m}
     ms-health-data-exchange:       # G5 ms-health-data-exchange: S3 alert source; no scope
       client-id: ${HEALTH_DATA_EXCHANGE_CLIENT_ID:ms-health-data-exchange}
@@ -137,6 +137,18 @@ identity:
       post-logout-redirect-uris: ${MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS:}
       access-token-ttl: ${MDP_PORTAL_ACCESS_TOKEN_TTL:15m}
       refresh-token-ttl: ${MDP_PORTAL_REFRESH_TOKEN_TTL:8h}  # rotated at each use
+    recherche-ui:                     # G3 ms-recherche frontend (Chercheur / Comité spaces): public client
+      client-id: ${RECHERCHE_UI_CLIENT_ID:recherche-ui}
+      redirect-uris: ${RECHERCHE_UI_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${RECHERCHE_UI_POST_LOGOUT_REDIRECT_URIS:}
+      access-token-ttl: ${RECHERCHE_UI_ACCESS_TOKEN_TTL:15m}
+      refresh-token-ttl: ${RECHERCHE_UI_REFRESH_TOKEN_TTL:8h}  # rotated at each use
+    g1-admin:                         # G1 admin-ui (account management, SUPER_ADMIN): public client, short session
+      client-id: ${G1_ADMIN_CLIENT_ID:g1-admin}
+      redirect-uris: ${G1_ADMIN_REDIRECT_URIS:}
+      post-logout-redirect-uris: ${G1_ADMIN_POST_LOGOUT_REDIRECT_URIS:}
+      access-token-ttl: ${G1_ADMIN_ACCESS_TOKEN_TTL:10m}
+      refresh-token-ttl: ${G1_ADMIN_REFRESH_TOKEN_TTL:2h}   # rotated at each use; most powerful role: short session
 
   # CIN + one-time-password login (every role except SUPER_ADMIN). The code is e-mailed through
   # SMTP_HOST; without it no code can be delivered (dev: logged instead, see application-dev.yml).

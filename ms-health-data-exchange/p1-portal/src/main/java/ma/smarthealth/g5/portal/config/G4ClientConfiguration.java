@@ -10,8 +10,8 @@ import org.springframework.web.client.RestClient;
 @ConditionalOnProperty(name = "app.g4.mode", havingValue = "fhir")
 public class G4ClientConfiguration {
     @Bean
-    RestClient g4RestClient(RestClient.Builder builder, @Value("${app.g4.base-url}") String baseUrl) {
-        return builder
+    RestClient g4RestClient(@Value("${app.g4.base-url}") String baseUrl) {
+        return RestClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader("Accept", "application/fhir+json, application/json")
                 .build();

@@ -50,19 +50,32 @@ export default function OfficeForm({ token, office, cancel }) {
       return;
     }
     const fields = Object.fromEntries(new FormData(event.currentTarget));
+    const {
+      pharmacistNom, pharmacistPrenom, pharmacistCin, pharmacistEmail, pharmacistTelephone,
+      ...officeFields
+    } = fields;
     geocode.cancel();
     const data = {
-      ...fields,
+      ...officeFields,
       code: office?.code || fields.code,
       communeCode: fields.communeCode.trim() || null,
       phone: fields.phone.trim() || null,
       ...position,
     };
+    const pharmacist = office ? null : {
+      nom: pharmacistNom.trim(),
+      prenom: pharmacistPrenom.trim(),
+      cin: pharmacistCin.trim().toUpperCase(),
+      email: pharmacistEmail.trim(),
+      telephone: pharmacistTelephone.trim() || null,
+    };
     setPending(true);
     setError('');
     try {
-      const saved = await request(office ? officeApi(office.code) : endpoint,
-        { token, method: office ? 'PUT' : 'POST', data });
+      const saved = await request(office ? officeApi(office.code) : endpoint + '/public',
+        { token, method: office ? 'PUT' : 'POST', data: office ? data : {
+          pharmacy: { ...data, sector: 'PUBLIC' }, pharmacist,
+        } });
       window.location.assign(officeLink(saved.code));
     } catch (failure) {
       setError(failure.message);
@@ -80,6 +93,16 @@ export default function OfficeForm({ token, office, cancel }) {
           <label>Téléphone <small>(facultatif)</small><input name="phone" defaultValue={office?.phone} type="tel" maxLength={32} /></label>
         </div>
       </fieldset>
+      {!office && <fieldset className="drawer-section" disabled={pending}>
+        <h3>Pharmacien responsable</h3>
+        <div className="drawer-grid">
+          <label>Nom <span className="drawer-required">*</span><input name="pharmacistNom" required maxLength={80} autoComplete="family-name" /></label>
+          <label>Prénom <span className="drawer-required">*</span><input name="pharmacistPrenom" required maxLength={80} autoComplete="given-name" /></label>
+          <label>CIN <span className="drawer-required">*</span><input name="pharmacistCin" required maxLength={10} pattern="[A-Za-z]{1,2}[0-9]{3,8}" placeholder="AB123456" autoComplete="off" /></label>
+          <label>E-mail <span className="drawer-required">*</span><input name="pharmacistEmail" type="email" required maxLength={254} autoComplete="email" /></label>
+          <label>Téléphone (facultatif)<input name="pharmacistTelephone" type="tel" pattern="\+?[0-9]{8,15}" placeholder="+212612345678" autoComplete="tel" /></label>
+        </div>
+      </fieldset>}
       <fieldset className="drawer-section" disabled={pending} aria-labelledby="office-address">
         <h3 id="office-address"><label htmlFor="office-street">Adresse de l’officine <span className="drawer-required">*</span></label></h3>
         <div className="office-address-panel">
@@ -124,7 +147,7 @@ export default function OfficeForm({ token, office, cancel }) {
     <div className="drawer-footer">
       {error && <p className="error" role="alert">{error}</p>}
       <Button href={cancel}>Annuler</Button>
-      <Button type="submit" variant="primary" disabled={pending || geocode.loading}>{pending ? 'Enregistrement…' : office ? 'Enregistrer les modifications' : 'Créer l’officine'}</Button>
+      <Button type="submit" variant="primary" disabled={pending || geocode.loading}>{pending ? 'Enregistrement…' : office ? 'Enregistrer les modifications' : 'Ajouter la pharmacie'}</Button>
     </div>
   </form>;
 }

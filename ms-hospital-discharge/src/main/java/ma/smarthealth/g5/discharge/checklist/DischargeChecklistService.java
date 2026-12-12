@@ -126,13 +126,20 @@ public class DischargeChecklistService {
                 continue;
             }
             if(type==DischargeStepType.MEDICAL_DECISION) {
-                boolean valid=!canEdit && w.getMedicalValidatedAt()!=null;
+                var savedDecision=store==null?Optional.<ReportDraftStore.MedicalDecision>empty():store.findDecision(id);
+                boolean valid=!canEdit && w.getMedicalValidatedAt()!=null && savedDecision.isPresent()
+                        && savedDecision.get().validatedAt()!=null
+                        && Objects.equals(savedDecision.get().actorId(),matching.get(0).getCompletedBy());
                 prerequisites.add(new Prerequisite(type,label(type),status,valid?Result.SATISFIED:Result.INCONSISTENT,valid,valid?null:"Décision présente avant validation du dossier.",false,null));
                 if(!valid) reasons.add(new Reason("DECISION_INCONSISTENT","Décision médicale incohérente avec le workflow.",type.name(),true));
                 continue;
             }
             Result result=Result.SATISFIED;String text=null;
-            if(store==null) { result=Result.UNAVAILABLE;text="Stockage du document indisponible."; }
+            if(type==DischargeStepType.REPORT && reports.hasScribeReport(id)) {
+                try { reports.verifyScribeReport(w); }
+                catch(RuntimeException ex) { result=Result.UNAVAILABLE;text="Rapport Scribe indisponible."; }
+            }
+            else if(store==null) { result=Result.UNAVAILABLE;text="Stockage du document indisponible."; }
             else try {
                 switch(type) {
                     case REPORT -> { var draft=store.find(id); if(draft.isEmpty()) {result=Result.MISSING;text="Document terminé introuvable.";} else reports.validateComplete(draft.get().content()); }
@@ -148,7 +155,7 @@ public class DischargeChecklistService {
                 reasons.add(new Reason(code,text,type.name(),true));
             }
             Boolean exists = result==Result.MISSING ? Boolean.FALSE : result==Result.UNAVAILABLE ? null : Boolean.TRUE;
-            prerequisites.add(new Prerequisite(type,label(type),status,result,result==Result.SATISFIED,text,canEdit,exists));
+            prerequisites.add(new Prerequisite(type,label(type),status,result,result==Result.SATISFIED,text,canEdit && !(type==DischargeStepType.REPORT && reports.hasScribeReport(id)),exists));
         }
         boolean anomaly=reasons.stream().anyMatch(Reason::anomaly);
         boolean ready=canEdit && !anomaly && prerequisites.stream().filter(p->p.stepType()!=DischargeStepType.MEDICAL_DECISION).allMatch(Prerequisite::satisfied);

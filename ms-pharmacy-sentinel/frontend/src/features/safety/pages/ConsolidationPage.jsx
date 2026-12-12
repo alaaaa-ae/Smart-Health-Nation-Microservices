@@ -4,12 +4,16 @@ import { request } from '../../../shared/api/request';
 import Button from '../../../shared/ui/Button';
 import KpiStrip from '../../../shared/ui/KpiStrip';
 import Icon from '../../../shared/ui/Icon';
+import DataTableCard, { useRegistryTable } from '../../../shared/ui/DataTableCard';
+import { systemLabel } from '../../../shared/utils/referenceLabel';
 
-const levels = ['REGION', 'PROVINCE', 'COMMUNE'];
+const levels = { REGION: 'Région', PROVINCE: 'Province', COMMUNE: 'Commune' };
+const sectors = [['PUBLIC', 'Pharmacies publiques'], ['PRIVATE', 'Pharmacies privées']];
 const number = new Intl.NumberFormat('fr-MA');
 
 export default function ConsolidationPage({ token }) {
   const [level, setLevel] = useState('REGION');
+  const [sector, setSector] = useState('PUBLIC');
   const [medicationSystem, setMedicationSystem] = useState('');
   const [medicationCode, setMedicationCode] = useState('');
   const [result, setResult] = useState(null);
@@ -23,52 +27,60 @@ export default function ConsolidationPage({ token }) {
       return;
     }
     setLoading(true); setError('');
-    const params = new URLSearchParams({ level });
+    const params = new URLSearchParams({ level, sector });
     if (medicationSystem.trim()) params.set('medicationSystem', medicationSystem.trim());
     if (medicationCode.trim()) params.set('medicationCode', medicationCode.trim());
-    try { setResult(await request(`/shortages/consolidations?${params}`, { token })); }
+    try {
+      const data = await request(`/shortages/consolidations?${params}`, { token });
+      setResult({ ...data, level, sector });
+      table.pagination.setPage(1);
+    }
     catch (failure) { setError(failure.message); setResult(null); }
     finally { setLoading(false); }
   }
 
   const rows = result?.results || [];
-  const reporting = rows.reduce((sum, row) => sum + row.reportingPharmacyCount, 0);
+  const table = useRegistryTable(rows);
 
   return <AdminLayout compact title="Consolidation territoriale des ruptures"
     subtitle="Vue agrégée des signalements actifs, selon les territoires rattachés aux officines.">
-    <div className="safety-disclaimer"><Icon name="pin" /> Résultat indicatif fondé sur les signalements reçus; il ne constitue pas une confirmation officielle de rupture.</div>
-    <form className="safety-filter-card" onSubmit={load}>
+    <div className="safety-disclaimer"><Icon name="info" /> Les chiffres reflètent les signalements reçus. Une rupture doit être confirmée séparément.</div>
+    <form id="shortage-filters" className="admin-table-controls admin-standalone-controls" onSubmit={load}>
+      <label>Secteur<select value={sector} onChange={event => setSector(event.target.value)}>
+        {sectors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
       <label>Niveau territorial<select value={level} onChange={event => setLevel(event.target.value)}>
-        {levels.map(value => <option key={value} value={value}>{value === 'REGION' ? 'Région' : value === 'PROVINCE' ? 'Province' : 'Commune'}</option>)}
+        {Object.entries(levels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
       <label>Système médicament (optionnel)<input value={medicationSystem} onChange={event => setMedicationSystem(event.target.value)} placeholder="urn:..." /></label>
       <label>Code médicament (optionnel)<input value={medicationCode} onChange={event => setMedicationCode(event.target.value)} placeholder="Code exact" /></label>
-      <Button type="submit" variant="primary" disabled={loading}><Icon name="filter" />{loading ? 'Calcul…' : 'Actualiser'}</Button>
+      <Button type="submit" variant="primary" disabled={loading}><Icon name="filter" />{loading ? 'Recherche…' : 'Afficher les résultats'}</Button>
     </form>
     {error && <p className="safety-feedback error" role="alert">{error}</p>}
     {result && <>
       <KpiStrip items={[
-        ['Lignes territoire / médicament', rows.length],
-        ['Officines avec territoire manquant', result.unmappedPharmacyCount],
-        ['Officines signalantes (somme des lignes)', reporting],
+        ['Résultats territoire / médicament', rows.length],
+        ['Pharmacies sans territoire renseigné', result.unmappedPharmacyCount],
       ]} />
-      <section className="safety-source-note">
-        <strong>Source :</strong> {result.territorySource} <span>· Calculé le {new Date(result.asOf).toLocaleString('fr-MA')}</span>
-      </section>
-      <section className="registry-section">
-        <div className="registry-section-title"><h2>Signalements actifs par territoire</h2><span>{number.format(rows.length)} lignes</span></div>
-        <div className="registry-card">
-          {rows.length ? <div className="registry-table-scroll"><table className="registry-table registry-table-compact safety-table">
-            <thead><tr><th>Territoire</th><th>Code</th><th>Parent</th><th>Médicament</th><th>Officines signalantes</th><th>Stock faible</th><th>Rupture</th></tr></thead>
-            <tbody>{rows.map((row, index) => <tr key={`${row.territoryCode}-${row.medicationSystem}-${row.medicationCode}-${index}`}>
-              <td><strong>{row.territoryName}</strong><small>{row.level}</small></td>
-              <td><code>{row.territoryCode}</code></td><td>{row.parentTerritoryCode || '—'}</td>
-              <td><small>{row.medicationSystem}</small><code>{row.medicationCode}</code></td>
-              <td>{number.format(row.reportingPharmacyCount)}</td><td>{number.format(row.lowStockPharmacyCount)}</td><td>{number.format(row.outOfStockPharmacyCount)}</td>
+      <DataTableCard title="Signalements actifs par territoire"
+        note={`${sectors.find(([value]) => value === result.sector)?.[1]} · ${levels[result.level]} · Calcul du ${new Date(result.asOf).toLocaleString('fr-MA')}`}
+        loading={loading} empty={!rows.length && 'Aucun signalement actif ne correspond à ces filtres.'} pagination={table.pagination}>
+          <table className="registry-table registry-table-compact admin-shortages-table">
+            <thead><tr><th scope="col">Territoire</th><th scope="col">Médicament</th>
+              <th scope="col" className="admin-number">Pharmacies signalantes</th><th scope="col" className="admin-number">Stock faible</th>
+              <th scope="col" className="admin-number">Rupture</th></tr></thead>
+            <tbody>{table.rows.map(row => <tr key={JSON.stringify([row.territoryCode, row.medicationSystem, row.medicationCode])}>
+              <td><strong>{row.territoryName}</strong><small>{[row.territoryCode, row.parentTerritoryCode].filter(Boolean).join(' · ')}</small></td>
+              <td><code>{row.medicationCode}</code><small title={row.medicationSystem}>{systemLabel(row.medicationSystem)}</small></td>
+              <td className="admin-number">{number.format(row.reportingPharmacyCount)}</td>
+              <td className="admin-number">{number.format(row.lowStockPharmacyCount)}</td>
+              <td className="admin-number"><strong>{number.format(row.outOfStockPharmacyCount)}</strong></td>
             </tr>)}</tbody>
-          </table></div> : <p className="feedback">Aucun signalement actif ne correspond à ces filtres.</p>}
-        </div>
-      </section>
+          </table>
+      </DataTableCard>
     </>}
+    {!result && !error && <p className="safety-source-note" role="status">
+      {loading ? 'Recherche des signalements…' : 'Choisissez un secteur et un territoire, puis affichez les résultats.'}
+    </p>}
   </AdminLayout>;
 }

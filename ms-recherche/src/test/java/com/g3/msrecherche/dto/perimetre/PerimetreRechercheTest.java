@@ -58,7 +58,7 @@ class PerimetreRechercheTest {
     @Test
     void listesFacultativesAbsentesDeviennentVides() throws Exception {
         PerimetreRecherche p = JSON.readValue("""
-                {"regions":["RABAT"],"periode":{"debut":"2024-01-01","fin":"2024-12-31"},"domaines":["PERSON"]}
+                {"regions":["RABAT_SALE_KENITRA"],"periode":{"debut":"2024-01-01","fin":"2024-12-31"},"domaines":["PERSON"]}
                 """, PerimetreRecherche.class);
         assertThat(validator.validate(p)).isEmpty();
         assertThat(p.sexes()).isEmpty();

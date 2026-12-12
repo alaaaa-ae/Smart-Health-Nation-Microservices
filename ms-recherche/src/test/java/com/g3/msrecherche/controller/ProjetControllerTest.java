@@ -58,7 +58,7 @@ class ProjetControllerTest {
               "objectif": "Réduire les amputations",
               "perimetre": "Région Rabat, 2020-2025",
               "perimetreStructure": {
-                "regions": ["RABAT"],
+                "regions": ["RABAT_SALE_KENITRA"],
                 "periode": {"debut": "2020-01-01", "fin": "2025-12-31"},
                 "sexes": [],
                 "tranchesAge": ["40-44"],
@@ -118,7 +118,7 @@ class ProjetControllerTest {
         mvc.perform(post(URL).with(chercheur("chercheur-1"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"T\",\"description\":\"D\",\"statut\":\"ACCEPTE\","
-                                + "\"perimetreStructure\":{\"regions\":[\"FES\"],"
+                                + "\"perimetreStructure\":{\"regions\":[\"FES_MEKNES\"],"
                                 + "\"periode\":{\"debut\":\"2020-01-01\",\"fin\":\"2021-01-01\"},"
                                 + "\"domaines\":[\"PERSON\"]}}"))
                 .andExpect(status().isCreated())
@@ -145,7 +145,7 @@ class ProjetControllerTest {
         mvc.perform(post(URL).with(chercheur("chercheur-1"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"titre\":\"  \",\"description\":\"D\","
-                                + "\"perimetreStructure\":{\"regions\":[\"FES\"],"
+                                + "\"perimetreStructure\":{\"regions\":[\"FES_MEKNES\"],"
                                 + "\"periode\":{\"debut\":\"2020-01-01\",\"fin\":\"2021-01-01\"},"
                                 + "\"domaines\":[\"PERSON\"]}}"))
                 .andExpect(status().isBadRequest())

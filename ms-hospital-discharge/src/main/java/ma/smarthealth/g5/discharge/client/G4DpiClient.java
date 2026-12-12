@@ -3,6 +3,7 @@ package ma.smarthealth.g5.discharge.client;
 import ma.smarthealth.g5.discharge.dto.CreateEncounterRequest;
 import ma.smarthealth.g5.discharge.dto.EncounterSummaryDto;
 import ma.smarthealth.g5.discharge.dto.PatientSummaryDto;
+import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +28,9 @@ public interface G4DpiClient {
     default boolean closeEncounter(String encounterId) { throw new UnsupportedOperationException(); }
 
     default G4PatientDto getPatientByIns(String patientIns) { throw new DpiServiceUnavailableException(); }
+    /** Returns the complete read-only FHIR R4 $everything Bundle for the authenticated patient context. */
+    default JsonNode getEverythingBundle(String patientIns, String encounterId) { throw new DpiServiceUnavailableException(); }
+    default G4EncounterDto getEncounterById(String encounterId, String patientIns) { return getEncounterById(encounterId); }
     default G4EncounterDto getEncounterById(String encounterId) { throw new DpiServiceUnavailableException(); }
     default G4ClinicalSummaryDto getClinicalSummary(String encounterId) { throw new DpiServiceUnavailableException(); }
     default List<G4DocumentReferenceDto> getDocuments(String encounterId) { throw new DpiServiceUnavailableException(); }

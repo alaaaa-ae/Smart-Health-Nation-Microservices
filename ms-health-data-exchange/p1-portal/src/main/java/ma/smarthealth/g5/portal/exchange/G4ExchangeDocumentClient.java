@@ -11,4 +11,8 @@ public interface G4ExchangeDocumentClient {
     default boolean checksAuthorizationOnDocumentRead() {
         return false;
     }
+
+    default boolean supportsEmergencyAuthorization() {
+        return false;
+    }
 }

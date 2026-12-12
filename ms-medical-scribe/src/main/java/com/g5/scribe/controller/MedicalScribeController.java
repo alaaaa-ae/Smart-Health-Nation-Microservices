@@ -26,6 +26,7 @@ public class MedicalScribeController {
  @PostMapping("/{id}/validate") public JobResponse validate(@PathVariable String id,@Valid @RequestBody ValidationRequest req){return service.validate(id,req.confirmed());}
  @PostMapping("/{id}/publish") public ResponseEntity<JobResponse> publish(@PathVariable String id){return result(service.publish(id));}
  @PostMapping("/{id}/revisions") public JobResponse revision(@PathVariable String id){return service.revision(id);}
+ @GetMapping("/handoff") public Map<String,Object> handoffForEncounter(@RequestParam String patientIns,@RequestParam String encounterId){return service.handoffForEncounter(patientIns,encounterId);}
  @GetMapping("/{id}/handoff") public Map<String,Object> handoff(@PathVariable String id){return service.handoff(id);}
  private ResponseEntity<JobResponse> result(JobResponse j){return ResponseEntity.status(j.errorHttpStatus()==null?200:j.errorHttpStatus()).body(j);}
 }

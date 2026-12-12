@@ -394,7 +394,7 @@ export function Declarer() {
             </div>
             <dl>
               <div><dt>Établissement</dt><dd>{nomEtablissement(s.compte?.etablissement_actif)} (lu dans le jeton)</dd></div>
-              <div><dt>IA concernée</dt><dd>{ia ? `${ia.nom} · ${ia.certificat_id ?? "non certifiée"}` : "Non applicable"}</dd></div>
+              <div><dt>IA concernée</dt><dd>{ia ? `${ia.nom} · ${ia.certificat_id ?? "non certifiée"}` : type === "INCIDENT_IA" ? iaId : "Non applicable"}</dd></div>
               <div><dt>Systèmes touchés</dt><dd>{perimetre}</dd></div>
               <div><dt>Pièces jointes</dt><dd>{fichiers.length ? fichiers.map((f) => f.nom).join(", ") : "Aucune"}</dd></div>
               <div><dt>Délai de qualification</dt><dd>{delaiQualificationMin(gravite) === 30 ? "30 minutes" : "4 heures"}</dd></div>

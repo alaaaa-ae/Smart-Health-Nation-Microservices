@@ -14,7 +14,10 @@ const emptyFilters = { query: '', productClass: '', status: '' };
 
 export default function StockRegister({ office, token }) {
   const [revision, setRevision] = useState(0);
-  const [filters, setFilters] = useState(emptyFilters);
+  const [filters, setFilters] = useState(() => {
+    const status = new URLSearchParams(window.location.search).get('disponibilite');
+    return { ...emptyFilters, status: Object.hasOwn(statusLabels, status) ? status : '' };
+  });
   const [drawer, setDrawer] = useState(null);
   const [notice, setNotice] = useState('');
   const path = stockPath(office);
@@ -48,8 +51,8 @@ export default function StockRegister({ office, token }) {
       </label>
       <Button onClick={() => { setFilters(emptyFilters); table.pagination.setPage(1); }}>Réinitialiser</Button>
       <Button disabled={!rows.length} onClick={() => downloadCsv('stock.csv',
-        ['Système', 'Code', 'Produit', 'Quantité', 'Unité', 'Disponibilité', 'Mise à jour'],
-        table.sorted.map(item => [item.system, item.code, item.name, item.quantity, item.unit, statusLabels[item.status], item.updatedAt]))}>
+        ['Système', 'Code', 'Produit', 'Quantité', 'Seuil d’alerte', 'Unité', 'Disponibilité', 'Mise à jour'],
+        table.sorted.map(item => [item.system, item.code, item.name, item.quantity, item.reorderThreshold, item.unit, statusLabels[item.status], item.updatedAt]))}>
         <Icon name="download" />Exporter CSV
       </Button>
       <Button variant="primary" disabled={!data.data} onClick={() => setDrawer({ kind: 'INITIAL' })}>Ajouter un produit</Button>
@@ -59,36 +62,39 @@ export default function StockRegister({ office, token }) {
   return <>
     {data.data && <KpiStrip selected={filters.status} onSelect={status => filter("status", status)} items={[
       ["Références suivies", items.length, ""],
-      ...["AVAILABLE", "OUT_OF_STOCK", "UNKNOWN"].map(status => [statusLabels[status], items.filter(item => item.status === status).length, status]),
+      ...["AVAILABLE", "LOW_STOCK", "OUT_OF_STOCK", "UNKNOWN"].map(status => [statusLabels[status], items.filter(item => item.status === status).length, status]),
     ]} />}
     {notice && <p className="stock-save-notice" role="status">{notice}</p>}
-    <DataTableCard title="État du stock" toolbar={toolbar} loading={data.loading} error={data.error}
+    <DataTableCard title="État du stock" note={data.data && `${rows.length} référence(s)`} toolbar={toolbar} loading={data.loading} error={data.error}
       empty={!rows.length && 'Aucun médicament trouvé.'} pagination={table.pagination}>
       <table className="registry-table registry-table-compact stock-table stock-grid">
         <thead><tr><th scope="col">Système / Code</th><SortHeader field="name" label="Nom" table={table} />
-          <th scope="col">Principe actif</th><th scope="col">Dosage et forme</th>
-          <SortHeader field="quantity" label="Quantité" table={table} /><th scope="col">Unité</th>
+          <th scope="col">Présentation</th>
+          <SortHeader field="quantity" label="Quantité" table={table} /><th scope="col">Seuil d’alerte</th>
           <th scope="col">Disponibilité</th><SortHeader field="updatedAt" label="Dernière mise à jour" table={table} />
           <th scope="col">Actions</th>
         </tr></thead>
         <tbody>{table.rows.map(item => <tr key={item.medicationId} className={'stock-row-' + item.status.toLowerCase()}>
           <td><span className="registry-reference-system" title={item.system}>{systemLabel(item.system)}</span><br /><code className="stock-code">{item.code}</code></td>
-          <td><strong>{item.name}</strong>{!item.active && <small>Référence désactivée</small>}</td>
-          <td>{item.ingredient}</td><td>{item.strength} · {item.form}</td>
-          <td className="stock-number">{item.quantity ?? '—'}</td><td>{unitLabel(item.unit, item.quantity)}</td>
+          <td><strong>{item.name}</strong>{item.ingredient && <small>{item.ingredient}</small>}
+            {!item.active && <small>Référence désactivée</small>}</td>
+          <td>{[item.strength, item.form].filter(Boolean).join(' · ') || '—'}</td>
+          <td className="stock-number">{item.quantity ?? '—'}{item.unit && <small>{unitLabel(item.unit, item.quantity)}</small>}</td>
+          <td className="stock-number">{item.reorderThreshold ?? '—'}</td>
           <td><StatusBadge tone={"stock-badge-" + item.status.toLowerCase()} label={statusLabels[item.status]} /></td>
           <td title={dateDetail(item.updatedAt)}>{dateLabel(item.updatedAt)}</td>
           <td><div className="stock-inline-actions">
             <StockAction icon="restock" label={item.quantity == null ? 'Initialiser le stock' : 'Réapprovisionner'}
               disabled={!item.active} unavailable="Référence désactivée" onClick={() => setDrawer({ kind: item.quantity == null ? 'INITIAL' : 'RESTOCK', item })} />
             <StockAction icon="edit" label="Corriger l’inventaire" disabled={item.quantity == null} unavailable="Initialisez le stock avant de corriger l’inventaire" onClick={() => setDrawer({ kind: 'CORRECTION', item })} />
+            <StockAction icon="warning" label="Définir le seuil d’alerte" disabled={item.quantity == null} unavailable="Initialisez le stock pour définir un seuil" onClick={() => setDrawer({ kind: 'THRESHOLD', item })} />
             <StockAction icon="history" label="Historique des mouvements" onClick={() => setDrawer({ kind: 'HISTORY', item })} />
           </div></td>
         </tr>)}</tbody>
       </table>
     </DataTableCard>
-    <a className="registry-card stock-shortage-link" href="/pharmacien/ruptures">
-      <strong>Signaler une rupture</strong><span>Consulter et déclarer les indisponibilités de l’officine.</span><Icon name="next" />
+    <a className="registry-card stock-shortage-link" href="/pharmacien/securite-sanitaire/ruptures">
+      <strong>Voir les ruptures</strong><span>Retrouvez les stocks faibles et les ruptures détectées.</span><Icon name="next" />
     </a>
     {drawer && <StockDrawer {...drawer} items={items} path={path} token={token} close={() => setDrawer(null)}
       onSaved={message => { setDrawer(null); setNotice(message); setRevision(value => value + 1); }} />}
@@ -105,7 +111,7 @@ function StockDrawer({ item, kind, items, path, token, close, onSaved }) {
   const [selected, setSelected] = useState(item);
   const [search, setSearch] = useState('');
   const [showTracked, setShowTracked] = useState(false);
-  const [quantity, setQuantity] = useState('');
+  const [quantity, setQuantity] = useState(kind === 'THRESHOLD' ? String(item?.reorderThreshold ?? 0) : '');
   const [reasonType, setReasonType] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -122,6 +128,24 @@ function StockDrawer({ item, kind, items, path, token, close, onSaved }) {
     event.preventDefault();
     if (!selected || pending) return;
     const fields = new FormData(event.currentTarget);
+    if (kind === 'THRESHOLD') {
+      if (!Number.isSafeInteger(amount) || amount < 0) {
+        setError('Saisissez un seuil entier positif ou nul.');
+        return;
+      }
+      setPending(true);
+      setError('');
+      try {
+        await request(path + '/' + selected.medicationId + '/threshold', {
+          token, method: 'PUT', data: { reorderThreshold: amount },
+        });
+        onSaved(selected.name + ' · seuil d’alerte : ' + amount + ' ' + unitLabel(selected.unit, amount) + '.');
+      } catch (failure) {
+        setError(failure.message);
+        setPending(false);
+      }
+      return;
+    }
     if (kind === "CORRECTION" && amount < selected.quantity
       && !window.confirm("Confirmer la diminution du stock de " + selected.quantity + " à " + amount + " ?")) return;
     const comment = String(fields.get('reason') || '').trim();
@@ -144,7 +168,7 @@ function StockDrawer({ item, kind, items, path, token, close, onSaved }) {
     }
   }
 
-  const title = picking ? 'Ajouter un produit' : kind === 'HISTORY' ? 'Historique du stock' : movementLabels[kind];
+  const title = picking ? 'Ajouter un produit' : kind === 'HISTORY' ? 'Historique du stock' : kind === 'THRESHOLD' ? 'Seuil d’alerte automatique' : movementLabels[kind];
   return <FormDrawer title={title} description={picking ? 'Sélectionnez une référence active du catalogue des médicaments.' : item?.name}
     context={picking ? 'Catalogue national' : undefined} className={picking ? 'stock-operation-drawer stock-add-drawer' : 'stock-operation-drawer'}
     onClose={close}>
@@ -184,7 +208,16 @@ function StockDrawer({ item, kind, items, path, token, close, onSaved }) {
           {candidates.length > 0 && candidates.every(candidate => candidate.quantity != null) &&
             <p className="stock-catalog-help"><Icon name="info" />Ces références ont déjà un solde. Utilisez l’action Réapprovisionner dans le tableau des stocks.</p>}
         </fieldset>}
-        {selected && <fieldset className="drawer-section stock-initial-section" disabled={pending}>
+        {kind === 'THRESHOLD' && selected && <fieldset className="drawer-section stock-initial-section" disabled={pending}>
+          <h3>Rupture automatique · {selected.name}</h3>
+          <label>Seuil minimal *
+            <span className="stock-quantity-input"><input name="quantity" type="number" data-drawer-autofocus min="0"
+              max={Number.MAX_SAFE_INTEGER} step="1" value={quantity} onChange={event => setQuantity(event.target.value)} required />
+              <span>{unitLabel(selected.unit, amount)}</span></span>
+          </label>
+          <p className="stock-balance-preview"><Icon name="info" />Une rupture est créée automatiquement lorsque le stock atteint zéro. Un stock faible est signalé lorsque la quantité est positive et inférieure ou égale à ce seuil. Un seuil de zéro désactive le signal de stock faible.</p>
+        </fieldset>}
+        {kind !== 'THRESHOLD' && selected && <fieldset className="drawer-section stock-initial-section" disabled={pending}>
           <h3>{kind === 'RESTOCK' ? 'Réapprovisionnement' : kind === 'CORRECTION' ? 'Correction d’inventaire' : 'Stock initial'}</h3>
           <div className="stock-picked"><span className="registry-badge positive" title={selected.system}>{systemLabel(selected.system)}</span>
             <div><strong>{selected.name} · {selected.strength}</strong>
@@ -222,7 +255,7 @@ function StockDrawer({ item, kind, items, path, token, close, onSaved }) {
       </div>
       <div className="drawer-footer"><Button onClick={close}>Annuler</Button>
         <Button type="submit" variant="primary" disabled={!selected || pending}>
-          {pending ? 'Enregistrement…' : kind === 'INITIAL' ? 'Ajouter au stock' : 'Enregistrer'}
+          {pending ? 'Enregistrement…' : kind === 'INITIAL' ? 'Ajouter au stock' : kind === 'THRESHOLD' ? 'Enregistrer le seuil' : 'Enregistrer'}
         </Button>
       </div>
     </form>}

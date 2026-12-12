@@ -1,3 +1,4 @@
+
 # Démarrage local G5
 
 Configuration de développement avec données fictives uniquement : portail P1/P2 sur 8013, sorties P3/P4 sur 8014 avec H2 en mémoire, Medical Scribe sur 8015. Aucun service G1 ou G4 réel n'est nécessaire. Les données H2 disparaissent à l'arrêt du service de sortie.

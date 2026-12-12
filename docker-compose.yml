@@ -125,11 +125,14 @@ services:
       PHARMACY_DB_URL: jdbc:postgresql://pharmacy-db:5432/pharmacy
       PHARMACY_DB_USER: pharmacy
       PHARMACY_DB_PASSWORD: ${PHARMACY_DB_PASSWORD:-change-me-local}
-      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
-      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
+      IDENTITY_ISSUER: ${PHARMACY_IDENTITY_ISSUER:-${IDENTITY_ISSUER:-http://localhost:8001}}
+      IDENTITY_JWK_SET_URI: ${PHARMACY_IDENTITY_JWK_SET_URI:-${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}}
       PHARMACY_IDENTITY_URL: ${PHARMACY_IDENTITY_URL:-http://host.docker.internal:8001}
       PHARMACY_BILLING_URL: ${PHARMACY_BILLING_URL:-http://host.docker.internal:8002}
       PHARMACY_DPI_URL: ${PHARMACY_DPI_URL:-http://host.docker.internal:8012}
+      SPRING_PROFILES_ACTIVE: ${PHARMACY_SPRING_PROFILES_ACTIVE:-}
+      KAFKA_BOOTSTRAP_SERVERS: ${PHARMACY_KAFKA_BOOTSTRAP_SERVERS:-host.docker.internal:9092}
+      PHARMACY_DISPENSATION_TOPIC: ${PHARMACY_DISPENSATION_TOPIC:-g2.dispensation.completed}
       PHARMACY_DEMO_INS: ${PHARMACY_DEMO_INS:-INS-MA-2026-77120345}
       PHARMACY_DEMO_PHARMACIST_UID: ${PHARMACY_DEMO_PHARMACIST_UID:-demo}
       PHARMACY_DEMO_PHARMACIST_UID_2: ${PHARMACY_DEMO_PHARMACIST_UID_2:-demo2}
@@ -163,6 +166,11 @@ services:
     build:
       context: ./ms-pharmacy-sentinel/frontend
       dockerfile: Dockerfile
+      args:
+        VITE_OAUTH_CLIENT_ID: ${VITE_OAUTH_CLIENT_ID:-pharmacy-sentinel}
+        VITE_IDENTITY_GATEWAY_URL: ${VITE_IDENTITY_GATEWAY_URL:-http://localhost:8080}
+        VITE_OAUTH_REDIRECT_URI: ${VITE_OAUTH_REDIRECT_URI:-http://localhost:${PHARMACY_WEB_PORT:-5173}/auth/callback}
+        VITE_OAUTH_POST_LOGOUT_REDIRECT_URI: ${VITE_OAUTH_POST_LOGOUT_REDIRECT_URI:-http://localhost:${PHARMACY_WEB_PORT:-5173}/}
     image: ms-pharmacy-sentinel-web:local
     container_name: ms-pharmacy-sentinel-web
     depends_on:
@@ -383,10 +391,22 @@ services:
       PSEUDONYM_KEY: ${DATA_HUB_PSEUDONYM_KEY}
       INS_FHIR_SYSTEM: ${DATA_HUB_INS_FHIR_SYSTEM:-urn:ma:ins}
       SOURCES_STATS: ${DATA_HUB_SOURCES_STATS:-}
-      HUB_TOKEN_URL: ${DATA_HUB_HUB_TOKEN_URL:-}
+      # Depuis le conteneur, la gateway est joignable via host.docker.internal.
+      HUB_TOKEN_URL: ${DATA_HUB_HUB_TOKEN_URL:-http://host.docker.internal:8080/oauth2/token}
       HUB_CLIENT_ID: ${DATA_HUB_HUB_CLIENT_ID:-}
       HUB_CLIENT_SECRET: ${DATA_HUB_HUB_CLIENT_SECRET:-}
       STATS_SCOPE: ${DATA_HUB_STATS_SCOPE:-stats.read}
+      # Validation JWT RS256 (contrats G1 ms-identite-ins).
+      # IDENTITY_ISSUER : NE PAS DEVINER. Renseigner la valeur EXACTE du claim "iss"
+      #   d'un vrai jeton. Pour la lire : http://localhost:8080/.well-known/openid-configuration
+      #   -> champ "issuer" (ou coller un jeton sur jwt.io). Laissée vide tant qu'elle est
+      #   inconnue : le service retombe sur son défaut (http://localhost:8001).
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-}
+      # JWKS atteignable depuis le conteneur : la gateway expose /oauth2/jwks.
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8080/oauth2/jwks}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+      ROLES_CLAIM: ${ROLES_CLAIM:-roles}
+      ROLE_SUPERVISION: ${ROLE_SUPERVISION:-SUPER_ADMIN}
       COLLECTE_TIMEOUT_CONNEXION_S: ${DATA_HUB_COLLECTE_TIMEOUT_CONNEXION_S:-5}
       COLLECTE_TIMEOUT_LECTURE_S: ${DATA_HUB_COLLECTE_TIMEOUT_LECTURE_S:-10}
       COLLECTE_TAILLE_MAX_OCTETS: ${DATA_HUB_COLLECTE_TAILLE_MAX_OCTETS:-1048576}
@@ -478,14 +498,24 @@ services:
       - path: .env
         required: false
     environment:
+      # Profil dev par défaut : décodeur JWT HS256 hors-ligne, ms-recherche démarre
+      # sans ms-identite-ins ni gateway (même usage qu'en local). Pour l'intégration
+      # à la plateforme, définir SPRING_PROFILES_ACTIVE dans le .env racine.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       # Dans le réseau Docker, la base est joignable par son nom de service.
       RECHERCHE_DB_URL: "jdbc:postgresql://recherche-postgres:5432/${RECHERCHE_POSTGRES_DB:-recherche_db}"
       RECHERCHE_POSTGRES_USER: ${RECHERCHE_POSTGRES_USER:-recherche}
       RECHERCHE_POSTGRES_PASSWORD: ${RECHERCHE_POSTGRES_PASSWORD:-recherche-dev}
       # Entrepôt OMOP : lecture directe des vues recherche_vues, rôle en lecture seule.
-      ENTREPOT_DB_URL: "jdbc:postgresql://data-hub-postgres:5432/${DATA_HUB_POSTGRES_DB}"
+      ENTREPOT_DB_URL: "jdbc:postgresql://data-hub-postgres:5432/${DATA_HUB_POSTGRES_DB:-hdh}"
       ENTREPOT_DB_USER: ms_recherche_ro
-      ENTREPOT_DB_PASSWORD: ${DATA_HUB_RECHERCHE_RO_PASSWORD}
+      ENTREPOT_DB_PASSWORD: ${DATA_HUB_RECHERCHE_RO_PASSWORD:-}
+      # Validation des jetons INS (profil non-dev) : JWKS de ms-identite-ins vu via l'hôte.
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       recherche-postgres:
         condition: service_healthy
@@ -494,21 +524,47 @@ services:
     networks:
       - smart-health-net
 
-  # À décommenter quand ms-ia-complications aura son Dockerfile.
-  # ms-ia-complications:
-  #   build: ./ms-ia-complications
-  #   container_name: ms-ia-complications
-  #   ports:
-  #     - "8008:8008"
-  #   env_file:
-  #     - .env
-  #   environment:
-  #     DATABASE_URL: ${DATA_HUB_DATABASE_URL}
-  #   depends_on:
-  #     data-hub-postgres:
-  #       condition: service_healthy
-  #   networks:
-  #     - smart-health-net
+  ms-ia-complications:
+    build: ./ms-ia-complications
+    image: health-data-hub/ms-ia-complications:local
+    container_name: ms-ia-complications
+    ports:
+      - "${MS_IA_COMPLICATIONS_PORT:-8008}:8008"
+    environment:
+      SERVICE_PORT: "8008"
+      DOCS_ENABLED: ${DOCS_ENABLED:-true}
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+      ROLES_CLAIM: ${ROLES_CLAIM:-roles}
+      ROLE_PREDICT: ${ROLE_PREDICT:-medecin}
+      ROLE_MODELS_READ: ${ROLE_MODELS_READ:-medecin}
+      ROLE_MODELS_TRAIN: ${ROLE_MODELS_TRAIN:-SUPER_ADMIN}
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_URL: ${EUREKA_URL:-http://service-registry:8761/eureka/}
+      # Value pinned on purpose: the root .env also defines
+      # EUREKA_INSTANCE_HOSTNAME for ms-recherche (last definition wins), which
+      # would advertise the wrong hostName to Eureka.
+      EUREKA_INSTANCE_HOSTNAME: ms-ia-complications
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: ${EUREKA_INSTANCE_PREFER_IP_ADDRESS:-false}
+      DATABASE_URL_READONLY: ${DATA_HUB_COMPLICATIONS_READONLY_URL:-}
+    volumes:
+      - complications-models:/app/modele
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      service-registry:
+        condition: service_started
+      data-hub-postgres:
+        condition: service_healthy
+    networks:
+      - smart-health-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8008/health', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
 
   # Groupe 4 : Gouvernance IA, Cybersécurité & DPI
   # ms-ai-grc:
@@ -579,3 +635,4 @@ volumes:
   recherche-pgdata:
   fraude-postgres-data:
   kafka-broker-data:
+  complications-models:

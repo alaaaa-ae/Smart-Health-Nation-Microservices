@@ -1,4 +1,4 @@
-export const statusLabels = { UNKNOWN: 'Stock inconnu', AVAILABLE: 'Disponible', OUT_OF_STOCK: 'Stock à zéro' };
+export const statusLabels = { UNKNOWN: 'Stock inconnu', AVAILABLE: 'Disponible', LOW_STOCK: 'Stock faible', OUT_OF_STOCK: 'Stock à zéro' };
 export const movementLabels = { INITIAL: 'Stock initial', RESTOCK: 'Réapprovisionnement', CORRECTION: 'Correction', DISPENSATION: 'Dispensation' };
 export const stockPath = office => '/pharmacist/offices/' + encodeURIComponent(office.code) + '/stocks';
 const calendar = new Intl.DateTimeFormat('fr-FR', {day: '2-digit', month: '2-digit', year: 'numeric'});

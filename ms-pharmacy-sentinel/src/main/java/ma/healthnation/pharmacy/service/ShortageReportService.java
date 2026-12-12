@@ -9,6 +9,7 @@ import ma.healthnation.pharmacy.dto.ShortageReportRequest;
 import ma.healthnation.pharmacy.dto.ShortageReportResponse;
 import ma.healthnation.pharmacy.entity.ShortageReportEntity;
 import ma.healthnation.pharmacy.entity.ShortageStatus;
+import ma.healthnation.pharmacy.entity.ShortageSource;
 import ma.healthnation.pharmacy.repository.ShortageReportRepository;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -32,7 +33,8 @@ public class ShortageReportService {
         var actor = actorResolver.resolve(jwt, office);
         Instant now = Instant.now();
         var report = new ShortageReportEntity(UUID.randomUUID(), actor.officeCode(), request.medicationSystem(),
-                request.medicationCode(), request.availability(), ShortageStatus.REPORTED, actor.uid(), now, null, null);
+                request.medicationCode(), request.availability(), ShortageStatus.REPORTED, ShortageSource.DECLARED,
+                actor.uid(), now, null, null);
         try {
             reports.insert(report);
         } catch (DuplicateKeyException duplicateActiveReport) {
@@ -60,6 +62,10 @@ public class ShortageReportService {
     public ShortageReportResponse resolve(Jwt jwt, String office, UUID id) {
         var actor = actorResolver.resolve(jwt, office);
         var existing = reports.findByIdAndPharmacy(id, actor.officeCode()).orElseThrow(() -> notFound());
+        if (existing.source() == ShortageSource.AUTOMATIC) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Une rupture automatique se résout lorsque le stock repasse au-dessus du seuil");
+        }
         if (existing.status() == ShortageStatus.RESOLVED) {
             return response(existing);
         }
@@ -74,7 +80,7 @@ public class ShortageReportService {
 
     private ShortageReportResponse response(ShortageReportEntity report) {
         return new ShortageReportResponse(report.id(), report.medicationSystem(), report.medicationCode(),
-                report.availability(), report.status(), report.reportedAt(), report.resolvedAt());
+                report.availability(), report.status(), report.source(), report.reportedAt(), report.resolvedAt());
     }
 
     private ResponseStatusException notFound() {

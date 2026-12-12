@@ -7,8 +7,8 @@ Ce document décrit la politique de transition et les contrôles actuels. Les pe
 - `PREPARING` : préparation médicale en cours ; statut initial.
 - `WAITING_MEDICAL_VALIDATION` : préparation terminée, en attente de validation médicale.
 - `WAITING_DEPARTURE` : sortie médicalement validée, en attente du départ effectif.
-- `WAITING_G4_SYNC` : départ confirmé, clôture du séjour chez G4 non confirmée.
-- `COMPLETED` : clôture confirmée par l'adaptateur G4 ; terminal. Cette confirmation est fictive en profil local et n'est pas implémentée par l'adaptateur HTTP.
+- `WAITING_PUBLICATION` : depart confirme dans G5 ; Bundle/outbox en attente de publication Kafka, avec reprise automatique.
+- `PUBLISHED` : Kafka a acquitte la diffusion du Bundle ; terminal. Cela ne confirme ni traitement ni enregistrement dans le DPI G4. `WAITING_G4_SYNC` et `COMPLETED` restent lisibles pour les anciennes lignes, mais aucun nouveau parcours ne les utilise.
 - `CANCELLED` : workflow annulé ; terminal.
 
 ## Étapes et facturation
@@ -27,9 +27,9 @@ stateDiagram-v2
     WAITING_MEDICAL_VALIDATION --> WAITING_DEPARTURE: P3
     PREPARING --> CANCELLED: P3, à confirmer
     WAITING_MEDICAL_VALIDATION --> CANCELLED: P3, à confirmer
-    WAITING_DEPARTURE --> WAITING_G4_SYNC: P4
-    WAITING_DEPARTURE --> COMPLETED: P4, confirmation G4
-    WAITING_G4_SYNC --> COMPLETED: P4, confirmation G4
+WAITING_DEPARTURE --> WAITING_PUBLICATION: confirmation receptionniste
+WAITING_PUBLICATION --> PUBLISHED: ack Kafka
+PUBLISHED --> [*]
     COMPLETED --> [*]
     CANCELLED --> [*]
 ```
@@ -38,9 +38,9 @@ stateDiagram-v2
 |---|---|---|
 | `PREPARING` | `WAITING_MEDICAL_VALIDATION`, `CANCELLED` | P3 |
 | `WAITING_MEDICAL_VALIDATION` | `PREPARING`, `WAITING_DEPARTURE`, `CANCELLED` | P3 |
-| `WAITING_DEPARTURE` | `WAITING_G4_SYNC`, `COMPLETED` | P4 |
-| `WAITING_G4_SYNC` | `COMPLETED` | P4 |
-| `COMPLETED` | Aucun | Terminal |
+| `WAITING_DEPARTURE` | `WAITING_PUBLICATION` | Receptionniste |
+| `WAITING_PUBLICATION` | `PUBLISHED` apres ack Kafka | Outbox G5 |
+| `PUBLISHED` | Aucun | Terminal apres ack broker |
 | `CANCELLED` | Aucun | Terminal |
 
 Toutes les autres transitions sont interdites, y compris vers le même statut : une répétition ne constitue pas une nouvelle transition métier et est rejetée par la politique. Les valeurs nulles sont rejetées. La gestion des requêtes répétées et de leur éventuelle idempotence relève des futurs services. Les retours vers `PREPARING` et les annulations sont des propositions à confirmer avec P4. Aucun passage vers `CANCELLED` n'est autorisé après le départ effectif.
@@ -53,10 +53,10 @@ Toutes les autres transitions sont interdites, y compris vers le même statut : 
 
 **Validation médicale — P3.** La validation locale vérifie à nouveau la checklist sous verrou, puis effectue les transitions autorisées et complète la décision médicale. La publication documentaire réelle chez G4 reste non implémentée et bloque la validation hors profil local. Voir `DISCHARGE_MEDICAL_VALIDATION.md`.
 
-**Départ et clôture — P4.** P4 confirme le départ effectif. La facturation ne bloque pas automatiquement la sortie médicale ni le départ. `WAITING_G4_SYNC` concerne uniquement la clôture du séjour après le départ. `COMPLETED` exige un retour positif de l'adaptateur ; celui-ci est fictif localement et la clôture HTTP réelle reste à confirmer avec G4.
+**Depart et publication (G5).** La receptionniste confirme le depart ; G5 le persiste avant toute tentative asynchrone. Le Bundle et l'intention outbox sont conserves. Une panne Kafka laisse `WAITING_PUBLICATION`; la reprise automatique ne repete ni n'annule le depart. `PUBLISHED` signifie seulement que le broker a acquitte la diffusion. G4 ne fournit pas d'accuse de traitement et aucun statut ne pretend le contraire.
 
 ## Décisions à confirmer
 
 - Avec P4 : conditions, autorisations et traçabilité du retour en préparation et de l'annulation ; règles administratives et traitement des répétitions ; modalités du passage direct à `COMPLETED`.
-- Avec G4 : critères de séjour hospitalier actif, contrats et profils FHIR, enregistrement des documents et confirmation de clôture, gestion des erreurs et réessais. Clarifier le stockage des brouillons médicaux.
+- Avec G4 : confirmer les contrats de recherche, profils FHIR, contenu et autorisations. Aucun accuse de traitement n'est fourni ou attendu pour les Bundles publies par G5.
 - Avec G1 et P4 : rôles et permissions, contexte établissement et contrat de facturation.

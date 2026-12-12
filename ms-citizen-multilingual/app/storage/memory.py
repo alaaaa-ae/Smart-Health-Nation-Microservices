@@ -5,7 +5,11 @@ from threading import Lock
 from uuid import uuid4
 
 from ..verification import normalize_contact
-from .records import NotificationEventRecord, SubscriptionRecord
+from .records import (
+    NotificationEventRecord,
+    PharmacyIntegrationRequestRecord,
+    SubscriptionRecord,
+)
 
 ACTIVE_STATUS = "ACTIVE"
 SIMULATED_STATUS = "SIMULATED"
@@ -140,3 +144,64 @@ class MemoryNotificationStore:
                 for record in self._items
                 if record.subscription_id in subscription_ids
             ]
+
+
+class MemoryPharmacyIntegrationStore:
+    def __init__(self) -> None:
+        self._items: dict[str, PharmacyIntegrationRequestRecord] = {}
+        self._by_external_id: dict[str, str] = {}
+        self._lock = Lock()
+
+    def create(
+        self,
+        external_request_id: str,
+        payload: dict,
+        status: str,
+        sentinel_request_id: str | None = None,
+        error: str | None = None,
+    ) -> PharmacyIntegrationRequestRecord:
+        now = datetime.now(UTC)
+        with self._lock:
+            existing_id = self._by_external_id.get(external_request_id)
+            if existing_id:
+                return self._items[existing_id]
+            record = PharmacyIntegrationRequestRecord(
+                id=str(uuid4()),
+                external_request_id=external_request_id,
+                payload=payload,
+                status=status,
+                sentinel_request_id=sentinel_request_id,
+                error=error,
+                created_at=now,
+                updated_at=now,
+            )
+            self._items[record.id] = record
+            self._by_external_id[external_request_id] = record.id
+            return record
+
+    def get_by_external_id(self, external_request_id: str) -> PharmacyIntegrationRequestRecord | None:
+        with self._lock:
+            record_id = self._by_external_id.get(external_request_id)
+            return self._items.get(record_id) if record_id else None
+
+    def update(
+        self,
+        record_id: str,
+        status: str,
+        sentinel_request_id: str | None = None,
+        error: str | None = None,
+    ) -> PharmacyIntegrationRequestRecord:
+        with self._lock:
+            current = self._items[record_id]
+            updated = PharmacyIntegrationRequestRecord(
+                id=current.id,
+                external_request_id=current.external_request_id,
+                payload=current.payload,
+                status=status,
+                sentinel_request_id=sentinel_request_id or current.sentinel_request_id,
+                error=error,
+                created_at=current.created_at,
+                updated_at=datetime.now(UTC),
+            )
+            self._items[record_id] = updated
+            return updated

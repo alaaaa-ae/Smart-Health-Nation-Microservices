@@ -9,8 +9,10 @@
     PREPARING: "En préparation médicale",
     WAITING_MEDICAL_VALIDATION: "Attente validation médecin",
     WAITING_DEPARTURE: "Prêt pour départ",
-    WAITING_G4_SYNC: "Attente synchro DPI",
-    COMPLETED: "Sortie finalisée",
+    WAITING_PUBLICATION: "Publication Kafka en attente",
+    PUBLISHED: "Bundle diffusé (ack Kafka)",
+    WAITING_G4_SYNC: "Ancien dossier : publication à reprendre",
+    COMPLETED: "Ancienne clôture confirmée",
     CANCELLED: "Annulé",
     NOT_CREATED: "Non générée",
     GENERATED: "Facture générée",
@@ -74,10 +76,10 @@
       else if (status === "NOT_APPLICABLE") text = "Non applicable";
       else text = "En attente";
     }
-    if (status === "COMPLETED" || status === "GENERATED" || status === "NOT_APPLICABLE" || status === "finished") {
+    if (status === "COMPLETED" || status === "PUBLISHED" || status === "GENERATED" || status === "NOT_APPLICABLE" || status === "finished") {
       return `<span class="rec-badge rec-badge-mint">${esc(text)}</span>`;
     }
-    if (status === "WAITING_DEPARTURE" || status === "WAITING_G4_SYNC" || status === "in-progress") {
+    if (status === "WAITING_DEPARTURE" || status === "WAITING_PUBLICATION" || status === "WAITING_G4_SYNC" || status === "in-progress") {
       return `<span class="rec-badge rec-badge-warn">${esc(text)}</span>`;
     }
     return `<span class="rec-badge rec-badge-slate">${esc(text)}</span>`;
@@ -209,7 +211,9 @@
       const all = await api("/discharges");
       const waiting = all.filter(d => d.status === "WAITING_DEPARTURE").length;
       const invoiced = all.filter(d => d.invoiceStatus === "GENERATED").length;
-      const completed = all.filter(d => d.status === "COMPLETED").length;
+      const published = all.filter(d => d.status === "PUBLISHED").length;
+      const legacyCompleted = all.filter(d => d.status === "COMPLETED").length;
+      const confirmedInG5 = all.filter(d => d.status === "WAITING_PUBLICATION" || d.status === "WAITING_G4_SYNC").length;
       const preparing = all.filter(d => d.status === "PREPARING").length;
 
       const countBadge = document.querySelector("#rec-pending-count");
@@ -219,7 +223,7 @@
         <div class="rec-kpi-grid">
           <div class="rec-kpi-card"><span>Sorties à finaliser</span><strong>${waiting}</strong><small>Validées par le médecin</small></div>
           <div class="rec-kpi-card"><span>Factures générées</span><strong>${invoiced}</strong><small>Factures de sortie émises</small></div>
-          <div class="rec-kpi-card"><span>Départs confirmés</span><strong>${completed}</strong><small>Sorties clôturées</small></div>
+          <div class="rec-kpi-card"><span>Départs confirmés</span><strong>${published + confirmedInG5 + legacyCompleted}</strong><small>${confirmedInG5} en attente ; ${published} diffusés (ack Kafka) ; ${legacyCompleted} anciens statuts clôturés. Aucun accusé DPI G4.</small></div>
           <div class="rec-kpi-card"><span>En préparation médicale</span><strong>${preparing}</strong><small>En attente de validation médecin</small></div>
         </div>
         <div class="rec-callout">
@@ -390,8 +394,10 @@
               <option value="WAITING_DEPARTURE" ${selectedStatus === "WAITING_DEPARTURE" ? "selected" : ""}>Prêts pour départ</option>
               <option value="" ${selectedStatus === "" ? "selected" : ""}>Tous les statuts</option>
               <option value="PREPARING" ${selectedStatus === "PREPARING" ? "selected" : ""}>En préparation médicale</option>
-              <option value="WAITING_G4_SYNC" ${selectedStatus === "WAITING_G4_SYNC" ? "selected" : ""}>Attente synchronisation DPI</option>
-              <option value="COMPLETED" ${selectedStatus === "COMPLETED" ? "selected" : ""}>Sorties finalisées</option>
+              <option value="WAITING_PUBLICATION" ${selectedStatus === "WAITING_PUBLICATION" ? "selected" : ""}>Publication Kafka en attente</option>
+              <option value="PUBLISHED" ${selectedStatus === "PUBLISHED" ? "selected" : ""}>Bundle diffusé (ack Kafka)</option>
+              <option value="WAITING_G4_SYNC" ${selectedStatus === "WAITING_G4_SYNC" ? "selected" : ""}>Ancien dossier à reprendre</option>
+              <option value="COMPLETED" ${selectedStatus === "COMPLETED" ? "selected" : ""}>Ancienne clôture confirmée</option>
             </select>
             <button type="button" class="button button-quiet" id="rec-refresh-list">Actualiser</button>
           </div>
@@ -427,7 +433,9 @@
     try {
       const d = await api(`/discharges/${encodeURIComponent(id)}`);
       const w = d.workflow;
-      const canAct = w.status === "WAITING_DEPARTURE" || w.status === "WAITING_G4_SYNC";
+      const canAct = w.status === "WAITING_DEPARTURE" || w.status === "WAITING_PUBLICATION" || w.status === "WAITING_G4_SYNC";
+      const invoiceReady = Boolean(d.invoice && d.invoice.status === "GENERATED" && w.invoiceStatus === "GENERATED");
+      const canConfirmDeparture = canAct && !w.departureConfirmedAt && Boolean(w.medicalValidatedAt) && invoiceReady;
 
       body.innerHTML = `
         <div class="rec-panel">
@@ -483,9 +491,9 @@
           <div class="rec-callout">
             <div>
               <strong>Confirmation du départ effectif</strong>
-              <p class="muted">${w.departureConfirmedAt ? `Départ confirmé le ${new Date(w.departureConfirmedAt).toLocaleString("fr-FR")} par ${esc(w.confirmedBy)}` : "Vérifiez la facture et confirmez la sortie physique du patient."}</p>
+              <p class="muted">${w.departureConfirmedAt ? `Départ confirmé dans G5 le ${new Date(w.departureConfirmedAt).toLocaleString("fr-FR")} par ${esc(w.confirmedBy)}. Synchronisation avec G4 en attente.` : !w.medicalValidatedAt ? "La validation médicale est nécessaire avant le départ." : !invoiceReady ? "Générez une facture valide avant de confirmer le départ." : "Vérifiez la facture et confirmez la sortie physique du patient."}</p>
             </div>
-            <button type="button" class="button button-primary" id="rec-confirm-dep" ${canAct ? "" : "disabled"}>Confirmer le départ effectif</button>
+            <button type="button" class="button button-primary" id="rec-confirm-dep" ${canConfirmDeparture ? "" : "disabled"}>Confirmer le départ effectif</button>
           </div>
 
           <div class="info-card" style="margin-top:16px;">
@@ -530,7 +538,7 @@
         if (!window.confirm("Confirmer le départ effectif du patient ?")) return;
         try {
           const res = await api(`/discharges/${encodeURIComponent(w.id)}/confirm-departure`, { method: "POST" });
-          showToast(res.message, !res.g4SyncConfirmed);
+          showToast(res.message);
           await loadDischargeDetail(w.id);
         } catch (err) {
           showToast(err.message, true);

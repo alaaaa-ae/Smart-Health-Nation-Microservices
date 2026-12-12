@@ -5,51 +5,48 @@ Pipeline complet d'ingestion d'un Bundle DPI (étape 5B) + JOURNAL D'INGESTION.
 par ressource, conversion en lignes OMOP, écriture idempotente) et tient le
 journal ``admin.journal_ingestion`` / ``admin.anomalies``.
 
-C'est une FONCTION APPELABLE : elle ne dépend NI de la route HTTP NI du
-consommateur Kafka (connexion, ``concept_fn`` et horloge sont injectés). Ce module
-n'est branché nulle part.
+La route HTTP et le consommateur Kafka utilisent le même pipeline.
+La connexion, ``concept_fn`` et l'horloge sont injectés.
 
 Sécurité :
   - l'INS n'est ni journalisé ni présent dans un message : il ne sert QU'À
     ``pseudonymiser`` ;
-  - ``erreur`` ne contient QUE le nom de la classe d'exception (jamais ``str(e)``) ;
+  - ``erreur`` ne contient que des motifs fixes ou des noms de classe (jamais ``str(e)``) ;
   - ``id_ressource_fhir`` / ``etablissement_id`` ne sont écrits que s'ils ont la
     forme d'un identifiant (sinon ``'invalide'``) : aucun texte libre.
 
-Atomicité : ``traiter_bundle`` EXIGE une connexion ``autocommit=True`` (voir
-``conn``). Dans ce mode, l'écriture des données et celle du journal sont DEUX
-transactions serveur DISTINCTES ; le journal est écrit APRÈS et dans TOUS les cas
-(y compris après un rollback des données), afin qu'un rejeu soit possible. Une
-connexion en ``autocommit=False`` est refusée (``ValueError``) avant toute
-écriture.
+Atomicité : ``traiter_bundle`` exige une connexion en autocommit sans transaction
+ouverte. Il valide les données, le journal de succès et ses anomalies ensemble.
+Après rollback, le journal d'échec est tenté dans une transaction indépendante.
 
 Mapping HTTP (étape 5C — la route branche ``traiter_bundle``) :
   - ``accepte`` / ``sans_region`` -> ``code_http`` 200 ;
   - ``rejete`` -> ``code_http`` 400 (illisible) ou 422 (inutilisable) ;
-  - ``ErreurTraitement`` -> HTTP 500 (données NON écrites ; ligne de journal
-    ``erreur`` DÉJÀ présente) ;
-  - ``ErreurJournal``    -> HTTP 500 (données éventuellement écrites ; journal
-    absent ou en échec) ;
-  - ``ValueError`` (source inconnue, connexion non autocommit) -> HTTP 500
+  - ``ErreurTraitement`` / ``ErreurJournal`` -> HTTP 500 ;
+  - ``ValueError`` (source inconnue, connexion hors contrat) -> HTTP 500
     (erreur de programmation).
 """
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 import psycopg
 from psycopg import sql
+from psycopg.pq import TransactionStatus
 from psycopg.types.json import Jsonb
 
 from app.services import vocab
-from app.services.conversion_dpi import convertir
-from app.services.ecriture_omop import ErreurEcriture, ecrire_conversion
+from app.services.conversion_dpi import STATUTS_ENCOUNTER_CHARGES, convertir
+from app.services.ecriture_omop import ErreurEcriture, RemplacementIncomplet, ecrire_conversion
 from app.services.lecture_bundle import BundleIllisible, BundleInutilisable, lire_bundle
 from app.services.pseudonymisation import pseudonymiser
 from app.services.routage_ressources import router_ressources
+
+logger = logging.getLogger(__name__)
 
 # Sources autorisées (contrainte CHECK réelle : source IN ('kafka','http')).
 SOURCES = ("kafka", "http")
@@ -65,7 +62,7 @@ STATUT_ERREUR = "erreur"
 PSEUDONYME_INCONNU = "inconnu"
 
 # Messages GÉNÉRIQUES (jamais de valeur de donnée patient).
-_MESSAGE_ERREUR = "Échec de l'ingestion : les données n'ont pas été écrites."
+_MESSAGE_ERREUR = "Échec de l'ingestion."
 _MESSAGE_JOURNAL = "Échec de l'écriture du journal d'ingestion."
 
 # Un identifiant FHIR/établissement exploitable (aucun espace, aucun texte libre).
@@ -73,11 +70,11 @@ _RE_IDENTIFIANT = re.compile(r"^[A-Za-z0-9._:/-]{1,100}$")
 
 
 class ErreurTraitement(Exception):
-    """Échec de l'écriture des données (le journal a déjà été écrit)."""
+    """Échec du traitement ou de sa transaction PostgreSQL."""
 
 
 class ErreurJournal(Exception):
-    """Échec de l'écriture du journal (après une écriture de données réussie)."""
+    """Échec du journal de succès dans la transaction d'ingestion."""
 
 
 @dataclass
@@ -110,18 +107,20 @@ def traiter_bundle(payload, conn, source, concept_fn=None, horloge=None) -> Resu
     Traite un Bundle DPI : lecture -> routage -> conversion -> écriture -> journal.
 
     ``payload``    : Bundle FHIR (dict déjà désérialisé).
-    ``conn``       : connexion psycopg3 fournie par l'appelant (autocommit ou non).
+    ``conn``       : connexion psycopg3 en autocommit, sans transaction ouverte.
     ``source``     : ``"kafka"`` ou ``"http"`` (sinon ``ValueError`` AVANT écriture).
     ``concept_fn`` : ``(code, systeme) -> int`` injectable (défaut ``vocab.concept_id``).
     ``horloge``    : callable -> ``datetime`` (défaut : maintenant UTC).
 
-    Lève ``ErreurTraitement`` si l'écriture des données échoue (journal déjà
-    écrit) et ``ErreurJournal`` si le journal échoue après une écriture réussie.
+    Lève ``ErreurTraitement`` si le traitement échoue et ``ErreurJournal`` si
+    l'écriture du journal de succès échoue. Le succès est renvoyé après commit.
     """
     if source not in SOURCES:
         raise ValueError("Source inconnue : attendu 'kafka' ou 'http'.")
     if not conn.autocommit:
         raise ValueError("traiter_bundle exige une connexion autocommit=True.")
+    if conn.info.transaction_status != TransactionStatus.IDLE:
+        raise ValueError("traiter_bundle exige une connexion sans transaction ouverte.")
     if concept_fn is None:
         concept_fn = vocab.concept_id
     if horloge is None:
@@ -146,14 +145,7 @@ def traiter_bundle(payload, conn, source, concept_fn=None, horloge=None) -> Resu
         routage = router_ressources(bundle_lu)
         resultat = convertir(bundle_lu, routage, concept_fn=concept_fn)
     except Exception as exc:
-        try:
-            _ecrire_journal(
-                conn, source=source, pseudonyme=pseudonyme, regions=(),
-                lignes_par_table={}, ressources_ecartees={}, statut=STATUT_ERREUR,
-                t0=t0, horloge=horloge, erreur=type(exc).__name__, anomalies=(),
-            )
-        except Exception as exc_journal:
-            raise ErreurJournal(_MESSAGE_JOURNAL) from exc_journal
+        _journaliser_echec(conn, source, pseudonyme, (), t0, horloge, exc)
         raise ErreurTraitement(_MESSAGE_ERREUR) from exc
 
     ecartees = {"entrees_invalides": bundle_lu.entrees_invalides}
@@ -172,31 +164,31 @@ def traiter_bundle(payload, conn, source, concept_fn=None, horloge=None) -> Resu
             {}, {}, ecartees, len(anomalies),
         )
 
-    # 5. Écriture des données dans SA transaction.
+    # 5. Commit commun aux lignes cliniques, au journal de succès et aux anomalies.
     try:
-        ecriture = ecrire_conversion(conn, resultat, pseudonyme)
-    except (ErreurEcriture, psycopg.Error) as exc:
-        # Journal « erreur » dans une transaction SÉPARÉE et POSTÉRIEURE, puis
-        # l'erreur est relevée à l'appelant (Kafka pourra réessayer / DLQ).
-        try:
-            _ecrire_journal(
-                conn, source=source, pseudonyme=pseudonyme, regions=resultat.regions,
-                lignes_par_table={}, ressources_ecartees={}, statut=STATUT_ERREUR,
-                t0=t0, horloge=horloge, erreur=_nom_exception(exc), anomalies=anomalies,
+        with conn.transaction():
+            ecriture = ecrire_conversion(
+                conn, resultat, pseudonyme,
+                remplacement_incomplet=_dossier_incomplet(bundle_lu, routage),
             )
-        except Exception as exc_journal:  # écriture ET journal en échec : on chaîne
-            raise ErreurJournal(_MESSAGE_JOURNAL) from exc_journal
-        raise ErreurTraitement(_MESSAGE_ERREUR) from exc
-
-    # 6. Journal de succès (transaction séparée et postérieure).
-    try:
-        journal_id = _ecrire_journal(
-            conn, source=source, pseudonyme=pseudonyme, regions=resultat.regions,
-            lignes_par_table=ecriture.inseres, ressources_ecartees=ecartees,
-            statut=STATUT_ACCEPTE, t0=t0, horloge=horloge, erreur=None, anomalies=anomalies,
+            try:
+                journal_id = _ecrire_journal(
+                    conn, source=source, pseudonyme=pseudonyme, regions=resultat.regions,
+                    lignes_par_table=ecriture.inseres, ressources_ecartees=ecartees,
+                    statut=STATUT_ACCEPTE, t0=t0, horloge=horloge, erreur=None, anomalies=anomalies,
+                )
+            except Exception as exc_journal:
+                raise ErreurJournal(_MESSAGE_JOURNAL) from exc_journal
+    except RemplacementIncomplet:
+        return _rejeter(
+            conn, source, t0, horloge, code_http=422, erreur="remplacement_incomplet",
+            pseudonyme=pseudonyme, ecartees=ecartees, anomalies=anomalies,
         )
-    except Exception as exc_journal:
-        raise ErreurJournal(_MESSAGE_JOURNAL) from exc_journal
+    except (ErreurEcriture, ErreurJournal, psycopg.Error) as exc:
+        _journaliser_echec(conn, source, pseudonyme, resultat.regions, t0, horloge, exc)
+        if isinstance(exc, ErreurJournal):
+            raise
+        raise ErreurTraitement(_MESSAGE_ERREUR) from exc
 
     return ResultatTraitement(
         STATUT_ACCEPTE, 200, journal_id, pseudonyme, resultat.regions,
@@ -204,22 +196,65 @@ def traiter_bundle(payload, conn, source, concept_fn=None, horloge=None) -> Resu
     )
 
 
+def _dossier_incomplet(bundle_lu, routage) -> bool:
+    """Détecte une perte technique parmi les ressources attendues en OMOP."""
+    if bundle_lu.entrees_invalides:
+        return True
+
+    # Une organisation isolée ne représente pas un événement clinique.
+    # Si elle sert à une consultation, l'échec du routage concerne aussi cette visite.
+    consultations_ecartees = {
+        consultation["id"]
+        for consultation in bundle_lu.ressources.get("Encounter", [])
+        if consultation.get("id") and consultation.get("status") not in STATUTS_ENCOUNTER_CHARGES
+    }
+    for type_ressource in ("Encounter", "Condition", "Observation", "Procedure",
+                           "MedicationRequest", "MedicationDispense"):
+        for ressource in bundle_lu.ressources.get(type_ressource, []):
+            identifiant = ressource.get("id")
+            if routage.par_ressource.get((type_ressource, identifiant)):
+                continue
+            if type_ressource == "Encounter" and ressource.get("status") not in STATUTS_ENCOUNTER_CHARGES:
+                continue
+            # La délivrance est indépendante du filtre sur le statut de consultation.
+            consultation = bundle_lu.id_reference(ressource.get("encounter_ref"))
+            if type_ressource != "MedicationDispense" and consultation in consultations_ecartees:
+                continue
+            return True
+    return False
+
+
 # --- Rejet (aucune donnée écrite) ----------------------------------------------
 
-def _rejeter(conn, source, t0, horloge, *, code_http, erreur) -> ResultatTraitement:
-    """Journalise un rejet (pseudonyme de remplacement) sans aucune donnée OMOP."""
+def _rejeter(conn, source, t0, horloge, *, code_http, erreur,
+             pseudonyme=PSEUDONYME_INCONNU, ecartees=None, anomalies=()) -> ResultatTraitement:
+    """Journalise un rejet sans modification des données OMOP."""
+    if ecartees is None:
+        ecartees = {}
     journal_id = _ecrire_journal(
-        conn, source=source, pseudonyme=PSEUDONYME_INCONNU, regions=(),
-        lignes_par_table={}, ressources_ecartees={}, statut=STATUT_REJETE,
-        t0=t0, horloge=horloge, erreur=erreur, anomalies=(),
+        conn, source=source, pseudonyme=pseudonyme, regions=(),
+        lignes_par_table={}, ressources_ecartees=ecartees, statut=STATUT_REJETE,
+        t0=t0, horloge=horloge, erreur=erreur, anomalies=anomalies,
     )
     return ResultatTraitement(
-        STATUT_REJETE, code_http, journal_id, PSEUDONYME_INCONNU, (),
-        {}, {}, {}, 0,
+        STATUT_REJETE, code_http, journal_id, pseudonyme, (), {}, {}, ecartees, len(anomalies),
     )
 
 
-# --- Journal (transaction séparée) ---------------------------------------------
+# --- Journal et anomalies -----------------------------------------------------
+
+def _journaliser_echec(conn, source, pseudonyme, regions, t0, horloge, exc) -> None:
+    """Tente une trace après rollback et préserve la cause de l'échec initial."""
+    try:
+        _ecrire_journal(
+            conn, source=source, pseudonyme=pseudonyme, regions=regions,
+            lignes_par_table={}, ressources_ecartees={}, statut=STATUT_ERREUR,
+            t0=t0, horloge=horloge, erreur=_nom_exception(exc), anomalies=(),
+        )
+    except Exception as exc_journal:
+        logger.warning("Échec de la journalisation de l'erreur d'ingestion (%s).",
+                       type(exc_journal).__name__)
+
 
 def _ecrire_journal(conn, *, source, pseudonyme, regions, lignes_par_table,
                     ressources_ecartees, statut, t0, horloge, erreur,
@@ -227,8 +262,8 @@ def _ecrire_journal(conn, *, source, pseudonyme, regions, lignes_par_table,
     """
     Écrit 1 ligne de journal + 1 ligne d'anomalie par anomalie (même transaction).
 
-    Le journal est TOUJOURS dans une transaction propre, postérieure à l'écriture
-    des données : il existe donc même si les données ont fait un rollback.
+    Le bloc ouvre un savepoint dans la transaction d'ingestion, ou une transaction
+    autonome pour un rejet, une absence de région ou un journal d'échec.
     """
     duree_ms = int((horloge() - t0).total_seconds() * 1000)
     with conn.transaction():

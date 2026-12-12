@@ -32,6 +32,9 @@ les règles de confidentialité et la frontière avec la notification officielle
 Consultez [Base commune des entités](ENTITY-BASELINE.md) pour les modèles proposés
 aux équipes et les frontières de données à respecter avant d'ajouter des migrations.
 
+Consultez [Secteurs et rattachement des pharmacies](PRIVATE-PHARMACY-ONBOARDING.md)
+pour les parcours public/privé, les droits de surveillance et le routage des topics.
+
 ## Catalogue des médicaments
 
 L’espace `/admin/medicaments` permet au rôle `ADMIN_PHARMACIE` de gérer les fiches.

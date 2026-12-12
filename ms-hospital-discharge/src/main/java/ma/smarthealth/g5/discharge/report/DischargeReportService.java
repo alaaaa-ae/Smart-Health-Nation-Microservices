@@ -19,6 +19,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class DischargeReportService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private ScribeReportLink scribe;
     private final MedicalDischargeService medical;
     private final CurrentUserProvider users;
     private final DischargeWorkflowRepository workflows;
@@ -46,7 +48,12 @@ public class DischargeReportService {
     private boolean editable(DischargeWorkflow w) {
         return w.getMedicalValidatedAt() == null && (w.getStatus() == DischargeStatus.PREPARING || w.getStatus() == DischargeStatus.WAITING_MEDICAL_VALIDATION);
     }
+    public boolean hasScribeReport(long id) { return scribe!=null && scribe.reference(id).isPresent(); }
+    public void verifyScribeReport(DischargeWorkflow w) {
+        if(scribe==null || scribe.read(w).isEmpty()) throw new DpiServiceUnavailableException();
+    }
     private void ensureEditable(DischargeWorkflow w) {
+        if(hasScribeReport(w.getId())) throw new ApiException(HttpStatus.CONFLICT,"SCRIBE_REPORT_IMMUTABLE","Le rapport Scribe valide est conserve sans modification.");
         if (!editable(w)) throw new ApiException(HttpStatus.CONFLICT, "REPORT_LOCKED", "Le dossier n'est plus modifiable.");
     }
     private void event(DischargeWorkflow w, String type, String actor) {
@@ -61,6 +68,10 @@ public class DischargeReportService {
     public synchronized DischargeReportResponse get(long id) {
         var context = medical.getDischargeContext(id); // verifies role, ownership, establishment and G4 encounter association
         var w = workflows.findById(id).orElseThrow(DischargeNotFoundException::new);
+        if(hasScribeReport(id)) {
+            var source=scribe.read(w).orElseThrow(DpiServiceUnavailableException::new);
+            return new DischargeReportResponse(context,null,true,true,false,source.validatedAt(),source);
+        }
         var draft = store().find(id);
         var step = step(id);
         if (step.getStatus() == DischargeStepStatus.COMPLETED && draft.isEmpty()) throw new DpiServiceUnavailableException();
@@ -89,7 +100,7 @@ public class DischargeReportService {
                 if (!w.getDoctorInpe().equals(user.doctorInpe()) || !w.getHospitalId().equals(user.hospitalId())) throw new org.springframework.security.access.AccessDeniedException("Access denied");
                 ensureEditable(w);
                 var report = step(id);
-                store.put(id, new ReportDraftStore.Draft(request, Instant.now()));
+                store.put(id, new ReportDraftStore.Draft(request, Instant.now(), user.userId()));
                 if (report.getStatus() == DischargeStepStatus.COMPLETED && (before.isEmpty() || !before.get().content().equals(request))) {
                     report.setStatus(DischargeStepStatus.PENDING); report.setCompletedAt(null); report.setCompletedBy(null);
                     steps.save(report); event(w, "REPORT_REOPENED", user.userId());

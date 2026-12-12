@@ -11,6 +11,7 @@ import ma.healthnation.pharmacy.dto.ShortageReportRequest;
 import ma.healthnation.pharmacy.dto.ShortageReportResponse;
 import ma.healthnation.pharmacy.dto.ShortageConsolidationResponse;
 import ma.healthnation.pharmacy.entity.ShortageStatus;
+import ma.healthnation.pharmacy.entity.PharmacySector;
 import ma.healthnation.pharmacy.entity.TerritoryLevel;
 import ma.healthnation.pharmacy.service.ShortageConsolidationService;
 import ma.healthnation.pharmacy.service.ShortageReportService;
@@ -60,10 +61,11 @@ public class ShortageReportController {
     @GetMapping("/consolidations")
     public ShortageConsolidationResponse consolidations(
             @AuthenticationPrincipal Jwt jwt,
+            @RequestParam PharmacySector sector,
             @RequestParam TerritoryLevel level,
             @RequestParam(required = false) String medicationSystem,
             @RequestParam(required = false) String medicationCode) {
-        return consolidationService.consolidate(jwt, level, medicationSystem, medicationCode);
+        return consolidationService.consolidate(jwt, sector, level, medicationSystem, medicationCode);
     }
 
     @GetMapping("/{id}")

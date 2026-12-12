@@ -27,6 +27,8 @@ _JWT_AUDIENCE_DEFAUT = "platform-api"
 _ROLES_CLAIM_DEFAUT = "roles"
 _INGEST_SCOPE_DEFAUT = "entrepot.ingest"
 _OPPOSITION_SCOPE_DEFAUT = "entrepot.opposition"
+# Rôle(s) autorisé(s) pour la supervision ; liste séparée par des virgules possible.
+# Valeur réellement émise dans le claim "roles" par ms-identite-ins : SUPER_ADMIN.
 _ROLE_SUPERVISION_DEFAUT = "SUPER_ADMIN"
 
 # Kafka — consommateur d'ingestion (étape 6). Le topic d'entrée reçoit des
@@ -40,6 +42,18 @@ _KAFKA_MAX_MESSAGE_BYTES_DEFAUT = 1048576
 _KAFKA_RETRY_MAX_DEFAUT = 3
 _KAFKA_DLQ_FLUSH_S_DEFAUT = 10.0
 _KAFKA_AUTO_OFFSET_RESET_DEFAUT = "earliest"
+
+
+def get_eureka_enabled() -> bool:
+    return os.environ.get("EUREKA_ENABLED", "false").strip().lower() == "true"
+
+
+def get_eureka_url() -> str:
+    return os.environ.get("EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE", "").strip()
+
+
+def get_eureka_instance_ip() -> str:
+    return os.environ.get("EUREKA_INSTANCE_IP_ADDRESS", "").strip()
 
 
 def get_database_url() -> str:
@@ -97,9 +111,16 @@ def get_opposition_scope() -> str:
     return os.environ.get("OPPOSITION_SCOPE") or _OPPOSITION_SCOPE_DEFAUT
 
 
-def get_role_supervision() -> str:
-    """Rôle requis pour les routes de supervision (/quality/reports, /stats)."""
-    return os.environ.get("ROLE_SUPERVISION") or _ROLE_SUPERVISION_DEFAUT
+def get_role_supervision() -> list[str]:
+    """Rôles acceptés pour les routes de supervision (/quality/reports, /stats).
+
+    ROLE_SUPERVISION accepte une liste séparée par des virgules : n'importe
+    lequel de ces rôles ouvre les routes de supervision.
+    """
+    brut = os.environ.get("ROLE_SUPERVISION") or _ROLE_SUPERVISION_DEFAUT
+    return [item.strip() for item in brut.split(",") if item.strip()]
+
+
 def get_sources_stats() -> dict[str, str]:
     """Parse SOURCES_STATS (nom=URL séparés par des virgules)."""
     brut = os.environ.get("SOURCES_STATS", "").strip()

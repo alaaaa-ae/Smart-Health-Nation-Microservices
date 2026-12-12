@@ -24,7 +24,7 @@ Afin de garantir la cohérence entre l'arborescence Git, le DNS interne Docker/P
 | **`ms-facturation-amo`** | **G1** | Génération et liquidation de la Feuille de Soins Électronique (FSE), codage NGAP, INPE et calcul TNR | `172.16.1.221` | `8002` | `/api/v1/fse/**` |
 | **`ms-ia-fraude`** | **G1** | Audit médico-financier temps réel des FSE avant paiement et détection d'anomalies (Isolation Forest + GNN) | `172.16.1.221` | `8003` | `/api/v1/fraude/**` |
 | **`ms-pharmacy-sentinel`** | **G2** | Collecte quotidienne des ventes d'officines par province/classe de produit et détection d'alertes sanitaires avec validation humaine | `172.16.1.222` | `8004` | `/api/v1/sentinel/**` |
-| **`ms-citizen-multilingual`** | **G2** | Diffusion d'alertes territoriales validées et interfaces citoyennes multilingues (Arabe, Darija, Amazigh, Français) avec gestion du consentement | `172.16.1.222` | `8005` | `/api/v1/citizen/**` |
+| **`ms-citizen-multilingual`** | **G2** | Diffusion d'alertes territoriales validées et interfaces citoyennes multilingues (Arabe, Darija, Amazigh, Français) avec gestion du consentement (Frontend accueil sur port `80`, Backend API sur `8005`) | `172.16.1.222` | `80` (Front) / `8005` (API) | `/api/v1/citizen/**` |
 | **`ms-entrepot-omop`** | **G3** | Health Data Hub : réception des données cliniques FHIR, pseudonymisation, conversion au standard OMOP et contrôle qualité | `172.16.1.223` | `8006` | `/api/v1/entrepot/**` |
 | **`ms-recherche`** | **G3** | Health Data Hub : soumission et validation comité des projets de recherche, accès sécurisé aux données autorisées et registre du diabète | `172.16.1.223` | `8007` | `/api/v1/recherche/**` |
 | **`ms-ia-complications`** | **G3** | Health Data Hub : modèle prédictif du risque de complication clinique avec explicabilité des facteurs | `172.16.1.223` | `8008` | `/api/v1/complications/**` |
@@ -50,6 +50,7 @@ les ports suivants :
 | Backend `ms-citizen-multilingual` | `http://localhost:8005` | API FastAPI et documentation OpenAPI (`/docs`) |
 | API Gateway | `http://localhost:8080` | Point d'entrée inter-microservices |
 | Frontend d'authentification G1 | `http://localhost:5174` en local | Point d'entrée de la connexion et de la sélection d'espace |
+| Gestion des comptes G1 (`admin-ui`) | `http://localhost:5178` en local | Création des comptes, rôles et affectations, réservé au `SUPER_ADMIN` (tuile « Gestion des comptes » du sélecteur) |
 
 Le bouton « Se connecter » du Citizen Layer redirige vers le frontend G1.
 Le groupe G1 prend en charge la connexion OAuth2/OIDC, le callback, les tokens

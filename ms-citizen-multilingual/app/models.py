@@ -1,8 +1,9 @@
 from datetime import datetime
 from enum import StrEnum
 from typing import Literal
+from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class SupportedLanguage(StrEnum):
@@ -115,6 +116,125 @@ class ZoneInfo(BaseModel):
     level: str = "province"
     catalog: str = "demo"
     names: dict[str, str]
+
+
+class ApplicantQuality(StrEnum):
+    PHARMACIEN_RESPONSABLE = "PHARMACIEN_RESPONSABLE"
+    TITULAIRE = "TITULAIRE"
+    REPRESENTANT = "REPRESENTANT"
+
+
+class PharmacyApplicationDocument(BaseModel):
+    """Small supporting-document envelope kept with the application.
+
+    ``content_base64`` is optional so Sentinel can first integrate the request
+    contract without requiring a binary-object store. Production deployments
+    should replace it with an object-storage key.
+    """
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    filename: str = Field(min_length=1, max_length=180)
+    content_type: str = Field(alias="contentType", min_length=3, max_length=120)
+    content_base64: str | None = Field(default=None, alias="contentBase64", max_length=7_000_000)
+
+
+class PharmacyApplicationApplicant(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    nom: str = Field(min_length=1, max_length=100)
+    prenom: str = Field(min_length=1, max_length=100)
+    email: str = Field(
+        min_length=5,
+        max_length=180,
+        pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$",
+    )
+    telephone: str = Field(min_length=6, max_length=32)
+    qualite: ApplicantQuality
+
+
+class PharmacyResponsiblePharmacist(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    nom: str = Field(min_length=1, max_length=100)
+    prenom: str = Field(min_length=1, max_length=100)
+    cin: str = Field(min_length=3, max_length=32)
+    email: str = Field(
+        min_length=5,
+        max_length=180,
+        pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$",
+    )
+    telephone: str = Field(min_length=6, max_length=32)
+
+
+class PharmacyApplicationLocation(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    name: str = Field(min_length=1, max_length=160)
+    address: str = Field(min_length=1, max_length=255)
+    region_code: str = Field(alias="regionCode", min_length=2, max_length=64)
+    province_code: str = Field(alias="provinceCode", min_length=2, max_length=64)
+    commune_code: str = Field(alias="communeCode", min_length=2, max_length=64)
+    phone: str | None = Field(default=None, min_length=6, max_length=32)
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    authorization_number: str | None = Field(
+        default=None, alias="authorizationNumber", max_length=100
+    )
+
+    @model_validator(mode="after")
+    def coordinates_are_a_pair(self) -> "PharmacyApplicationLocation":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("latitude and longitude must be provided together")
+        return self
+
+
+class PharmacyIntegrationRequest(BaseModel):
+    """Public application; it never creates an office or an identity account."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    external_request_id: UUID = Field(default_factory=uuid4, alias="externalRequestId")
+    form_language: SupportedLanguage = Field(alias="formLanguage")
+    applicant: PharmacyApplicationApplicant
+    pharmacy: PharmacyApplicationLocation
+    responsible_pharmacist: PharmacyResponsiblePharmacist = Field(alias="responsiblePharmacist")
+    documents: list[PharmacyApplicationDocument] = Field(default_factory=list, max_length=5)
+    consent: Literal[True]
+
+
+class PharmacyIntegrationStatus(StrEnum):
+    RECEIVED = "RECEIVED"
+    SUBMITTED_TO_SENTINEL = "SUBMITTED_TO_SENTINEL"
+    PENDING_SENTINEL_REVIEW = "PENDING_SENTINEL_REVIEW"
+    RETRY_REQUIRED = "RETRY_REQUIRED"
+
+
+class PharmacyIntegrationResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    external_request_id: UUID = Field(alias="externalRequestId")
+    status: PharmacyIntegrationStatus
+    received_at: datetime = Field(alias="receivedAt")
+    sentinel_request_id: str | None = Field(default=None, alias="sentinelRequestId")
+    detail: str
+
+
+class PharmacyReferentialCommune(BaseModel):
+    code: str
+    names: dict[str, str]
+
+
+class PharmacyReferentialProvince(BaseModel):
+    code: str
+    names: dict[str, str]
+    communes: list[PharmacyReferentialCommune]
+
+
+class PharmacyReferentialRegion(BaseModel):
+    code: str
+    names: dict[str, str]
+    provinces: list[PharmacyReferentialProvince]
 
 
 class NotificationRequest(BaseModel):

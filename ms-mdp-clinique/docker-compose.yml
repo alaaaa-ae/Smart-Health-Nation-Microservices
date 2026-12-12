@@ -88,20 +88,22 @@ services:
       timeout: 8s
       retries: 20
 
-  # One shot: creates the topics we use, then exits. Topic A is ours; G5 owns Topic B and G2 owns Topic C, and their
-  # dead-letter topics are ours: all are created here only because the local broker does not create topics by itself.
+  # One shot: creates the topics we use, then exits. Topic A is ours; G5 owns
+  # Topic B and G2 owns Topic C, and their dead-letter topics are ours: all are created here only because the local broker does not create topics by itself.
   kafka-init:
     image: *kafka-image
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        for topic in "$$TOPIC_A" "$$TOPIC_B" "$$TOPIC_B.dlq" "$$TOPIC_C" "$$TOPIC_C.dlq"; do
+        topics="$$TOPIC_A $$TOPIC_B $$TOPIC_B.dlq"
+        for topic in $$(echo "$$TOPIC_C" | tr ',' ' '); do topics="$$topics $$topic $$topic.dlq"; done
+        for topic in $$topics; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
         done
     environment:
       TOPIC_A: ${KAFKA_TOPIC_A:-g4.dossier.research-consented}
-      TOPIC_B: ${KAFKA_TOPIC_B:-g5.dossier.updated}
-      TOPIC_C: ${KAFKA_TOPIC_C:-g2.dispensation.completed}
+      TOPIC_B: ${KAFKA_TOPIC_B:-g5.discharge.finalized}
+      TOPIC_C: ${KAFKA_TOPIC_C:-g2.dispensation.private.completed,g4.dispensation.public.completed}
     depends_on:
       kafka:
         condition: service_healthy
@@ -140,8 +142,8 @@ services:
       IDENTITY_AUDIENCE: ${IDENTITY_AUDIENCE:-platform-api}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       KAFKA_TOPIC_A: ${KAFKA_TOPIC_A:-g4.dossier.research-consented}
-      KAFKA_TOPIC_B: ${KAFKA_TOPIC_B:-g5.dossier.updated}
-      KAFKA_TOPIC_C: ${KAFKA_TOPIC_C:-g2.dispensation.completed}
+      KAFKA_TOPIC_B: ${KAFKA_TOPIC_B:-g5.discharge.finalized}
+      KAFKA_TOPIC_C: ${KAFKA_TOPIC_C:-g2.dispensation.private.completed,g4.dispensation.public.completed}
       MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
@@ -164,7 +166,13 @@ services:
         condition: service_completed_successfully
 
   mdp-portal:
-    build: ./portal
+    build:
+      context: ./portal
+      # Read when the image is built, not when it runs. Empty authority = OIDC sign-in off.
+      args:
+        VITE_OIDC_AUTHORITY: ${VITE_OIDC_AUTHORITY:-}
+        VITE_OIDC_CLIENT_ID: ${VITE_OIDC_CLIENT_ID:-}
+        VITE_OIDC_SCOPE: ${VITE_OIDC_SCOPE:-}
     container_name: mdp-portal
     ports:
       - "5174:80"

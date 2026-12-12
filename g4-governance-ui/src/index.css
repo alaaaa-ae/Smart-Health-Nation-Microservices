@@ -310,16 +310,6 @@ code {
   color: var(--text-muted);
 }
 
-.demo-switch {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding-left: 0.75rem;
-  border-left: 1px solid var(--border);
-  font-size: 0.72rem;
-  color: var(--text-muted);
-}
-
 .main-content {
   flex: 1;
   width: 100%;
@@ -1157,12 +1147,52 @@ code {
   place-items: center;
 }
 
+/* S1 AI-GRC integration */
+.ai-grc-requirement,
+.ai-grc-notification {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ai-grc-requirement:last-child,
+.ai-grc-notification:last-child {
+  border-bottom: none;
+}
+
+.ai-grc-notification-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.ai-grc-notification-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 72px;
 }
 
 @media (max-width: 760px) {
+  .ai-grc-requirement,
+  .ai-grc-notification {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ai-grc-notification-actions {
+    justify-content: flex-start;
+  }
+
   .steps {
     grid-template-columns: 1fr;
     gap: 0.6rem;

@@ -1,0 +1,102 @@
+# Throwaway stack: real ms-identite-ins + ms-mdp-clinique. No named volumes, dev secrets only.
+name: g4-verify
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: identity_db
+      MYSQL_USER: identity
+      MYSQL_PASSWORD: identity
+      MYSQL_ROOT_PASSWORD: root-dev-only
+    tmpfs: [/var/lib/mysql]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -proot-dev-only --silent"]
+      interval: 5s
+      retries: 30
+  ms-identite-ins:
+    build: ../../ms-identite-ins
+    image: g4-verify-ms-identite-ins
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: "jdbc:mysql://mysql:3306/identity_db?preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      IDENTITY_ISSUER: http://ms-identite-ins:8001
+      EUREKA_CLIENT_ENABLED: "false"
+    ports: ["127.0.0.1:8001:8001"]
+    depends_on:
+      mysql: {condition: service_healthy}
+  mongo:
+    image: mongo:7
+    tmpfs: [/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      retries: 20
+  minio:
+    image: &minio cgr.dev/chainguard/minio@sha256:7cba7a29c46ea160cf4680fec4071732fb46837c2ef403bd322cd8ed8a7c2589
+    command: server /data
+    environment: {MINIO_ROOT_USER: minioadmin, MINIO_ROOT_PASSWORD: minioadmin}
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      retries: 20
+  minio-init:
+    image: *minio
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["mc alias set s4 http://minio:9000 minioadmin minioadmin && mc mb --ignore-existing s4/s4-dossiers"]
+    depends_on:
+      minio: {condition: service_healthy}
+  kafka:
+    image: &kafka apache/kafka:4.4.0
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 5s
+      timeout: 8s
+      retries: 20
+  kafka-init:
+    image: *kafka
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        for topic in g4.dossier.research-consented g5.discharge.finalized g5.discharge.finalized.dlq \
+            g2.dispensation.private.completed g2.dispensation.private.completed.dlq \
+            g4.dispensation.public.completed g4.dispensation.public.completed.dlq; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 1 --replication-factor 1
+        done
+    depends_on:
+      kafka: {condition: service_healthy}
+  ms-mdp-clinique:
+    build: ..
+    image: g4-verify-ms-mdp-clinique
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      MDP_DEV_TOKEN_MINT_ENABLED: "${MDP_DEV_TOKEN_MINT_ENABLED:-false}"
+      EUREKA_CLIENT_ENABLED: "false"
+      # Alert detection stays off unless set (Mode C).
+      S4_SERVICE_CLIENT_SECRET: "${S4_SERVICE_CLIENT_SECRET:-}"
+      IDENTITY_ISSUER: http://ms-identite-ins:8001
+      IDENTITY_JWK_SET_URI: http://ms-identite-ins:8001/oauth2/jwks
+      IDENTITY_AUDIENCE: platform-api
+      SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/mdp
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    ports: ["127.0.0.1:8012:8012"]
+    depends_on:
+      mongo: {condition: service_healthy}
+      minio-init: {condition: service_completed_successfully}
+      kafka-init: {condition: service_completed_successfully}

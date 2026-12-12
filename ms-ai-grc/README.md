@@ -28,7 +28,7 @@ The service listens on port `8009`; its local PostgreSQL uses host port `5433`. 
 
 ## Authentication and access
 
-The service validates G1 JWTs (signature, issuer, expiry, and audience) and reads `uid` plus the list-valued `roles` claim. Business routes require a Bearer token with `CHERCHEUR` or `AGENT_AGENCE`. Researchers may access only their declarations; attempts to read another researcher's declaration return 404. Agency agents can access the work queue and perform review actions. The registry is available to either role; registry statistics are agent-only. Errors use a consistent JSON body and include the `X-Correlation-ID` response header.
+The service validates G1 JWTs (signature, issuer, expiry, and audience) and reads `uid` plus the list-valued `roles` claim. Business routes require a Bearer token with `CHERCHEUR` or `AGENT_AGENCE`. Researchers may access only their declarations; attempts to read another researcher's declaration return 404. Agency agents can access the work queue and perform review actions. The registry is available to either role; registry statistics are agent-only. The Health Data Hub supervision route is the exception: it requires a service token with `stats.read`. Errors use a consistent JSON body and include the `X-Correlation-ID` response header.
 
 By default, API documentation routes are protected by deny-by-default security (`DOCS_PUBLIC=false`). For local development use `SPRING_PROFILES_ACTIVE=dev` (or explicitly set `DOCS_PUBLIC=true`). Keep the docs private in shared or production environments.
 
@@ -42,7 +42,8 @@ All paths below are relative to `/api/v1/ai-grc`.
 | `PATCH /ai-systems/{id}` | Owner CHERCHEUR | Edit an editable declaration. |
 | `POST /ai-systems/{id}/resubmit` | Owner CHERCHEUR | Resubmit the same AI ID. |
 | `GET /ai-systems?owner=me` | CHERCHEUR | List own declarations. |
-| `GET /ai-systems/{id}` | Owner or AGENT_AGENCE | S2/AI profile lookup; only validated risk class is exposed. |
+| `GET /ai-systems/{id}` | Owner or AGENT_AGENCE; configured integration client by `sub` | S2/S3 read lookup; only the validated risk class is exposed. S3's `ms-macert-soc` client may read by ID without owner checks. |
+| `GET /ai-systems/registered?page=0&size=100` | Configured integration client (default `ms-macert-soc`) | List only registered AI systems with `aiId`, `name`, `version`, and validated `riskClass`. |
 | `GET /ai-systems/queue`, `POST /ai-systems/{id}/claim` | AGENT_AGENCE | Browse and claim review work. |
 | `GET /ai-systems/{id}/risk-classification`, `POST /ai-systems/{id}/risk-classification/validate` | Owner or agent / AGENT_AGENCE | Inspect or validate/override the proposed class; override needs justification. |
 | `POST /ai-systems/{id}/impact-analyses`, `PATCH /ai-systems/{id}/impact-analyses/{analysisId}` | AGENT_AGENCE | Record high-risk impact analysis and simulated CNDP opinion. |
@@ -50,9 +51,14 @@ All paths below are relative to `/api/v1/ai-grc`.
 | `POST /ai-systems/{id}/reject`, `POST /ai-systems/{id}/publish` | AGENT_AGENCE | Reasoned rejection or publication after required checks. |
 | `GET /registry` | CHERCHEUR or AGENT_AGENCE | Search registered declarations by `q` and `riskClass`; paginated. |
 | `GET /registry/stats` | AGENT_AGENCE | Registered totals by risk class and public-sector count. |
+| `GET /stats` | Service token with `stats.read` scope | Aggregate governance KPIs for the Health Data Hub; no person or declaration identifiers. |
 | `GET /notifications?unread=true`, `POST /notifications/{id}/read` | Authenticated role / recipient | List notifications and mark own notification read. |
 
 Interactive OpenAPI UI is `/docs`; the specification is `/v3/api-docs` when docs are enabled.
+
+### Health Data Hub supervision
+
+`GET /api/v1/ai-grc/stats` returns the shared supervision envelope with source `gouvernance`. It exposes aggregate declaration totals, declarations by workflow status, declarations currently under Agency review, and counts of incomplete, rejected, abandoned, and registered declarations. The Hub must call it with a G1 service token carrying `stats.read`; user-role tokens are not sufficient. Example response: [`doc/payloads/stats.json`](doc/payloads/stats.json).
 
 ## Environment variables
 
@@ -65,6 +71,7 @@ Interactive OpenAPI UI is `/docs`; the specification is `/v3/api-docs` when docs
 | `IDENTITY_ISSUER` | `http://localhost:8001` | Required JWT issuer. |
 | `JWT_AUDIENCE` | `platform-api` | Required JWT audience. |
 | `EUREKA_URL` | `http://localhost:8761/eureka/` | Eureka service URL. |
+| `AI_GRC_INTEGRATION_CLIENTS` | `ms-macert-soc` | Comma-separated JWT `sub` values allowed for read-only integration lookups and the registered-AI list. Other routes remain role-protected. |
 | `DECLARATION_DEADLINE_DAYS` | `15` | Incomplete declaration deadline. |
 | `EXPIRY_JOB_CRON` | `0 0 * * * *` | Expiry job schedule (hourly by default). |
 | `DOCS_PUBLIC` | `false` | Permit public OpenAPI UI/spec routes; dev profile defaults to true. |

@@ -3,15 +3,17 @@ import Icon from '../ui/Icon';
 
 function Breadcrumb({ section, home }) {
   const path = window.location.pathname;
-  const label = section || (path.startsWith('/admin/medicaments') ? 'Médicaments' : 'Officines');
+  const label = section === undefined ? (path.startsWith('/admin/medicaments') ? 'Médicaments' : 'Officines') : section;
   return <nav className="admin-breadcrumb" aria-label="Fil d’Ariane">
     <a href={import.meta.env.VITE_PORTAL_URL || '/'}>Accueil</a><Icon name="next" />
-    <a href={home || '/admin/officines'}>Sentinelle pharmaceutique</a><Icon name="next" />
-    <span aria-current="page">{label}</span>
+    <a href={home || '/admin'} aria-current={label ? undefined : 'page'}>
+      {home === '/admin' ? 'Administration pharmacie' : 'Sentinelle pharmaceutique'}
+    </a>
+    {label && <><Icon name="next" /><span aria-current="page">{label}</span></>}
   </nav>;
 }
 
-export default function PageBanner({ title, subtitle, action, section, home, detail }) {
+export default function PageBanner({ title, subtitle, action, section, home, detail, scope }) {
   const patternId = useId();
   return <section className="admin-banner">
     <svg className="admin-banner-pattern" aria-hidden="true" focusable="false">
@@ -26,6 +28,7 @@ export default function PageBanner({ title, subtitle, action, section, home, det
     <div className="admin-banner-content">
       <div className="admin-banner-copy">
         <Breadcrumb section={section} home={home} />
+        {scope}
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
         {detail}

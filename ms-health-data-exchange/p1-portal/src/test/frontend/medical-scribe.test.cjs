@@ -18,6 +18,10 @@ class Element extends EventTarget {
   append(...elements) { for (const element of elements) { element.parent = this; this.children.push(element); } }
   setAttribute(name, value) { this.attributes[name] = value; }
   getAttribute(name) { return this.attributes[name] || null; }
+  querySelector(selector) {
+    if (selector === '[data-scribe-frame-error]') return this.children.find(child => child.attributes['data-scribe-frame-error']) || null;
+    return null;
+  }
   focus() {}
   remove() { this.parent.children = this.parent.children.filter(child => child !== this); }
   click() { this.dispatchEvent(new Event('click', {cancelable: true})); }
@@ -25,6 +29,8 @@ class Element extends EventTarget {
 
 function setup() {
   const window = new EventTarget();
+  window.location = {origin: 'http://localhost:8013'};
+  let timeoutCallback = null, timeoutCleared = false;
   window.confirm = () => false;
   const workspace = new Element();
   const patient = new Element();
@@ -49,10 +55,15 @@ function setup() {
     querySelectorAll: () => [patients, exchange, button],
     createElement: tag => new Element(tag)
   };
-  vm.runInNewContext(fs.readFileSync(require.resolve('../../main/resources/static/medical-scribe/portal.js'), 'utf8'), {window, document, Event, URLSearchParams});
+  vm.runInNewContext(fs.readFileSync(require.resolve('../../main/resources/static/medical-scribe/portal.js'), 'utf8'), {
+    window, document, Event, URLSearchParams,
+    setTimeout: callback => { timeoutCallback = callback; timeoutCleared = false; return 1; },
+    clearTimeout: () => { timeoutCleared = true; }
+  });
   function context(detail) { const event = new Event('g5:patient-context'); event.detail = detail; window.dispatchEvent(event); }
   function session(detail) { const event = new Event('g5:session'); event.detail = detail; window.dispatchEvent(event); }
-  return {window, workspace, patient, alreadyHidden, logout, button, context, session, patients, exchange, nodes, document};
+  return {window, workspace, patient, alreadyHidden, logout, button, context, session, patients, exchange, nodes, document,
+    fireFrameTimeout: () => timeoutCallback?.(), frameTimeoutCleared: () => timeoutCleared};
 }
 
 test('only a physician with a selected encounter can open Scribe; returning preserves the HDE dossier', () => {
@@ -64,12 +75,34 @@ test('only a physician with a selected encounter can open Scribe; returning pres
   app.context({currentUserRole: 'MEDECIN', patientIns: 'INS-DEMO-001', encounterId: 'encounter-fhir-demo-501'});
   app.button.click();
   const panel = app.workspace.children[2];
-  assert.equal(panel.children[2].src, '/medical-scribe/frame.html?patientIns=INS-DEMO-001&encounterId=encounter-fhir-demo-501');
+  assert.equal(panel.children[2].src, undefined);
+  assert.match(panel.children[2].srcdoc, /PortalMedicalScribe\.js/);
+  assert.deepEqual(JSON.parse(panel.children[2].name), {patientIns: 'INS-DEMO-001', encounterId: 'encounter-fhir-demo-501'});
   assert.equal(app.patient.classList.contains('hidden'), true);
   panel.children[0].click();
   assert.equal(app.workspace.children.length, 2);
   assert.equal(app.patient.classList.contains('hidden'), false);
   assert.equal(app.alreadyHidden.classList.contains('hidden'), true);
+});
+
+test('failed iframe load shows an explicit error; a same-origin Scribe handshake clears the timeout', () => {
+  const app = setup();
+  app.context({currentUserRole: 'MEDECIN', patientIns: 'INS-DEMO-001', encounterId: 'encounter-fhir-demo-501'});
+  app.button.click();
+  const panel = app.workspace.children[2];
+  app.fireFrameTimeout();
+  assert.equal(panel.children.at(-1).getAttribute('role'), 'alert');
+  assert.match(panel.children.at(-1).textContent, /Impossible de charger/);
+  assert.equal(panel.children[2].hidden, true);
+
+  const second = setup();
+  second.context({currentUserRole: 'MEDECIN', patientIns: 'INS-DEMO-001', encounterId: 'encounter-fhir-demo-501'});
+  second.button.click();
+  const iframe = second.workspace.children[2].children[2];
+  const ready = new Event('message');
+  Object.assign(ready, {source: iframe.contentWindow, origin: 'http://localhost:8013', data: {type: 'g5-scribe-ready'}});
+  second.window.dispatchEvent(ready);
+  assert.equal(second.frameTimeoutCleared(), true);
 });
 
 test('unsaved edits or recording can cancel both return and logout; confirmed close releases the frame', () => {

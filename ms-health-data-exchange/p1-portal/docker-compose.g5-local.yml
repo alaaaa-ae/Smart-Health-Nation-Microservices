@@ -1,51 +1,26 @@
 # G5 demonstration on an isolated Docker network. Never use with real patient data.
 name: g5-local
 services:
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${G5_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${G5_SMTP_UI_PORT:-8025}:8025"
+
   mysql:
     image: mysql:8.0
     environment:
       MYSQL_ROOT_PASSWORD: ${G5_MYSQL_ROOT_PASSWORD:?Set G5_MYSQL_ROOT_PASSWORD in g5.env.local}
       MYSQL_ROOT_HOST: "%"
     volumes:
-      - g5_mysql_data:/var/lib/mysql
-      - ./sql/local-g5-setup.sql:/docker-entrypoint-initdb.d/001-g5-local.sql:ro
+      - g5_exchange_mysql_data:/var/lib/mysql
+      - ./sql/local-exchange-only.sql:/docker-entrypoint-initdb.d/001-g5-exchange.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
       timeout: 5s
       retries: 30
       start_period: 30s
-
-  discharge:
-    build:
-      context: ../../ms-hospital-discharge
-    environment:
-      SPRING_PROFILES_ACTIVE: local
-      IDENTITY_ISSUER: http://localhost:8001
-      IDENTITY_JWK_SET_URI: http://host.docker.internal:8001/oauth2/jwks
-      JWT_AUDIENCE: platform-api
-      DISCHARGE_AUTH_MODE: g1
-
-  scribe:
-    build:
-      context: ../../ms-medical-scribe
-    environment:
-      SPRING_PROFILES_ACTIVE: local
-      SERVER_ADDRESS: 0.0.0.0
-      SCRIBE_DB_URL: jdbc:mysql://mysql:3306/scribe_db?useUnicode=true&serverTimezone=UTC
-      SCRIBE_DB_USER: root
-      SCRIBE_DB_PASSWORD: ${G5_MYSQL_ROOT_PASSWORD:?Set G5_MYSQL_ROOT_PASSWORD in g5.env.local}
-      SCRIBE_EXCHANGE_ENABLED: "true"
-      HEALTH_DATA_EXCHANGE_URL: http://portal:8013
-      SCRIBE_AI_MODE: real
-      GROQ_API_KEY: ${GROQ_API_KEY:?Set GROQ_API_KEY in g5.env.local}
-      SCRIBE_AUTH_MODE: g1
-      G1_ISSUER_URI: http://localhost:8001
-      G1_JWKS_URI: http://host.docker.internal:8001/oauth2/jwks
-      G1_AUDIENCE: platform-api
-    depends_on:
-      mysql:
-        condition: service_healthy
 
   portal:
     build:
@@ -55,30 +30,27 @@ services:
       - "127.0.0.1:${G5_PORTAL_PORT:-8013}:8013"
     environment:
       SPRING_PROFILES_ACTIVE: local
-      APP_AUTH_MODE: oidc
-      APP_G4_MODE: fhir
-      G4_BASE_URL: http://host.docker.internal:8012/fhir/v1/mdp
-      APP_AUTH_MOCK_SECRET: ${G5_LOCAL_JWT_SECRET:?Set G5_LOCAL_JWT_SECRET in g5.env.local}
-      G1_ISSUER_URI: http://localhost:8001
-      G1_JWKS_URI: http://host.docker.internal:8001/oauth2/jwks
-      G1_AUDIENCE: platform-api
-      G1_CLIENT_ID: g1-portal
-      G1_REDIRECT_URI: http://localhost:8013/oauth2/callback
-      G1_AUTHORIZATION_ENDPOINT: http://localhost:8081/oauth2/authorize
-      G1_TOKEN_ENDPOINT: http://host.docker.internal:8081/oauth2/token
-      G1_REVOCATION_ENDPOINT: http://host.docker.internal:8081/oauth2/revoke
+      # Standalone Exchange demo: these adapters are explicitly simulated and use only fake data.
+      APP_AUTH_MODE: mock
+      APP_G4_MODE: mock
+      APP_EXCHANGE_EMERGENCY_ENABLED: "true"
+      APP_EXCHANGE_EMERGENCY_AUTHORIZATION_MINUTES: "5"
+      APP_EXCHANGE_MOCK_PATIENT_EMAIL: ${G5_TEST_PATIENT_EMAIL:-patient.demo@example.test}
+      G1_REDIRECT_URI: http://localhost:${G5_PORTAL_PORT:-8013}/oauth2/callback
       DATABASE_URL: jdbc:mysql://mysql:3306/exchange_db?useUnicode=true&serverTimezone=UTC
       DATABASE_USERNAME: root
       DATABASE_PASSWORD: ${G5_MYSQL_ROOT_PASSWORD:?Set G5_MYSQL_ROOT_PASSWORD in g5.env.local}
-      DISCHARGE_BASE_URL: http://discharge:8014
-      SCRIBE_BASE_URL: http://scribe:8015
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_AUTH: "false"
+      SMTP_STARTTLS: "false"
+      APP_EXCHANGE_MAIL_FROM: no-reply@smart-health.test
+      APP_EXCHANGE_PUBLIC_BASE_URL: http://localhost:${G5_PORTAL_PORT:-8013}
     depends_on:
       mysql:
         condition: service_healthy
-      discharge:
-        condition: service_started
-      scribe:
+      mailpit:
         condition: service_started
 
 volumes:
-  g5_mysql_data:
+  g5_exchange_mysql_data:

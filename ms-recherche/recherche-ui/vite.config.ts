@@ -8,7 +8,8 @@ const rechercheTarget = process.env.VITE_RECHERCHE_URL || "http://localhost:8007
 export default defineConfig({
   plugins: [react()],
   server: {
-    port: 5174,
+    port: 5177,
+    strictPort: true,
     proxy: {
       "/api/v1/recherche": { target: rechercheTarget, changeOrigin: true },
     },

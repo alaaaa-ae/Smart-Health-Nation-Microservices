@@ -5,10 +5,8 @@ import ma.healthnation.pharmacy.config.DispensationSettings;
 import java.math.BigDecimal;
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -52,24 +50,13 @@ class DispensationClientsTest {
     }
 
     @Test
-    void writesMedicationDispenseWithAStableConditionalCreate() {
-        server.expect(requestTo(PATH + "/MedicationDispense")).andExpect(method(HttpMethod.POST))
-                .andExpect(header("If-None-Exist", "identifier=urn:healthnation:pharmacy:dispensation%7Cfixture-1"))
-                .andExpect(content().contentType(FHIR))
-                .andRespond(withStatus(HttpStatus.CREATED));
-
-        String state = clients.dispense(jwt, null, "fixture-1",
-                new ObjectMapper().createObjectNode().put("resourceType", "MedicationDispense"));
-
-        assertEquals("ENREGISTREE", state);
-        server.verify();
-    }
-
-    @Test
-    void treatsAcceptedButUnconfirmedAsUncertain() {
-        server.expect(requestTo(PATH + "/MedicationDispense")).andRespond(withStatus(HttpStatus.ACCEPTED));
-
-        assertEquals("INCERTAINE", clients.dispense(jwt, null, "fixture-1", new ObjectMapper().createObjectNode()));
+    void identifiesByCnieWithG1() {
+        var identityClient = new DispensationClients(builder.build(),
+                new DispensationSettings("http://g1.example", DPI, null, Map.of(), Map.of(), Map.of()));
+        server.expect(requestTo("http://g1.example/api/v1/ins/match")).andExpect(method(HttpMethod.POST))
+                .andExpect(content().json("{\"cnie\":\"DEMO1\"}"))
+                .andRespond(withSuccess("{\"ins\":\"INS-TEST\",\"droits_ouverts\":false}", MediaType.APPLICATION_JSON));
+        assertFalse(identityClient.identify(jwt, Map.of("cnie", "DEMO1")).open());
         server.verify();
     }
 }

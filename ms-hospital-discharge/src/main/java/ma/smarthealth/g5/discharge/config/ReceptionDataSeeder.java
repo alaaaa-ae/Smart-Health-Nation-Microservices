@@ -22,6 +22,7 @@ import java.time.temporal.ChronoUnit;
  */
 @Component
 @Profile("local & !mysql & !prod & !production")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="discharge.g4.mode",havingValue="mock")
 public class ReceptionDataSeeder implements CommandLineRunner {
 
     private final DischargeWorkflowRepository workflowRepository;

@@ -38,8 +38,8 @@ public class DischargeProperties {
     }
 
     public static class G4Properties {
-        private String baseUrl = "http://localhost:8012";
-        private boolean useLocalAdapter = true;
+        private String baseUrl = "http://localhost:8012/fhir/v1/mdp";
+        private boolean useLocalAdapter = false;
         private int connectTimeoutMs = 3000;
         private int readTimeoutMs = 5000;
 
@@ -119,6 +119,9 @@ public class DischargeProperties {
         private boolean enabled = false;
         private String topic = "discharge.dossier.updated";
         private int schemaVersion = 1;
+        private String finalBundleTopic = "g5.discharge.finalized";
+        private int finalBundlePartitions = 1;
+        private int finalBundleReplicas = 1;
 
         public boolean isEnabled() {
             return enabled;
@@ -143,5 +146,12 @@ public class DischargeProperties {
         public void setSchemaVersion(int schemaVersion) {
             this.schemaVersion = schemaVersion;
         }
+
+        public String getFinalBundleTopic() { return finalBundleTopic; }
+        public void setFinalBundleTopic(String finalBundleTopic) { this.finalBundleTopic = finalBundleTopic; }
+        public int getFinalBundlePartitions() { return finalBundlePartitions; }
+        public void setFinalBundlePartitions(int value) { this.finalBundlePartitions = value; }
+        public int getFinalBundleReplicas() { return finalBundleReplicas; }
+        public void setFinalBundleReplicas(int value) { this.finalBundleReplicas = value; }
     }
 }

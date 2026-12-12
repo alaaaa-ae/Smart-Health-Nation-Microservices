@@ -97,6 +97,8 @@ L'instance apparaît `UP` au registre en moins de 30 s, puis la gateway résout
 | GET | `/health`, `/ready`, `/info` | Supervision |
 | GET | `/api/v1/citizen/pharmacies` | Contrat Pharmacy Sentinel (liste vide tant que l'adaptateur n'est pas branché) |
 | GET | `/api/v1/citizen/medications?query=...` | Catalogue public (idem) |
+| GET | `/api/v1/citizen/pharmacy-integration-requests/referentials` | Régions, provinces et communes proposées par le formulaire |
+| POST | `/api/v1/citizen/pharmacy-integration-requests` | Demande publique d'intégration d'une pharmacie privée (`202`, validation finale par Sentinel) |
 | GET | `/api/v1/citizen/alerts` | Alertes validées et publiées uniquement |
 | POST | `/api/v1/citizen/subscriptions` | Abonnement consenti : `ACTIVE` immédiat sur SMS et e-mail (canaux web et push hérités encore acceptés côté serveur) |
 | DELETE | `/api/v1/citizen/subscriptions/{id}` | Retrait du consentement (`204` / `404`) |
@@ -109,6 +111,18 @@ Les canaux sont volontairement simulés (`status = SIMULATED`) : aucun SMS ou
 e-mail réel n'est envoyé. Les endpoints pharmacies, médicaments et alertes lisent
 l'adaptateur `app/sentinel.py` ; tant que le contrat Pharmacy Sentinel n'est pas
 accordé, l'adaptateur nul renvoie une liste vide plutôt que des données inventées.
+
+### Demande d'intégration d'une pharmacie privée
+
+Le formulaire public transmet uniquement au Citizen Layer. Celui-ci valide et
+conserve la demande, puis appelle Sentinel côté serveur si
+`PHARMACY_SENTINEL_BASE_URL` est configuré. Il ne crée ni officine ni compte
+G1 : l'administration de Sentinel doit d'abord examiner et accepter la demande.
+Le contrat complet (payload, idempotence, réponse attendue et statuts) se trouve
+dans [`docs/pharmacy-integration-contract.md`](docs/pharmacy-integration-contract.md).
+Pour activer la transmission, définir `PHARMACY_SENTINEL_BASE_URL` (par exemple
+`http://ms-pharmacy-sentinel:8004`) et, si nécessaire,
+`PHARMACY_SENTINEL_API_TOKEN` dans `.env`.
 
 ## IA et RAG
 

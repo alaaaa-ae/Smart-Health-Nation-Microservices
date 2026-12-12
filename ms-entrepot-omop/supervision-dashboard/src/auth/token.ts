@@ -5,24 +5,10 @@ export interface DecodedToken {
   roles: string[];
 }
 
-const LOCAL_DEV_MOCK_TOKEN =
-  "eyJhbGciOiJub25lIiwidHlwIjoiSldU.eyJyb2xlcyI6WyJDSEVSQ0hFVVIiLCJDT01JVEVfUkVDSEVSQ0hFIl0sImVtYWlsIjoibmFkaWEuZWxtYW5zb3VyaUBleGFtcGxlLnRlc3QiLCJuYW1lIjoiRHIuIE5hZGlhIEVsIE1hbnNvdXJpIiwib3JnYW5pemF0aW9uIjoiQ0hVIElibiBTaW5hIOKAkyBSYWJhdCJ9.dev-mock-signature";
-
-export function getToken(): string | null {
-  const token = window.sessionStorage.getItem("token") || window.localStorage.getItem("token");
-  if (token) return token;
-  if (import.meta.env.DEV) {
-    return LOCAL_DEV_MOCK_TOKEN;
-  }
-
-  return window.localStorage.getItem("token");
-}
-
-export function clearToken(): void {
-  window.sessionStorage.removeItem("token");
-  window.localStorage.removeItem("token");
-}
-
+/**
+ * Reads the claims of an access token. The token is obtained from ./oidc (getValidAccessToken);
+ * this module only decodes it, it never stores nor mints one.
+ */
 export function decodeToken(token: string): DecodedToken {
   const segments = token.split(".");
   if (segments.length !== 3 || !segments[1]) {

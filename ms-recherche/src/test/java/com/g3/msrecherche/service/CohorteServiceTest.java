@@ -35,8 +35,7 @@ class CohorteServiceTest {
     private AuditService auditService;
 
     private CohorteService service() {
-        return new CohorteService(accesProjet, new RequeteOmopBuilder(), entrepot, auditService,
-                new ConfidentialityPolicy(10));
+        return new CohorteService(accesProjet, new RequeteOmopBuilder(), entrepot, auditService);
     }
 
     /** Ligne GROUPING SETS : 0 = regroupé sur la colonne, 1 = non. */
@@ -66,25 +65,25 @@ class CohorteServiceTest {
 
         StatistiquesCohorteResponse stats = service().statistiques(1L, "chercheur-1", false);
 
-        assertThat(stats.total()).isNull();
+        assertThat(stats.total()).isEqualTo(7);
         assertThat(stats.parRegion()).containsExactly(
-                new Effectif("FES_MEKNES", null), new Effectif("RABAT_SALE_KENITRA", null));
-        assertThat(stats.parSexe()).containsExactly(new Effectif("HOMME", null), new Effectif("FEMME", null));
-        assertThat(stats.parTrancheAge()).containsExactly(new Effectif("40-44", null));
+                new Effectif("FES_MEKNES", 4), new Effectif("RABAT_SALE_KENITRA", 3));
+        assertThat(stats.parSexe()).containsExactly(new Effectif("HOMME", 2), new Effectif("FEMME", 5));
+        assertThat(stats.parTrancheAge()).containsExactly(new Effectif("40-44", 7));
         assertThat(stats.perimetre()).isEqualTo(AccesProjetTest.PERIMETRE);
         org.mockito.Mockito.verify(auditService).tracer("chercheur-1", "CHERCHEUR",
                 "CONSULTATION_STATISTIQUES_COHORTE", "projet:1", "effectifTotal=7");
     }
 
     @Test
-    void petitsEffectifsSontMasques() {
+    void petitsEffectifsNonMasques() {
         when(accesProjet.verifier(1L, "chercheur-1", false)).thenReturn(new AccesProjet.ProjetAutorise(
                 AccesProjetTest.projet(1L, "chercheur-1", StatutProjet.SOUMIS), AccesProjetTest.PERIMETRE));
         when(entrepot.lignes(anyString(), any())).thenReturn(List.of(
                 ligne(null, null, null, 2), ligne("fes", null, null, 2)));
 
         assertThat(service().statistiques(1L, "chercheur-1", false).parRegion())
-                .containsExactly(new Effectif("FES_MEKNES", null));
+                .containsExactly(new Effectif("FES_MEKNES", 2));
     }
 
     @Test

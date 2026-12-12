@@ -17,6 +17,8 @@ import com.g4.msaigrc.api.dto.RejectionRequest;
 import com.g4.msaigrc.api.dto.RegistryItemResponse;
 import com.g4.msaigrc.api.dto.RegistryStatsResponse;
 import com.g4.msaigrc.api.dto.AiSystemLookupResponse;
+import com.g4.msaigrc.api.dto.RegisteredAiSummaryResponse;
+import com.g4.msaigrc.config.IntegrationClientProperties;
 import com.g4.msaigrc.persistence.entity.NotificationEntity;
 import com.g4.msaigrc.domain.NotificationType;
 import com.g4.msaigrc.persistence.repository.NotificationRepository;
@@ -67,6 +69,7 @@ public class DeclarationService {
     private final CndpOpinionPort cndpOpinionPort;
     private final RequirementRepository requirementRepository;
     private final NotificationRepository notificationRepository;
+    private final IntegrationClientProperties integrationClientProperties;
 
     public DeclarationService(AiSystemRepository aiSystemRepository,
                               RiskQuestionnaireRepository questionnaireRepository,
@@ -76,7 +79,8 @@ public class DeclarationService {
                               RiskClassificationRepository classificationRepository,
                               AutomaticRiskClassifier classifier, ImpactAnalysisRepository impactRepository,
                               CndpOpinionPort cndpOpinionPort, RequirementRepository requirementRepository,
-                              NotificationRepository notificationRepository) {
+                              NotificationRepository notificationRepository,
+                              IntegrationClientProperties integrationClientProperties) {
         this.aiSystemRepository = aiSystemRepository;
         this.questionnaireRepository = questionnaireRepository;
         this.auditEventRepository = auditEventRepository;
@@ -88,6 +92,7 @@ public class DeclarationService {
         this.cndpOpinionPort = cndpOpinionPort;
         this.requirementRepository = requirementRepository;
         this.notificationRepository = notificationRepository;
+        this.integrationClientProperties = integrationClientProperties;
     }
 
     @Transactional
@@ -373,14 +378,31 @@ public class DeclarationService {
     }
 
     @Transactional(readOnly = true)
-    public AiSystemLookupResponse getAiSystemForIntegration(UUID id) {
+    public AiSystemLookupResponse getAiSystemForIntegration(UUID id, String subject) {
         AiSystemEntity ai = aiSystemRepository.findById(id)
                 .orElseThrow(() -> new ApiException.NotFound("AI_SYSTEM_NOT_FOUND", "Cette déclaration est introuvable."));
-        ownershipGuard.requireOwnerOrAgencyAgent(ai.getOwnerUid());
+        if (!integrationClientProperties.trustsSubject(subject)) {
+            ownershipGuard.requireOwnerOrAgencyAgent(ai.getOwnerUid());
+        }
         RiskClass validatedClass = classificationRepository.findByAiSystemId(id)
                 .map(RiskClassificationEntity::getValidatedClass).orElse(null);
         return new AiSystemLookupResponse(ai.getId(), ai.getName(), ai.getVersionLabel(), ai.getOrganization(),
                 ai.isPublicSector(), validatedClass, ai.getStatus(), validatedClass == RiskClass.HIGH, ai.getOwnerUid());
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<RegisteredAiSummaryResponse> listRegisteredAiSystems(int page, int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ApiException.BadRequest("VALIDATION_ERROR", "page doit être positif et size doit être compris entre 1 et 100.");
+        }
+        Page<AiSystemEntity> registered = aiSystemRepository.findAllByStatusOrderByRegisteredAtDesc(
+                AiSystemStatus.REGISTERED, PageRequest.of(page, size));
+        List<RegisteredAiSummaryResponse> content = registered.getContent().stream()
+                .map(ai -> new RegisteredAiSummaryResponse(ai.getId(), ai.getName(), ai.getVersionLabel(),
+                        classificationRepository.findByAiSystemId(ai.getId())
+                                .map(RiskClassificationEntity::getValidatedClass).orElse(null)))
+                .toList();
+        return new PageResponse<>(content, page, size, registered.getTotalElements());
     }
 
     private boolean isHighRisk(UUID id) { return classificationRepository.findByAiSystemId(id).map(RiskClassificationEntity::getValidatedClass).orElse(null)==RiskClass.HIGH; }

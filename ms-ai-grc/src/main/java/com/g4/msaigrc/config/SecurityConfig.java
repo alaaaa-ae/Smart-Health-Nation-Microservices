@@ -8,6 +8,7 @@ import com.g4.msaigrc.web.ErrorResponseFactory;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -17,6 +18,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -39,7 +41,10 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
-    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
+                                               ObjectProvider<IntegrationClientProperties> integrationClientProvider) throws Exception {
+        IntegrationClientProperties integrationClients = integrationClientProvider
+                .getIfAvailable(IntegrationClientProperties::new);
         http
                 .securityMatcher("/api/**")
                 .authorizeHttpRequests(authorize -> authorize
@@ -53,8 +58,17 @@ public class SecurityConfig {
                         .hasRole("CHERCHEUR")
                         .requestMatchers("/api/v1/ai-grc/ai-systems/queue")
                         .hasRole("AGENT_AGENCE")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ai-grc/ai-systems/registered")
+                        .access((authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(
+                                isTrustedIntegrationClient(authentication.get(), integrationClients)))
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ai-grc/ai-systems/*")
+                        .access((authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(
+                                hasRole(authentication.get(), "CHERCHEUR") || hasRole(authentication.get(), "AGENT_AGENCE")
+                                        || isTrustedIntegrationClient(authentication.get(), integrationClients)))
                         .requestMatchers("/api/v1/ai-grc/registry/stats")
                         .hasRole("AGENT_AGENCE")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ai-grc/stats")
+                        .hasAuthority("SCOPE_stats.read")
                         .requestMatchers(HttpMethod.POST, "/api/v1/ai-grc/ai-systems/*/claim",
                                 "/api/v1/ai-grc/ai-systems/*/risk-classification/validate",
                                 "/api/v1/ai-grc/ai-systems/*/impact-analyses")
@@ -68,7 +82,7 @@ public class SecurityConfig {
                         .hasRole("AGENT_AGENCE")
                         .anyRequest().hasAnyRole("CHERCHEUR", "AGENT_AGENCE"))
                 .oauth2ResourceServer(resourceServer -> resourceServer
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(new PlatformJwtAuthenticationConverter()))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(new PlatformJwtAuthenticationConverter(integrationClients)))
                         .authenticationEntryPoint(jsonAuthenticationEntryPoint(objectMapper))
                         .accessDeniedHandler(jsonAccessDeniedHandler(objectMapper)))
                 .exceptionHandling(exceptions -> exceptions
@@ -77,6 +91,18 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable);
         return http.build();
+    }
+
+    private static boolean hasRole(org.springframework.security.core.Authentication authentication, String role) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_" + role));
+    }
+
+    private static boolean isTrustedIntegrationClient(
+            org.springframework.security.core.Authentication authentication,
+            IntegrationClientProperties integrationClients) {
+        return authentication instanceof JwtAuthenticationToken jwtAuthentication
+                && integrationClients.trustsSubject(jwtAuthentication.getToken().getSubject());
     }
 
     @Bean

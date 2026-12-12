@@ -5,21 +5,20 @@
 .stock-office-icon { display: grid; place-items: center; width: 32px; height: 32px; color: var(--accent-text); border: 1px solid var(--accent-border); border-radius: 5px; background: var(--accent-soft); }
 .stock-office select { flex: 1 1 250px; max-width: 460px; min-width: 0; height: 34px; margin: 0; }
 .stock-office-name { flex: 1 1 230px; font-size: 13px; }
-.stock-office small, .stock-picked small, .stock-history small, .pharmacist-links small { color: var(--muted); }
+.stock-office small, .stock-picked small, .stock-history small { color: var(--muted); }
 .stock-session { align-items: end; }
 .stock-session label { width: min(100%, 350px); }
-.pharmacist-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-.pharmacist-links a { display: grid; gap: 8px; padding: 15px; text-decoration: none; }
-.pharmacist-links .icon { color: var(--accent-text); }
 .pharmacist-workspace .registry-filter select { width: auto; max-width: 185px; }
 .stock-table { --registry-min-width: 820px; }
 .stock-table td small { margin-top: 2px; }
 .stock-number { font-variant-numeric: tabular-nums; font-weight: 650; }
 .stock-row-out_of_stock { background: var(--danger-soft); }
+.stock-row-low_stock { background: var(--warning-soft); }
 .stock-row-unknown { background: var(--subtle); }
 .stock-badge-available, .stock-positive { color: var(--accent-text); }
 .stock-badge-available { border-color: var(--accent-border); }
 .stock-badge-out_of_stock, .stock-negative { color: var(--danger); }
+.stock-badge-low_stock { color: var(--warning); border-color: var(--warning); }
 .stock-correction { color: var(--muted); }
 .stock-shortage-link { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px; margin-top: 10px; text-decoration: none; background: var(--subtle); }
 .stock-shortage-link strong { color: var(--accent-text); }
@@ -129,7 +128,7 @@
 .pharmacist-empty h2 { font-size:16px; }
 .pharmacist-empty p { color:var(--muted); }
 .stock-grid { --registry-min-width: 980px; }
-.stock-grid th:nth-child(5), .stock-grid .stock-number { text-align:right; }
+.stock-grid .stock-number { text-align:right; }
 .stock-inline-actions { display:flex; justify-content:flex-end; gap:8px; white-space:nowrap; }
 .pharmacist-workspace .stock-inline-actions .stock-icon-action { width:32px; height:32px; min-height:32px; padding:0; background:var(--surface); color:var(--muted); border:1px solid var(--line); }
 .pharmacist-workspace .stock-inline-actions .stock-icon-action:is(:hover,:focus-visible):not([aria-disabled="true"]) { color:var(--primary); border-color:var(--primary); background:var(--primary-soft); }

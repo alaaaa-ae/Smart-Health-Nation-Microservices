@@ -12,7 +12,7 @@ export async function request(path, { token, method = 'GET', data, signal, heade
   if (!response.ok) {
     const messages = {
       400: 'Vérifiez les champs du formulaire.',
-      401: 'La session a expiré ou le jeton est invalide.',
+      401: 'La session a expiré. Reconnectez-vous.',
       403: 'Le rôle Administrateur pharmacie est requis.',
       404: 'Cette officine est introuvable.',
       409: 'Ce code officine est déjà utilisé.',
@@ -22,7 +22,9 @@ export async function request(path, { token, method = 'GET', data, signal, heade
     };
     const problem = (response.headers.get('content-type') || '').includes('application/problem+json')
       ? await response.json().catch(() => null) : null;
-    throw new Error(problem?.detail || messages[response.status] || `La requête a échoué (HTTP ${response.status}).`);
+    const error = new Error(problem?.detail || messages[response.status] || 'Impossible de terminer cette opération. Réessayez dans un instant.');
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 }

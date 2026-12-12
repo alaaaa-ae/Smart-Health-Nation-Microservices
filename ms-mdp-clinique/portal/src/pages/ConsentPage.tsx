@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, UserCheck } from 'lucide-react';
-import { decodeJwt, getStoredToken, updateResearchConsent } from '../api/mdpClient';
+import { decodeJwt, fetchResearchConsent, getStoredToken, updateResearchConsent } from '../api/mdpClient';
 
 export const ConsentPage: React.FC = () => {
   const token = useMemo(() => getStoredToken() ?? '', []);
@@ -10,6 +10,46 @@ export const ConsentPage: React.FC = () => {
   const [granted, setGranted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  // The toggle stays disabled until the stored value is known, so it never shows a wrong "Désactivé".
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'failed'>(
+    token && ins ? 'loading' : 'ready'
+  );
+
+  useEffect(() => {
+    if (!token || !ins) {
+      return;
+    }
+    let cancelled = false;
+    fetchResearchConsent(ins, token)
+      .then((stored) => {
+        if (cancelled) return;
+        setGranted(stored.granted);
+        setLoadState('ready');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLoadState('failed');
+        setNotice({
+          kind: 'error',
+          text: `Impossible de lire votre choix enregistré. Rechargez la page. (${
+            err instanceof Error ? err.message : 'erreur inconnue'
+          })`,
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ins, token]);
+
+  const status = saving
+    ? 'Enregistrement…'
+    : loadState === 'loading'
+      ? 'Chargement…'
+      : loadState === 'failed'
+        ? 'Indisponible'
+        : granted
+          ? 'Activé'
+          : 'Désactivé';
 
   const handleToggle = async (nextValue: boolean) => {
     setGranted(nextValue);
@@ -23,7 +63,8 @@ export const ConsentPage: React.FC = () => {
     setSaving(true);
     setNotice(null);
     try {
-      const updated = await updateResearchConsent(ins, nextValue, token);
+      // Read again: the token may have been renewed since the page loaded.
+      const updated = await updateResearchConsent(ins, nextValue, getStoredToken() ?? token);
       setGranted(updated.granted);
       setNotice({
         kind: 'success',
@@ -66,7 +107,7 @@ export const ConsentPage: React.FC = () => {
           <h3 className="card-title">
             <UserCheck size={18} /> Préférence de partage
           </h3>
-          <span className="status-pill">{saving ? 'Enregistrement…' : granted ? 'Activé' : 'Désactivé'}</span>
+          <span className="status-pill">{status}</span>
         </div>
 
         <div className="consent-row">
@@ -82,7 +123,7 @@ export const ConsentPage: React.FC = () => {
             className="consent-toggle"
             aria-label="Consentement à la recherche"
             checked={granted}
-            disabled={saving || !token}
+            disabled={saving || !token || loadState !== 'ready'}
             onChange={(e) => handleToggle(e.target.checked)}
           />
         </div>

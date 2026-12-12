@@ -1,0 +1,26 @@
+{
+  "source": "hospitalier",
+  "genere_le": "2026-12-09T10:00:00Z",
+  "elements": [
+    {
+      "code": "sorties_medicales",
+      "libelle": "Sorties médicales",
+      "affichage": "barres",
+      "donnees": {
+        "categories": ["Préparées", "Finalisées", "En attente"],
+        "valeurs": [7, 12, 3]
+      },
+      "description": "État des sorties médicales prises en charge par G5."
+    },
+    {
+      "code": "dossiers_par_etablissement",
+      "libelle": "Dossiers par établissement",
+      "affichage": "barres",
+      "donnees": {
+        "categories": ["CHU-RAB-01", "CHU-FES-01"],
+        "valeurs": [31, 19]
+      },
+      "description": "Nombre de dossiers traités par établissement."
+    }
+  ]
+}

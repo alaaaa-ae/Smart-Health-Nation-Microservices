@@ -14,9 +14,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class InventoryService {
     private final JdbcTemplate db;
+    private final InventoryShortageSynchronizer shortageSynchronizer;
 
-    public InventoryService(JdbcTemplate db) {
+    public InventoryService(JdbcTemplate db, InventoryShortageSynchronizer shortageSynchronizer) {
         this.db = db;
+        this.shortageSynchronizer = shortageSynchronizer;
     }
 
     public List<Stock> list(String office) {
@@ -24,7 +26,7 @@ public class InventoryService {
             SELECT m.id, m.system, m.code, m.brand_name, m.dispensing_unit, m.active,
                    m.international_nonproprietary_name, m.strength, m.pharmaceutical_form,
                    m.product_class, m.ordonnance_requise,
-                   i.quantity, i.updated_at
+                   i.quantity, i.reorder_threshold, i.updated_at
             FROM medication_catalog m LEFT JOIN pharmacy_inventory i
                 ON i.medication_id = m.id AND i.pharmacy_code = ?
             WHERE m.active OR i.medication_id IS NOT NULL
@@ -34,7 +36,8 @@ public class InventoryService {
                 row.getString("dispensing_unit"), row.getBoolean("active"),
                 row.getString("international_nonproprietary_name"), row.getString("strength"),
                 row.getString("pharmaceutical_form"), row.getString("product_class"), row.getBoolean("ordonnance_requise"),
-                row.getObject("quantity", Long.class), row.getObject("updated_at", OffsetDateTime.class)), office);
+                row.getObject("quantity", Long.class), row.getObject("reorder_threshold", Long.class),
+                row.getObject("updated_at", OffsetDateTime.class)), office);
     }
 
     public List<Movement> history(String office, UUID medication) {
@@ -108,17 +111,34 @@ public class InventoryService {
                 (pharmacy_code, medication_id, kind, previous_quantity, new_quantity, reason, actor_uid, occurred_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """, office, medication, kind.name(), previous, next, note, actor.uid(), now);
+        shortageSynchronizer.synchronize(office, medication, actor.uid(), now.toInstant());
         return new Movement(kind.name(), previous, next, note, actor.uid(), now);
+    }
+
+    @Transactional
+    public long updateThreshold(Actor actor, UUID medication, long threshold) {
+        if (threshold < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Le seuil doit être positif ou nul.");
+        String office = actor.officeCode();
+        OffsetDateTime now = OffsetDateTime.now(java.time.ZoneOffset.UTC);
+        int updated = db.update("""
+                UPDATE pharmacy_inventory SET reorder_threshold = ?
+                WHERE pharmacy_code = ? AND medication_id = ?
+                """, threshold, office, medication);
+        if (updated == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Initialisez d’abord le stock de ce médicament.");
+        shortageSynchronizer.synchronize(office, medication, actor.uid(), now.toInstant());
+        return threshold;
     }
 
     public enum Kind { INITIAL, RESTOCK, CORRECTION }
 
     public record Stock(UUID medicationId, String system, String code, String name, String unit,
                         boolean active, String ingredient, String strength, String form, String productClass,
-                        boolean prescriptionRequired, Long quantity, OffsetDateTime updatedAt) {
+                        boolean prescriptionRequired, Long quantity, Long reorderThreshold, OffsetDateTime updatedAt) {
         public String status() {
             if (quantity == null) return "UNKNOWN";
-            return quantity == 0 ? "OUT_OF_STOCK" : "AVAILABLE";
+            if (quantity == 0) return "OUT_OF_STOCK";
+            if (reorderThreshold != null && reorderThreshold > 0 && quantity <= reorderThreshold) return "LOW_STOCK";
+            return "AVAILABLE";
         }
 
         @com.fasterxml.jackson.annotation.JsonProperty("status")

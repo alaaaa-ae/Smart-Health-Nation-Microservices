@@ -186,7 +186,7 @@ def fake_state(monkeypatch):
 
 def test_sources_statut_et_erreur(fake_state):
     with TestClient(app) as client:
-        resp = client.get("/supervision/sources")
+        resp = client.get("/api/v1/entrepot/supervision/sources")
     assert resp.status_code == 200
     data = {item["source"]: item for item in resp.json()}
 
@@ -201,7 +201,7 @@ def test_sources_statut_et_erreur(fake_state):
 
 def test_indicateurs_renvoie_derniere_valeur_et_source_en_panne(fake_state):
     with TestClient(app) as client:
-        resp = client.get("/supervision/indicateurs")
+        resp = client.get("/api/v1/entrepot/supervision/indicateurs")
     assert resp.status_code == 200
     data = {item["source"]: item for item in resp.json()}
 
@@ -214,7 +214,7 @@ def test_indicateurs_renvoie_derniere_valeur_et_source_en_panne(fake_state):
 
 def test_historique_trie_dates_invalides_et_inconnu(fake_state):
     with TestClient(app) as client:
-        r_ok = client.get("/supervision/historique?source=dpi&code=consultations")
+        r_ok = client.get("/api/v1/entrepot/supervision/historique?source=dpi&code=consultations")
         assert r_ok.status_code == 200
         pts = r_ok.json()["points"]
         assert len(pts) == 2
@@ -222,10 +222,10 @@ def test_historique_trie_dates_invalides_et_inconnu(fake_state):
         assert pts[1]["donnees"] == {"valeur": 250}
         assert pts[0]["collecte_le"] < pts[1]["collecte_le"]
 
-        r_bad_date = client.get("/supervision/historique?source=dpi&code=consultations&du=pas-une-date")
+        r_bad_date = client.get("/api/v1/entrepot/supervision/historique?source=dpi&code=consultations&du=pas-une-date")
         assert r_bad_date.status_code == 422
 
-        r_404 = client.get("/supervision/historique?source=dpi&code=inexistant")
+        r_404 = client.get("/api/v1/entrepot/supervision/historique?source=dpi&code=inexistant")
         assert r_404.status_code == 404
 
 
@@ -233,13 +233,13 @@ def test_collecte_resume_et_409_si_deja_en_cours(fake_state, monkeypatch):
     monkeypatch.setattr(sup_router, "collecter_toutes", lambda: {"dpi": {"statut": "ok"}})
 
     with TestClient(app) as client:
-        r_ok = client.post("/supervision/collecte")
+        r_ok = client.post("/api/v1/entrepot/supervision/collecte")
         assert r_ok.status_code == 200
         assert r_ok.json() == {"dpi": {"statut": "ok"}}
 
         collecte_lock.acquire()
         try:
-            r_409 = client.post("/supervision/collecte")
+            r_409 = client.post("/api/v1/entrepot/supervision/collecte")
             assert r_409.status_code == 409
         finally:
             collecte_lock.release()
@@ -248,10 +248,10 @@ def test_collecte_resume_et_409_si_deja_en_cours(fake_state, monkeypatch):
 def test_journal_supervision_enregistre_chaque_appel(fake_state, monkeypatch):
     monkeypatch.setattr(sup_router, "collecter_toutes", lambda: {})
     with TestClient(app) as client:
-        client.get("/supervision/sources")
-        client.get("/supervision/indicateurs?source=dpi")
-        client.get("/supervision/historique?source=dpi&code=consultations")
-        client.post("/supervision/collecte")
+        client.get("/api/v1/entrepot/supervision/sources")
+        client.get("/api/v1/entrepot/supervision/indicateurs?source=dpi")
+        client.get("/api/v1/entrepot/supervision/historique?source=dpi&code=consultations")
+        client.post("/api/v1/entrepot/supervision/collecte")
 
     routes = [j["route"] for j in fake_state["journal_supervision"]]
     assert routes == [
@@ -267,6 +267,6 @@ def test_journal_supervision_enregistre_chaque_appel(fake_state, monkeypatch):
 def test_erreur_journal_supervision_ne_casse_pas_reponse(fake_state):
     fake_state["journal_fail"] = True
     with TestClient(app) as client:
-        resp = client.get("/supervision/sources")
+        resp = client.get("/api/v1/entrepot/supervision/sources")
     assert resp.status_code == 200
     assert len(resp.json()) == 2

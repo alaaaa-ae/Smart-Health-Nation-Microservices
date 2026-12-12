@@ -105,7 +105,7 @@ public class DischargeProxyController {
                 } else {
                     headers.setBearerAuth(bearerToken);
                 }
-                for (String name : List.of("Content-Type", "Accept")) {
+                for (String name : List.of("Content-Type", "Accept", "X-Active-Hospital-Id")) {
                     String value = request.getHeader(name);
                     if (value != null) {
                         headers.set(name, value);

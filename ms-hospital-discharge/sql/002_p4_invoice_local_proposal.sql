@@ -1,3 +1,5 @@
+-- HISTORIQUE : remplacee par ../sql/migrations/V1__durable_discharge_documents_and_invoices.sql.
+-- Ne pas utiliser comme migration ou procedure d'installation.
 -- PROPOSITION POUR BASE LOCALE DE DEMONSTRATION UNIQUEMENT.
 -- Ces tables ne figurent pas dans le schema officiel : ne pas executer avant
 -- accord explicite de G1 et P4 sur leur presence et leur proprietaire.

@@ -1,5 +1,5 @@
 -- =============================================================================
--- Rôle PostgreSQL en lecture seule pour ms-recherche et ms-ia-complications
+-- Rôle PostgreSQL en lecture seule pour ms-ia-complications
 -- =============================================================================
 -- Script idempotent :
 --   - Crée le rôle `entrepot_readonly` s'il n'existe pas encore.

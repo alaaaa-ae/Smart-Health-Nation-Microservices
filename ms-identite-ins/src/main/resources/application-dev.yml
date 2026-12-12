@@ -72,3 +72,9 @@ identity:
     mdp-portal:                       # G4 mdp-portal in local dev (port 5174, like our selector: run one at a time)
       redirect-uris: ${MDP_PORTAL_REDIRECT_URIS:http://localhost:5174/auth/callback}
       post-logout-redirect-uris: ${MDP_PORTAL_POST_LOGOUT_REDIRECT_URIS:http://localhost:5174/}
+    recherche-ui:                     # G3 recherche-ui in local dev (port 5177: 5174 is the selector's)
+      redirect-uris: ${RECHERCHE_UI_REDIRECT_URIS:http://localhost:5177/auth/callback}
+      post-logout-redirect-uris: ${RECHERCHE_UI_POST_LOGOUT_REDIRECT_URIS:http://localhost:5177/}
+    g1-admin:                         # G1 admin-ui in local dev (port 5178)
+      redirect-uris: ${G1_ADMIN_REDIRECT_URIS:http://localhost:5178/auth/callback}
+      post-logout-redirect-uris: ${G1_ADMIN_POST_LOGOUT_REDIRECT_URIS:http://localhost:5178/}
