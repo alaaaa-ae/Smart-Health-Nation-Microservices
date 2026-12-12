@@ -93,6 +93,7 @@ services:
     container_name: service-registry
     ports:
       - "8761:8761"
+    restart: unless-stopped
     networks:
       - smart-health-net
 
@@ -238,6 +239,7 @@ services:
       interval: 5s
       timeout: 8s
       retries: 20
+    restart: unless-stopped
     networks:
       - smart-health-net
 
@@ -353,8 +355,9 @@ services:
       COLLECTE_HDH_PASSWORD: ${DATA_HUB_COLLECTE_PASSWORD}
       # Mot de passe du rôle ms_recherche_ro (lecture seule des vues recherche_vues).
       RECHERCHE_RO_PASSWORD: ${DATA_HUB_RECHERCHE_RO_PASSWORD}
-      # Mot de passe initial du rôle entrepot_readonly.
-      PGOPTIONS: "-c app.readonly_password=${DATA_HUB_READONLY_PASSWORD:-change_me_readonly}"
+      # Mots de passe des rôles en lecture seule : entrepot_readonly et
+      # complications_ro (ms-ia-complications, vues recherche_vues).
+      PGOPTIONS: "-c app.readonly_password=${DATA_HUB_READONLY_PASSWORD:-change_me_readonly} -c app.complications_ro_password=${DATA_HUB_COMPLICATIONS_READONLY_PASSWORD:-change_me_readonly}"
     # Port publié pour le développement local uniquement : à retirer en production.
     ports:
       - "${DATA_HUB_POSTGRES_HOST_PORT:-5432}:5432"
@@ -369,11 +372,15 @@ services:
       # le script s'exécute automatiquement ; sur une base déjà initialisée, le montage
       # seul ne rejoue PAS le script (voir RECAP_ETAPES.md — application manuelle idempotente).
       - ./ms-entrepot-omop/db/migrations/004_analytics.sql:/docker-entrypoint-initdb.d/20_analytics.sql:ro
+      # Rôle complications_ro (lecture seule des vues recherche_vues, ms-ia-complications).
+      # Monté en 30_ : il doit être créé APRÈS le schéma recherche_vues (10_).
+      - ./ms-ia-complications/db/01_roles_readonly.sql:/docker-entrypoint-initdb.d/30_complications_ro.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
     networks:
       - smart-health-net
 
@@ -396,12 +403,11 @@ services:
       HUB_CLIENT_ID: ${DATA_HUB_HUB_CLIENT_ID:-}
       HUB_CLIENT_SECRET: ${DATA_HUB_HUB_CLIENT_SECRET:-}
       STATS_SCOPE: ${DATA_HUB_STATS_SCOPE:-stats.read}
-      # Validation JWT RS256 (contrats G1 ms-identite-ins).
-      # IDENTITY_ISSUER : NE PAS DEVINER. Renseigner la valeur EXACTE du claim "iss"
-      #   d'un vrai jeton. Pour la lire : http://localhost:8080/.well-known/openid-configuration
-      #   -> champ "issuer" (ou coller un jeton sur jwt.io). Laissée vide tant qu'elle est
-      #   inconnue : le service retombe sur son défaut (http://localhost:8001).
-      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-}
+      # Validation JWT RS256 (contrats G1 ms-identite-ins) : variable G3 dédiée
+      # (ne pas hériter du 8080 de ms-ia-fraude).
+      # IDENTITY_ISSUER (G3) : valeur EXACTE du claim "iss" d'un vrai jeton (ne pas deviner).
+      #   Pour la lire : http://localhost:8001/.well-known/openid-configuration -> champ "issuer".
+      IDENTITY_ISSUER: ${DATA_HUB_IDENTITY_ISSUER:-http://localhost:8001}
       # JWKS atteignable depuis le conteneur : la gateway expose /oauth2/jwks.
       IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8080/oauth2/jwks}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
@@ -414,6 +420,7 @@ services:
     depends_on:
       data-hub-postgres:
         condition: service_healthy
+    restart: unless-stopped
     networks:
       - smart-health-net
 
@@ -486,6 +493,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
     networks:
       - smart-health-net
 
@@ -511,7 +519,8 @@ services:
       ENTREPOT_DB_USER: ms_recherche_ro
       ENTREPOT_DB_PASSWORD: ${DATA_HUB_RECHERCHE_RO_PASSWORD:-}
       # Validation des jetons INS (profil non-dev) : JWKS de ms-identite-ins vu via l'hôte.
-      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
+      # iss attendu : variable G3 dédiée (ne pas hériter du 8080 de ms-ia-fraude).
+      IDENTITY_ISSUER: ${DATA_HUB_IDENTITY_ISSUER:-http://localhost:8001}
       IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
     extra_hosts:
@@ -521,6 +530,7 @@ services:
         condition: service_healthy
       data-hub-postgres:
         condition: service_healthy
+    restart: unless-stopped
     networks:
       - smart-health-net
 
@@ -533,7 +543,8 @@ services:
     environment:
       SERVICE_PORT: "8008"
       DOCS_ENABLED: ${DOCS_ENABLED:-true}
-      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
+      # iss attendu : variable G3 dédiée (ne pas hériter du 8080 de ms-ia-fraude).
+      IDENTITY_ISSUER: ${DATA_HUB_IDENTITY_ISSUER:-http://localhost:8001}
       IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
       JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
       ROLES_CLAIM: ${ROLES_CLAIM:-roles}
@@ -542,14 +553,18 @@ services:
       ROLE_MODELS_TRAIN: ${ROLE_MODELS_TRAIN:-SUPER_ADMIN}
       EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
       EUREKA_URL: ${EUREKA_URL:-http://service-registry:8761/eureka/}
-      # Value pinned on purpose: the root .env also defines
-      # EUREKA_INSTANCE_HOSTNAME for ms-recherche (last definition wins), which
-      # would advertise the wrong hostName to Eureka.
+      # Valeur figée exprès : le hostName annoncé à Eureka doit rester le nom de
+      # ce service (et non une valeur du .env racine), sinon la gateway
+      # lb://ms-ia-complications ne le résout pas.
       EUREKA_INSTANCE_HOSTNAME: ms-ia-complications
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: ${EUREKA_INSTANCE_PREFER_IP_ADDRESS:-false}
-      DATABASE_URL_READONLY: ${DATA_HUB_COMPLICATIONS_READONLY_URL:-}
+      # Rôle complications_ro (lecture seule des vues recherche_vues), créé par
+      # ms-ia-complications/db/01_roles_readonly.sql monté dans data-hub-postgres.
+      DATABASE_URL_READONLY: ${DATA_HUB_COMPLICATIONS_READONLY_URL:-postgresql://complications_ro:change_me_readonly@data-hub-postgres:5432/${DATA_HUB_POSTGRES_DB:-hdh}}
     volumes:
-      - complications-models:/app/modele
+      # Dossier hôte : le modèle livré (modele/model_v1_*) reste visible et les
+      # modèles entraînés (POST /models/train) persistent entre deux recréations.
+      - ./ms-ia-complications/modele:/app/modele
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -635,4 +650,3 @@ volumes:
   recherche-pgdata:
   fraude-postgres-data:
   kafka-broker-data:
-  complications-models:
