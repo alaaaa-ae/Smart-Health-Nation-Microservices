@@ -121,6 +121,33 @@ docker compose -f deploy-compose.g1-frontends.yml up -d --build
   - `http://172.16.1.221:8002/actuator/health` and `http://172.16.1.221:8003/health` answer `UP`;
   - `http://172.16.1.221:5174` shows the login button.
 
+### Activer Kafka et reprendre un déploiement G1 existant
+
+Quand Kafka est joignable, régler `FACTURATION_KAFKA_ENABLED=true` dans le `.env` du LXC, puis lancer les composants métier et le consommateur.
+
+```bash
+docker compose -f deploy-compose.g1-backends.yml --profile kafka up -d --build
+docker compose -f deploy-compose.g1-backends.yml --profile kafka ps -a
+```
+
+Les tâches `fraude-db-init` et `g1-kafka-init` doivent terminer avec le code 0. Les topics G1 sont créés sur le broker du plan de contrôle. Pour une vérification HTTP avant sa mise en service, conserver `FACTURATION_KAFKA_ENABLED=false` et démarrer le Compose des API sans le profil `kafka`.
+
+Sur le LXC qui utilise déjà l’ancien `deploy-compose.yml`, réutiliser le `.env` existant et ses mots de passe. Le nouveau Compose accepte aussi l’ancien nom `FACTURATION_POSTGRES_PASSWORD`. S’assurer que les volumes existent avec `docker volume inspect g1_facturation-postgres-data g1_fraude-postgres-data`, puis déclarer ces volumes comme externes dans le `.env` utilisé par le nouveau Compose. Conserver aussi le réglage `USE_MOCK_EXTERNAL` souhaité. Le nouveau Compose active par défaut les adaptateurs simulés, réservés aux données de démonstration.
+
+```dotenv
+G1_POSTGRES_VOLUMES_EXTERNAL=true
+FACTURATION_POSTGRES_VOLUME=g1_facturation-postgres-data
+FRAUDE_POSTGRES_VOLUME=g1_fraude-postgres-data
+```
+
+Depuis le répertoire de l’ancien déploiement, arrêter ses composants métier avant de lancer les API depuis le nouveau clone.
+
+```bash
+docker compose -f deploy-compose.yml stop ms-facturation-amo ms-ia-fraude ms-ia-fraude-kafka postgres-facturation postgres-fraude
+```
+
+Vérifier les deux URL de santé et les deux instances Eureka indiquées ci-dessus.
+
 Each LXC runs `setup-env.sh` itself: no secret has to be copied between LXCs (the identity secrets and keystore are only used on `.243`, the gateway only needs its own Redis password, the registry has none). Then check, in this order:
 
 1. **service-registry.** Open `http://172.16.1.241:8761/`: the dashboard shows.
