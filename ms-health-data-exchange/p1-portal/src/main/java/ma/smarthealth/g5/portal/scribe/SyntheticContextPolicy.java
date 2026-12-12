@@ -2,6 +2,7 @@ package ma.smarthealth.g5.portal.scribe;
 
 import java.net.URI;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
@@ -12,7 +13,8 @@ import org.springframework.stereotype.Component;
 public class SyntheticContextPolicy {
     private static final Set<String> LOCAL_G4_HOSTS = Set.of("localhost", "127.0.0.1", "host.docker.internal");
     private static final String DEMO_INS = "INS-0000000001";
-    private static final String DEMO_ENCOUNTER = "cons-043";
+    /** Any G4 stay of the fictitious demo patient: the patient, doctor and hospital checks below stay exact. */
+    private static final Pattern DEMO_ENCOUNTER = Pattern.compile("cons-[0-9]{1,9}");
     private static final String DEMO_PATIENT_NAME = "Salma Alaoui";
     private static final String DEMO_DOCTOR = "INPE000000002";
     private static final String DEMO_HOSPITAL = "CHU-RAB-01";
@@ -42,7 +44,7 @@ public class SyntheticContextPolicy {
         } catch (IllegalArgumentException e) {
             return false;
         }
-        return DEMO_INS.equals(c.patientIns()) && DEMO_ENCOUNTER.equals(c.encounterId())
+        return DEMO_INS.equals(c.patientIns()) && c.encounterId() != null && DEMO_ENCOUNTER.matcher(c.encounterId()).matches()
                 && DEMO_PATIENT_NAME.equals(c.patientName()) && DEMO_DOCTOR.equals(c.doctorInpe())
                 && DEMO_HOSPITAL.equals(c.establishment());
     }

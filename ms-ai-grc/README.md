@@ -28,7 +28,7 @@ The service listens on port `8009`; its local PostgreSQL uses host port `5433`. 
 
 ## Authentication and access
 
-The service validates G1 JWTs (signature, issuer, expiry, and audience) and reads `uid` plus the list-valued `roles` claim. Business routes require a Bearer token with `CHERCHEUR` or `AGENT_AGENCE`. Researchers may access only their declarations; attempts to read another researcher's declaration return 404. Agency agents can access the work queue and perform review actions. The registry is available to either role; registry statistics are agent-only. Errors use a consistent JSON body and include the `X-Correlation-ID` response header.
+The service validates G1 JWTs (signature, issuer, expiry, and audience) and reads `uid` plus the list-valued `roles` claim. Business routes require a Bearer token with `CHERCHEUR` or `AGENT_AGENCE`. Researchers may access only their declarations; attempts to read another researcher's declaration return 404. Agency agents can access the work queue and perform review actions. The registry is available to either role; registry statistics are agent-only. The Health Data Hub supervision route is the exception: it requires a service token with `stats.read`. Errors use a consistent JSON body and include the `X-Correlation-ID` response header.
 
 By default, API documentation routes are protected by deny-by-default security (`DOCS_PUBLIC=false`). For local development use `SPRING_PROFILES_ACTIVE=dev` (or explicitly set `DOCS_PUBLIC=true`). Keep the docs private in shared or production environments.
 
@@ -51,9 +51,14 @@ All paths below are relative to `/api/v1/ai-grc`.
 | `POST /ai-systems/{id}/reject`, `POST /ai-systems/{id}/publish` | AGENT_AGENCE | Reasoned rejection or publication after required checks. |
 | `GET /registry` | CHERCHEUR or AGENT_AGENCE | Search registered declarations by `q` and `riskClass`; paginated. |
 | `GET /registry/stats` | AGENT_AGENCE | Registered totals by risk class and public-sector count. |
+| `GET /stats` | Service token with `stats.read` scope | Aggregate governance KPIs for the Health Data Hub; no person or declaration identifiers. |
 | `GET /notifications?unread=true`, `POST /notifications/{id}/read` | Authenticated role / recipient | List notifications and mark own notification read. |
 
 Interactive OpenAPI UI is `/docs`; the specification is `/v3/api-docs` when docs are enabled.
+
+### Health Data Hub supervision
+
+`GET /api/v1/ai-grc/stats` returns the shared supervision envelope with source `gouvernance`. It exposes aggregate declaration totals, declarations by workflow status, declarations currently under Agency review, and counts of incomplete, rejected, abandoned, and registered declarations. The Hub must call it with a G1 service token carrying `stats.read`; user-role tokens are not sufficient. Example response: [`doc/payloads/stats.json`](doc/payloads/stats.json).
 
 ## Environment variables
 

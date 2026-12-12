@@ -130,6 +130,8 @@ public class ExchangeRequestService {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Encounter not found for this patient");
             }
         }
+        // A request whose authorization window has passed is finished: it must not block a new request.
+        expireLapsedAuthorizations();
         if (repository.existsByPatientInsAndEncounterIdAndRequestingDoctorInpeAndTargetHospitalIdAndSourceHospitalIdAndStatusIn(
                 body.patientIns(), body.encounterId(), user.professionalId(), user.activeHospitalId(),
                 body.sourceHospitalId(), ACTIVE_STATUSES)) {
@@ -569,10 +571,21 @@ public class ExchangeRequestService {
                 expireConsent(request, "Lien de consentement expiré");
             }
         }
-        List<ExchangeRequest> expiredAuthorizations =
-                repository.findByStatusInAndAuthorizationExpiresAtBefore(
-                        List.of(ExchangeRequestStatus.AUTHORIZED, ExchangeRequestStatus.COMPLETED), now);
-        for (ExchangeRequest request : expiredAuthorizations) {
+        expireLapsedAuthorizations();
+    }
+
+    /**
+     * Ends authorizations whose temporary access window has passed. The comparison is made on the entity's UTC
+     * Instant, not in SQL, so it does not depend on how the JDBC driver shifts LocalDateTime parameters.
+     */
+    private void expireLapsedAuthorizations() {
+        Instant now = Instant.now();
+        List<ExchangeRequest> granted = repository.findByStatusInAndAuthorizationExpiresAtIsNotNull(
+                List.of(ExchangeRequestStatus.AUTHORIZED, ExchangeRequestStatus.COMPLETED));
+        for (ExchangeRequest request : granted) {
+            if (request.authorizationExpiresAt().isAfter(now)) {
+                continue;
+            }
             request.setStatus(ExchangeRequestStatus.EXPIRED);
             repository.save(request);
             addEvent(request, request.requestMode() == ExchangeRequestMode.EMERGENCY

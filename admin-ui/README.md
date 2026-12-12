@@ -30,7 +30,7 @@ What the server needs in addition:
 
 ## Run
 
-- Docker, from the root: `docker compose -f deploy-compose.yml up -d --build admin-ui`, served on port 5178.
+- Docker, from the root: `docker compose -f deploy-compose.g1-frontends.yml up -d --build admin-ui`, served on port 5178.
 - Dev: `npm ci && npm run dev`, served on http://localhost:5178. The dev profile of ms-identite-ins already registers it.
 
 Use the address exactly as registered. `localhost`, `127.0.0.1` and the LAN IP are different origins, and the login is

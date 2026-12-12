@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.time.Instant;
 
 public interface AiSystemRepository extends JpaRepository<AiSystemEntity, UUID> {
+    long countByStatus(AiSystemStatus status);
     Page<AiSystemEntity> findAllByOwnerUidOrderByDeclaredAtDesc(String ownerUid, Pageable pageable);
     Page<AiSystemEntity> findAllByStatusOrderByDeclaredAtAsc(AiSystemStatus status, Pageable pageable);
     Page<AiSystemEntity> findAllByStatusOrderByRegisteredAtDesc(AiSystemStatus status, Pageable pageable);

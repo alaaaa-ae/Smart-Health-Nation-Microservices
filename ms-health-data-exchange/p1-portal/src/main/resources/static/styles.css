@@ -195,6 +195,7 @@ footer { min-height: 52px; padding: 0 max(6vw, 24px); display: flex; align-items
 .scribe-page-heading h1 { margin: 8px 0 10px; font-size: 29px; letter-spacing: -.035em; }
 .scribe-page-heading p { color: var(--muted); font-size: 12px; margin-bottom: 23px; }
 .medical-scribe-frame { display: block; width: 100%; min-height: 650px; height: calc(100vh - 250px); border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.scribe-frame-error { padding: 18px; border: 1px solid #f1b8b8; border-radius: 10px; background: #fff1f1; color: #a32121; }
 @media (max-width: 1000px) and (min-width: 701px) {
   .professional-sidebar { width: 220px; padding-left: 12px; padding-right: 12px; }
   .professional main, .professional .app-shell > footer { margin-left: 220px; }

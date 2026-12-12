@@ -162,6 +162,30 @@ class ConsentAndEmergencyFlowTests {
     }
 
     @Test
+    void lapsedAuthorizationNoLongerBlocksANewRequestWhichNeedsFreshConsent() throws Exception {
+        String doctorToken = login("doctor-demo");
+        String firstId = JsonPath.read(createNormal(doctorToken).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString(), "$.requestId").toString();
+        mockMvc.perform(post("/api/v1/public/consent/" + extractToken(sentMessage.get().getText()) + "/decision")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"accepted\":true}"))
+                .andExpect(jsonPath("$.status").value("AUTHORIZED"));
+        createNormal(doctorToken).andExpect(status().isConflict());
+
+        jdbc.update("UPDATE exchange_requests SET authorization_expires_at = ? WHERE id = ?",
+                java.sql.Timestamp.valueOf("2000-01-01 00:00:00"), Long.valueOf(firstId));
+        sentMessage.set(null);
+        createNormal(doctorToken)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.emailDeliveryStatus").value("SENT"));
+        assertNotNull(sentMessage.get());
+        assertEquals("EXPIRED", jdbc.queryForObject(
+                "SELECT status FROM exchange_requests WHERE id = ?", String.class, Long.valueOf(firstId)));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM exchange_request_events WHERE request_id = ? "
+                + "AND event_type = 'AUTHORIZATION_EXPIRED'", Integer.class, Long.valueOf(firstId)));
+    }
+
+    @Test
     void emergencyRequiresActiveFictionalEncounterAndExpiresWithAudit() throws Exception {
         String doctorToken = login("doctor-demo");
         mockMvc.perform(post("/api/v1/exchange/requests/emergency")

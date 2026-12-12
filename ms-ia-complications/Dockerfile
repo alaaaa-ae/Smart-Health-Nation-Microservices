@@ -18,7 +18,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY modele ./modele
 
-RUN chown -R app:app /app
+# /app/modele est un point de montage (volume nommé) : le dossier est créé puis
+# attribué à l'utilisateur non-root AVANT le chown global, pour rester inscriptible.
+RUN mkdir -p /app/modele && chown -R app:app /app
 USER app
 
 EXPOSE 8008

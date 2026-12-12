@@ -112,12 +112,15 @@ class ScribeDischargeHandoffIntegrationTest {
         assertThat(persisted).isNotBlank();
         var outboxEvent = finalBundleOutbox.findAll().stream()
                 .filter(item -> item.getDischargeId().equals(id)).findFirst().orElseThrow();
-        assertThat(outboxEvent.getEventId()).isEqualTo("g5-discharge-" + id + "-finalized-v1");
+        assertThat(java.util.UUID.fromString(outboxEvent.getEventId()).version()).isEqualTo(4);
         assertThat(outboxEvent.getTopic()).isEqualTo("g5.discharge.finalized");
         assertThat(outboxEvent.getPayloadJson()).contains("g5.discharge.final-bundle.finalized", "\"resourceType\":\"Bundle\"");
         assertThat(outboxEvent.getPublishedAt()).isNull();
         finalBundles.backfillFinalizedBundleOutbox();
         assertThat(finalBundleOutbox.findAll()).hasSize(1);
+        assertThat(finalBundleOutbox.findAll().get(0).getEventId()).isEqualTo(outboxEvent.getEventId());
+        assertThat(mapper.readTree(outboxEvent.getPayloadJson()).path("eventId").asText())
+                .isEqualTo(outboxEvent.getEventId());
         var prepared = mapper.readTree(persisted);
         var scribeReference = java.util.stream.StreamSupport.stream(prepared.path("entry").spliterator(), false)
                 .map(entry -> entry.path("resource"))

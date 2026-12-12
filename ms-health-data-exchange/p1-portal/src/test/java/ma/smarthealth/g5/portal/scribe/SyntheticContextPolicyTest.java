@@ -17,6 +17,12 @@ class SyntheticContextPolicyTest {
     @Test void exactLocalDemoEncounterIsAllowed() {
         assertThat(policy(source, "fhir", "local").permits(fixture())).isTrue();
     }
+    @Test void otherStaysOfTheDemoPatientAreAllowed() {
+        var c = fixture();
+        assertThat(policy(source, "fhir", "local").permits(new ScribeContextController.Consultation(c.patientIns(),"cons-046",c.patientName(),c.consultationDate(),c.doctorInpe(),c.establishment(),c.motif(),c.allergies(),false,c.medicalService()))).isTrue();
+        assertThat(policy(source, "fhir", "local").permits(new ScribeContextController.Consultation(c.patientIns(),null,c.patientName(),c.consultationDate(),c.doctorInpe(),c.establishment(),c.motif(),c.allergies(),false,c.medicalService()))).isFalse();
+        assertThat(policy(source, "fhir", "local").permits(new ScribeContextController.Consultation(c.patientIns(),"cons-046/../x",c.patientName(),c.consultationDate(),c.doctorInpe(),c.establishment(),c.motif(),c.allergies(),false,c.medicalService()))).isFalse();
+    }
     @Test void otherPatientsEncountersDoctorsAndHospitalsAreDenied() {
         var c = fixture();
         assertThat(policy(source,"fhir","local").permits(new ScribeContextController.Consultation("INS-OTHER",c.encounterId(),c.patientName(),c.consultationDate(),c.doctorInpe(),c.establishment(),c.motif(),c.allergies(),false,c.medicalService()))).isFalse();

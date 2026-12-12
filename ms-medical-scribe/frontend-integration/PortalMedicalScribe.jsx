@@ -3,7 +3,12 @@ import {createRoot} from 'react-dom/client';
 import MedicalScribe from './MedicalScribe.jsx';
 
 const params = new URLSearchParams(window.location.search);
-const consultation = {patientIns: params.get('patientIns'), encounterId: params.get('encounterId')};
+let frameContext = null;
+try { frameContext = JSON.parse(window.frameElement?.name || 'null'); } catch { /* Fall back to the standalone route parameters. */ }
+const consultation = {
+  patientIns: frameContext?.patientIns || params.get('patientIns'),
+  encounterId: frameContext?.encounterId || params.get('encounterId')
+};
 
 async function exchangeRequest(url, options = {}) {
   const headers = new Headers(options.headers);
@@ -40,3 +45,4 @@ function ExchangeScribe() {
 }
 
 createRoot(document.getElementById('root')).render(<ExchangeScribe/>);
+window.parent.postMessage({type: 'g5-scribe-ready'}, window.location.origin);

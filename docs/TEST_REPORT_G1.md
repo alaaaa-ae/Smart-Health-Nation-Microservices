@@ -53,7 +53,7 @@ Plan initialisé le 9 décembre 2026. Exécution séquentielle, avec accord pré
 | Consentement et dispensation | Tester avec les implémentations G4, G5 et INPE prévues pour le cluster. Vérifier qu’un refus bloque l’inférence ML et le paiement automatique tout en orientant vers la revue. Fournir à la facturation un adaptateur de vérification d’ordonnance. Rejouer TC-12 et TC-16. |
 | Comptes et données | Utiliser des comptes et fixtures du cluster de test. Les comptes, OTP du journal, dossiers synthétiques et ports `localhost` de cette campagne sont propres à l’environnement de test Windows. |
 
-Références de déploiement : [Compose G1](../deploy-compose.yml), [Compose du plan de contrôle](../deploy-compose.control.yml), [guide d’environnement](../ENV-GUIDE.md) et [script de création des sujets](../scripts/create-kafka-topics.sh).
+Références de déploiement : [Compose G1 (frontends)](../deploy-compose.g1-frontends.yml), [Compose du plan de contrôle](../deploy-compose.control.yml), [guide d’environnement](../ENV-GUIDE.md) et [script de création des sujets](../scripts/create-kafka-topics.sh).
 
 ## Synthèse par phase
 
@@ -118,7 +118,7 @@ curl: (7) Failed to connect to localhost:8080 after 2 ms: Could not connect to s
 - `service-registry` (Eureka) publie `8761`. `api-gateway` publie `8080` et s’appuie sur `api-gateway-redis` (Redis `6379`, publié en boucle locale par le Compose de la passerelle).
 - `ms-identite-ins` publie `8001` et utilise MySQL. La procédure locale de `ms-facturation-amo` lance Spring Boot via Maven sur `8002`, avec PostgreSQL et Kafka sous Docker. Vérifier son inscription Eureka même en l’absence de conteneur applicatif.
 - Le Compose racine déclare `ms-ia-fraude` sur `127.0.0.1:8003` par défaut, `postgres-fraude` et Kafka. Le plan de déploiement prévoit Kafka sur `9092`. Les configurations Kafka G1 lues utilisent KRaft, sans service ZooKeeper.
-- `deploy-compose.yml` publie `space-selector-ui` sur `5174` et `g1-portal-ui` sur `5173`. Vérifier le nom du conteneur qui publie `5173`, car le frontend pharmacie utilise aussi ce port par défaut dans le Compose racine.
+- `deploy-compose.g1-frontends.yml` publie `space-selector-ui` sur `5174` et `g1-portal-ui` sur `5173`. Vérifier le nom du conteneur qui publie `5173`, car le frontend pharmacie utilise aussi ce port par défaut dans le Compose racine.
 - Le plan de déploiement distribué place Eureka sur `172.16.1.241:8761` et la passerelle sur `172.16.1.242:8080`. Les commandes proposées ciblent `localhost`, conformément au plan de test. L’inventaire Docker couvre le moteur du contexte courant.
 
 ### Relance après démarrage — périmètre backend

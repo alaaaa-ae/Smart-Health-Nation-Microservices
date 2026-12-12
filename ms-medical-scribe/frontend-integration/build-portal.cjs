@@ -10,5 +10,4 @@ require(path.join(dependencies, 'esbuild')).buildSync({
   bundle: true, minify: true, nodePaths: [dependencies], outdir: output, loader: {'.png': 'dataurl'},
   define: {'process.env.NODE_ENV': '"production"'}
 });
-fs.writeFileSync(path.join(output, 'frame.html'), '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Medical Scribe</title><link rel="stylesheet" href="/medical-scribe/PortalMedicalScribe.css"></head><body style="margin:0"><div id="root"></div><script src="/medical-scribe/PortalMedicalScribe.js"></script></body></html>');
 console.log('Medical Scribe compile dans les ressources Maven Health Data Exchange.');

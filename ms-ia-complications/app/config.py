@@ -26,9 +26,9 @@ _JWT_AUDIENCE_DEFAUT = "platform-api"
 _ROLES_CLAIM_DEFAUT = "roles"
 
 # --- Rôles attendus par endpoint -------------------------------------------
-_ROLE_PREDICT_DEFAUT = "medecin"       # POST /predict
-_ROLE_MODELS_READ_DEFAUT = "medecin"   # GET  /models
-_ROLE_MODELS_TRAIN_DEFAUT = "admin"    # POST /models/train
+_ROLE_PREDICT_DEFAUT = "medecin"          # POST /predict
+_ROLE_MODELS_READ_DEFAUT = "medecin"      # GET  /models
+_ROLE_MODELS_TRAIN_DEFAUT = "SUPER_ADMIN"  # POST /models/train
 
 # --- Eureka -----------------------------------------------------------------
 _EUREKA_URL_DEFAUT = "http://localhost:8761/eureka/"
@@ -36,6 +36,7 @@ _EUREKA_HEARTBEAT_DEFAUT = 30.0
 
 # --- Divers -----------------------------------------------------------------
 _PORT_DEFAUT = 8008
+_DOCS_ENABLED_DEFAUT = True
 
 
 def get_identity_issuer() -> str:
@@ -76,6 +77,14 @@ def get_role_models_train() -> str:
 def get_service_port() -> int:
     """Port HTTP du service (annoncé à Eureka)."""
     return int(os.environ.get("SERVICE_PORT") or _PORT_DEFAUT)
+
+
+def get_docs_enabled() -> bool:
+    """Active ``/docs``, ``/redoc`` et ``/openapi.json`` (désactivables en production)."""
+    valeur = os.environ.get("DOCS_ENABLED")
+    if valeur is None:
+        return _DOCS_ENABLED_DEFAUT
+    return valeur.strip().lower() in {"1", "true", "yes", "on"}
 
 
 def get_eureka_enabled() -> bool:

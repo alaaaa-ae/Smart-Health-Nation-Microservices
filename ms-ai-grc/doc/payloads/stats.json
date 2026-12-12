@@ -1,0 +1,56 @@
+{
+  "source": "gouvernance",
+  "genere_le": "2026-12-11T10:00:00Z",
+  "elements": [
+    {
+      "code": "declarations_total",
+      "libelle": "Déclarations au total",
+      "affichage": "kpi",
+      "donnees": { "valeur": 18, "unite": "nombre" }
+    },
+    {
+      "code": "ias_enregistrees_total",
+      "libelle": "IA publiées au registre",
+      "affichage": "kpi",
+      "donnees": { "valeur": 7, "unite": "nombre" }
+    },
+    {
+      "code": "declarations_a_traiter",
+      "libelle": "Déclarations en cours d’examen par l’Agence",
+      "affichage": "kpi",
+      "donnees": { "valeur": 5, "unite": "nombre" }
+    },
+    {
+      "code": "declarations_incompletes_total",
+      "libelle": "Déclarations incomplètes",
+      "affichage": "kpi",
+      "donnees": { "valeur": 3, "unite": "nombre" }
+    },
+    {
+      "code": "declarations_rejetees_total",
+      "libelle": "Déclarations rejetées",
+      "affichage": "kpi",
+      "donnees": { "valeur": 2, "unite": "nombre" }
+    },
+    {
+      "code": "declarations_abandonnees_total",
+      "libelle": "Déclarations abandonnées",
+      "affichage": "kpi",
+      "donnees": { "valeur": 1, "unite": "nombre" }
+    },
+    {
+      "code": "declarations_par_statut",
+      "libelle": "Déclarations par statut",
+      "affichage": "tableau",
+      "donnees": {
+        "colonnes": ["statut", "nombre"],
+        "lignes": [
+          ["SUBMITTED", 0], ["INCOMPLETE", 3], ["ABANDONED", 1],
+          ["PRE_CLASSIFIED", 2], ["ASSIGNED", 1], ["CLASSIFIED", 0],
+          ["IMPACT_ANALYSIS", 1], ["REQUIREMENTS_REVIEW", 1],
+          ["REJECTED", 2], ["REGISTERED", 7]
+        ]
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # space-selector-ui: built once, then served as static files by nginx (no Node at run time).
 # The VITE_* values are baked into the JavaScript at build time: pass them as build args
-# (deploy-compose.yml does, with the shared deployment plan's addresses).
+# (deploy-compose.g1-frontends.yml does, with the shared deployment plan's addresses).
 
 FROM node:22-alpine AS build
 WORKDIR /app

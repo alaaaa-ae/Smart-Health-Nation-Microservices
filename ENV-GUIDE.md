@@ -98,7 +98,14 @@ On the control plane, each LXC clones the repository and runs **its** service fr
 | `172.16.1.242` | `scripts/setup-env.sh` | `scripts/control-plane.sh gateway` | `… gateway logs -f api-gateway` |
 | `172.16.1.244` | | `scripts/control-plane.sh kafka`, then `scripts/create-kafka-topics.sh` | `… kafka logs -f` |
 
-G1's own LXC (`172.16.1.221`) runs `docker compose -f deploy-compose.yml up -d --build` (repository root): the space selector on `:5174` and g1-portal-ui on `:5173`, both static files served by nginx, the portal forwarding `/api/` to the gateway. Their addresses are baked in when the images are built: after changing one (`G1_HOST`, `GATEWAY_URL`), build again.
+G1's own LXC (`172.16.1.221`) runs two Compose files from the repository root:
+
+| File | Runs | Ports |
+|---|---|---|
+| `deploy-compose.g1-frontends.yml` | space-selector-ui, g1-portal-ui, admin-ui (static files served by nginx; the portal forwards `/api/` to the gateway) | 5174, 5173, 5178 |
+| `deploy-compose.g1-backends.yml` | ms-facturation-amo and ms-ia-fraude, each with its PostgreSQL (not published); optional fraud Kafka worker (`--profile kafka`) | 8002, 8003 |
+
+Each one: `docker compose -f <file> up -d --build`. The backends default to the plan's control-plane addresses (registry, identity, gateway issuer, Kafka) and advertise `172.16.1.221` to Eureka; set their database passwords (`FACTURATION_DB_PASSWORD`, `FRAUDE_POSTGRES_PASSWORD`) before the first start. The frontends' addresses are baked in when their images are built: after changing one (`G1_HOST`, `GATEWAY_URL`), build again.
 
 Each LXC runs `setup-env.sh` itself: no secret has to be copied between LXCs (the identity secrets and keystore are only used on `.243`, the gateway only needs its own Redis password, the registry has none). Then check, in this order:
 

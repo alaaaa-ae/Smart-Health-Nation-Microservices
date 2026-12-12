@@ -79,6 +79,17 @@ ROUTES_PROTEGEES = [
     ("POST", f"{ROUTE_PREFIX}/models/train"),
 ]
 
+# Payload minimal valide pour POST /predict (colonnes du modèle model_v1).
+FEATURES_VALIDES = {
+    "age": 65,
+    "sexe_homme": 1,
+    "hba1c_derniere": 8.9,
+    "dfg_derniere": 48.0,
+    "microalbuminurie_derniere": 60.0,
+    "diabete_anciennete_ans": 12.0,
+    "atcd_hypertension": 1,
+}
+
 
 # --- Endpoints d'exploitation : publics, sans JWT --------------------------
 
@@ -129,12 +140,12 @@ def test_aucun_role_retourne_403():
     assert reponse.status_code == 403
 
 
-def test_train_refuse_medecin_mais_accepte_admin():
-    medecin = {"Authorization": f"Bearer {_jeton(['medecin'])}"}
-    admin = {"Authorization": f"Bearer {_jeton(['admin'])}"}
+def test_train_refuse_medecin_mais_accepte_super_admin():
+    medecin = {"Authorization": f"Bearer {_jeton(['MEDECIN'])}"}
+    super_admin = {"Authorization": f"Bearer {_jeton(['SUPER_ADMIN'])}"}
     assert client.post(f"{ROUTE_PREFIX}/models/train", headers=medecin).status_code == 403
-    # Bon rôle : la coquille répond 501 (passe l'authentification et le rôle).
-    assert client.post(f"{ROUTE_PREFIX}/models/train", headers=admin).status_code == 501
+    # Bon rôle : la requête franchit la sécurité (422 faute de corps, mais ni 401 ni 403).
+    assert client.post(f"{ROUTE_PREFIX}/models/train", headers=super_admin).status_code not in (401, 403)
 
 
 # --- 200 : jeton valide et bon rôle ----------------------------------------
@@ -148,9 +159,22 @@ def test_bon_role_retourne_200():
     assert "modeles" in reponse.json()
 
 
-def test_predict_bon_role_passe_lauthentification():
-    # /predict est une coquille : 501 attendu (ni 401 ni 403) avec le rôle medecin.
+def test_predict_bon_role_retourne_200():
+    # Rôle medecin + variables cliniques valides : la prédiction s'exécute (200).
     reponse = client.post(
-        f"{ROUTE_PREFIX}/predict", headers={"Authorization": f"Bearer {_jeton(['medecin'])}"}
+        f"{ROUTE_PREFIX}/predict",
+        headers={"Authorization": f"Bearer {_jeton(['medecin'])}"},
+        json={"patient_id": "PAT-TEST", "features": FEATURES_VALIDES},
     )
-    assert reponse.status_code == 501
+    assert reponse.status_code == 200
+    assert 0.0 <= reponse.json()["probabilite_complication"] <= 1.0
+
+
+def test_predict_role_en_majuscules_retourne_200():
+    # Rôle émis en majuscules (ex. MEDECIN) : la comparaison est insensible à la casse.
+    reponse = client.post(
+        f"{ROUTE_PREFIX}/predict",
+        headers={"Authorization": f"Bearer {_jeton(['MEDECIN'])}"},
+        json={"patient_id": "PAT-TEST", "features": FEATURES_VALIDES},
+    )
+    assert reponse.status_code == 200

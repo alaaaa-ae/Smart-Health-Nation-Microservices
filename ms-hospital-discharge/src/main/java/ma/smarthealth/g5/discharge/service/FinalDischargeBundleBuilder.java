@@ -22,7 +22,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-/** Combines the untouched G4 $everything resources with signed G5 discharge documents. */
+/** Builds a departure snapshot; only the selected Encounter copy is marked finished. */
 @Component
 public class FinalDischargeBundleBuilder {
     private final ObjectMapper mapper;
@@ -32,6 +32,9 @@ public class FinalDischargeBundleBuilder {
     public String build(long dischargeId, String patientIns, String encounterId, String hospitalId,
             Instant departedAt, JsonNode source, G4PatientDto patient, List<ClinicalDocument> documents,
             String doctorInpe) {
+        // The resulting JSON is persisted once by the service under the workflow lock.
+        // Replays use that JSON, including these IDs, rather than rebuilding resources.
+        String namespace = UUID.randomUUID().toString();
         if (source == null || !"Bundle".equals(text(source, "resourceType"))
                 || !List.of("searchset", "collection").contains(text(source, "type"))
                 || hasNextPage(source)) {
@@ -84,16 +87,16 @@ public class FinalDischargeBundleBuilder {
         ObjectNode bundle = JsonNodeFactory.instance.objectNode();
         bundle.put("resourceType", "Bundle");
         bundle.put("type", "collection");
-        bundle.put("id", "g5-discharge-" + dischargeId);
+        bundle.put("id", namespace);
         bundle.put("timestamp", Instant.now().toString());
-        bundle.putObject("identifier").put("system", "urn:g5:discharge-bundle").put("value", Long.toString(dischargeId));
+        bundle.putObject("identifier").put("system", "urn:g5:discharge-bundle").put("value", namespace);
         if (source.path("meta").isObject()) bundle.set("meta", source.path("meta").deepCopy());
         ArrayNode outputEntries = bundle.putArray("entry");
         List<String> sectionReferences = new ArrayList<>();
 
-        String compositionId = resourceId(dischargeId, "composition");
-        ObjectNode composition = composition(dischargeId, patientKey, encounterKey, hospitalId,
-                doctorInpe, departedAt, dischargeId);
+        String compositionId = resourceId(namespace, "composition");
+        ObjectNode composition = composition(namespace, patientKey, encounterKey, hospitalId,
+                doctorInpe, departedAt);
         addEntry(outputEntries, "urn:uuid:" + compositionId, composition);
 
         for (ObjectNode sourceEntry : originalEntries) {
@@ -102,9 +105,12 @@ public class FinalDischargeBundleBuilder {
             JsonNode resourceNode = entry.path("resource");
             String resourceType = text(resourceNode, "resourceType");
             String id = text(resourceNode, "id");
+            if ("Encounter".equals(resourceType) && encounterId.equals(id)) {
+                finishEncounterCopy((ObjectNode) resourceNode, departedAt);
+            }
             String fullUrl = text(entry, "fullUrl");
             if (fullUrl == null || fullUrl.isBlank() || !fullUrl.contains(":")) {
-                fullUrl = "urn:uuid:" + resourceId(dischargeId, "g4:" + resourceType + ":" + id);
+                fullUrl = "urn:uuid:" + resourceId(namespace, "g4:" + resourceType + ":" + id);
             }
             entry.put("fullUrl", fullUrl);
             outputEntries.add(entry);
@@ -113,8 +119,8 @@ public class FinalDischargeBundleBuilder {
 
         List<String> dischargeReferences = new ArrayList<>();
         for (ClinicalDocument document : documents) {
-            String id = resourceId(dischargeId, document.kind());
-            ObjectNode reference = documentReference(dischargeId, id, patientKey, encounterKey,
+            String id = resourceId(namespace, document.kind());
+            ObjectNode reference = documentReference(namespace, id, patientKey, encounterKey,
                     hospitalId, document);
             addEntry(outputEntries, "urn:uuid:" + id, reference);
             String ref = "DocumentReference/" + id;
@@ -139,14 +145,14 @@ public class FinalDischargeBundleBuilder {
         }
     }
 
-    private ObjectNode composition(long dischargeId, String patient, String encounter, String hospital,
-            String doctor, Instant departedAt, long id) {
+    private ObjectNode composition(String namespace, String patient, String encounter, String hospital,
+            String doctor, Instant departedAt) {
         ObjectNode composition = JsonNodeFactory.instance.objectNode();
         composition.put("resourceType", "Composition");
-        composition.put("id", resourceId(id, "composition"));
+        composition.put("id", resourceId(namespace, "composition"));
         composition.put("status", "final");
         composition.putObject("identifier").put("system", "urn:g5:discharge-composition")
-                .put("value", Long.toString(dischargeId));
+                .put("value", namespace);
         composition.putObject("type").putArray("coding").addObject()
                 .put("system", "http://loinc.org").put("code", "48423-8").put("display", "Discharge summary");
         composition.put("date", departedAt.toString());
@@ -162,15 +168,15 @@ public class FinalDischargeBundleBuilder {
         return composition;
     }
 
-    private ObjectNode documentReference(long dischargeId, String id, String patient, String encounter,
+    private ObjectNode documentReference(String namespace, String id, String patient, String encounter,
             String hospital, ClinicalDocument document) {
         ObjectNode reference = JsonNodeFactory.instance.objectNode();
         reference.put("resourceType", "DocumentReference");
         reference.put("id", id);
         reference.put("status", "current");
         reference.put("docStatus", "final");
-        reference.putObject("identifier").put("system", "urn:g5:discharge-document")
-                .put("value", dischargeId + ":" + document.kind());
+        reference.putArray("identifier").addObject().put("system", "urn:g5:discharge-document")
+                .put("value", namespace + ":" + document.kind());
         reference.putObject("type").put("text", document.title());
         reference.put("date", document.authoredAt().toString());
         reference.putObject("subject").put("reference", patient);
@@ -217,8 +223,31 @@ public class FinalDischargeBundleBuilder {
         return false;
     }
 
-    private String resourceId(long dischargeId, String kind) {
-        return UUID.nameUUIDFromBytes(("g5-discharge:" + dischargeId + ":" + kind).getBytes(StandardCharsets.UTF_8)).toString();
+    private String resourceId(String namespace, String kind) {
+        return UUID.nameUUIDFromBytes(("g5-discharge:" + namespace + ":" + kind).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private void finishEncounterCopy(ObjectNode encounter, Instant departedAt) {
+        if (departedAt == null || "cancelled".equals(text(encounter, "status"))) {
+            throw g4Incomplete("A confirmed departure and a non-cancelled Encounter are required.");
+        }
+        JsonNode period = encounter.get("period");
+        if (period != null && !period.isObject() && !period.isNull()) {
+            throw g4Incomplete("Invalid Encounter.period.");
+        }
+        String start = text(encounter.path("period"), "start");
+        if (start != null) {
+            try {
+                if (departedAt.isBefore(Instant.parse(start))) {
+                    throw g4Incomplete("Departure precedes Encounter.period.start.");
+                }
+            } catch (java.time.format.DateTimeParseException exception) {
+                throw g4Incomplete("Encounter.period.start must contain a complete timestamp with timezone.");
+            }
+        }
+        ObjectNode endPeriod = period instanceof ObjectNode object ? object : encounter.putObject("period");
+        endPeriod.put("end", departedAt.toString());
+        encounter.put("status", "finished");
     }
 
     private boolean validFullUrl(String fullUrl, String resourceType, String id) {

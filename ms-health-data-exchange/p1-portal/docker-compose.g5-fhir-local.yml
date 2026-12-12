@@ -23,5 +23,5 @@ services:
       G4_BASE_URL: http://host.docker.internal:8012/fhir/v1/mdp
       # G4's fictional seed contains docs for CHU-RAB-01. The authenticated doctor must
       # select a different active establishment in G1 for this inter-hospital request.
-      APP_EXCHANGE_HOSPITAL_IDS: ${G5_FHIR_SOURCE_HOSPITAL_IDS:-CHU-RAB-01}
+      APP_EXCHANGE_HOSPITAL_IDS: ${G5_FHIR_SOURCE_HOSPITAL_IDS:-CHU-RAB-01,HOP-RAB-02}
       APP_EXCHANGE_DOCUMENT_CATEGORIES: ${G5_FHIR_DOCUMENT_CATEGORIES:-lab_report,imaging,ordonnance_pdf,compte_rendu_pdf,other}

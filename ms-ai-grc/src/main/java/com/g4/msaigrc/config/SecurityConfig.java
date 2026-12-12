@@ -67,6 +67,8 @@ public class SecurityConfig {
                                         || isTrustedIntegrationClient(authentication.get(), integrationClients)))
                         .requestMatchers("/api/v1/ai-grc/registry/stats")
                         .hasRole("AGENT_AGENCE")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ai-grc/stats")
+                        .hasAuthority("SCOPE_stats.read")
                         .requestMatchers(HttpMethod.POST, "/api/v1/ai-grc/ai-systems/*/claim",
                                 "/api/v1/ai-grc/ai-systems/*/risk-classification/validate",
                                 "/api/v1/ai-grc/ai-systems/*/impact-analyses")

@@ -1,0 +1,165 @@
+# G1 backends (shared deployment plan): G1's LXC 172.16.1.221 on node pve-g1.
+#   ms-facturation-amo :8002   ms-ia-fraude :8003   (+ their PostgreSQL sidecars, not published)
+# They use the control plane: registry 172.16.1.241, identity 172.16.1.243 (public keys), gateway
+# 172.16.1.242 (token issuer), Kafka 172.16.1.244. The gateway reaches ms-ia-fraude at
+# FRAUDE_SERVICE_URI=http://172.16.1.221:8003 (api-gateway/.env) and ms-facturation-amo through Eureka.
+#
+#   docker compose -f deploy-compose.g1-backends.yml up -d --build
+#   docker compose -f deploy-compose.g1-backends.yml --profile kafka up -d --build   # + fraud Kafka worker
+#
+# Settings: the shell or a .env next to this file (read by compose for the ${...} below);
+# ms-facturation-amo/.env is also passed to that container if present. Set FACTURATION_DB_PASSWORD and
+# FRAUDE_POSTGRES_PASSWORD before the first start: each database keeps the password it was created with.
+# Same LXC: deploy-compose.g1-frontends.yml (frontends). Control plane: deploy-compose.control.yml.
+
+name: g1-backends
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-fraude-runtime: &fraude-runtime
+  build:
+    context: .
+    dockerfile: ms-ia-fraude/Dockerfile
+  image: smart-health/ms-ia-fraude:${IMAGE_TAG:-latest}
+  restart: unless-stopped
+  environment: &fraude-environment
+    FRAUDE_DATABASE_URL: "host=postgres-fraude port=5432 dbname=db_ia_fraude user=fraude"
+    PGPASSWORD: ${FRAUDE_POSTGRES_PASSWORD:-fraude-dev}
+    # Tokens: issuer = the platform's public URL (gateway), keys fetched from identity.
+    IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://172.16.1.242:8080}
+    IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://172.16.1.243:8001/oauth2/jwks}
+    JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+    KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-172.16.1.244:9092}
+    USE_MOCK_EXTERNAL: ${USE_MOCK_EXTERNAL:-true}
+    FRAUDE_AMO_BASE_URL: ${FRAUDE_AMO_BASE_URL:-http://ms-facturation-amo:8002}   # same file, same network
+    FRAUDE_G4_BASE_URL: ${FRAUDE_G4_BASE_URL:-}
+    FRAUDE_G5_BASE_URL: ${FRAUDE_G5_BASE_URL:-}
+    FRAUDE_G4_TOKEN: ${FRAUDE_G4_TOKEN:-}
+    FRAUDE_G5_TOKEN: ${FRAUDE_G5_TOKEN:-}
+    FRAUDE_G4_NGAP_VERIFIE: ${FRAUDE_G4_NGAP_VERIFIE:-false}
+    FRAUDE_INPE_BASE_URL: ${FRAUDE_INPE_BASE_URL:-}
+    FRAUDE_INPE_TOKEN: ${FRAUDE_INPE_TOKEN:-}
+    FRAUDE_INPE_PATH: ${FRAUDE_INPE_PATH:-}
+  logging: *logging
+
+services:
+
+  # ---------------------------------------------------------------- ms-facturation-amo (8002)
+  postgres-facturation:
+    image: postgres:16
+    container_name: ms-facturation-amo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: facturation_amo
+      POSTGRES_USER: facturation
+      POSTGRES_PASSWORD: ${FACTURATION_DB_PASSWORD:-facturation}
+    volumes:
+      - facturation-amo-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U facturation -d facturation_amo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  ms-facturation-amo:
+    build: ./ms-facturation-amo
+    image: smart-health/ms-facturation-amo:${IMAGE_TAG:-latest}
+    container_name: ms-facturation-amo
+    restart: unless-stopped
+    depends_on:
+      postgres-facturation:
+        condition: service_healthy
+    env_file:
+      - path: ./ms-facturation-amo/.env
+        required: false
+    environment:
+      DB_URL: jdbc:postgresql://postgres-facturation:5432/facturation_amo
+      DB_USERNAME: facturation
+      DB_PASSWORD: ${FACTURATION_DB_PASSWORD:-facturation}
+      # Tokens: issuer = the platform's public URL (gateway), keys fetched from identity.
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://172.16.1.242:8080}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://172.16.1.243:8001/oauth2/jwks}
+      IDENTITY_SERVICE_URL: ${IDENTITY_SERVICE_URL:-http://172.16.1.243:8001}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+      # Eureka: advertise the LXC address and the published port (8002 inside = outside).
+      EUREKA_URL: ${EUREKA_URL:-http://172.16.1.241:8761/eureka/}
+      EUREKA_INSTANCE_IPADDRESS: ${G1_HOST:-172.16.1.221}
+      EUREKA_INSTANCE_IP_ADDRESS: ${G1_HOST:-172.16.1.221}
+      # Kafka (control-plane broker); the consumers stay off unless enabled.
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-172.16.1.244:9092}
+      FACTURATION_KAFKA_ENABLED: ${FACTURATION_KAFKA_ENABLED:-false}
+    ports:
+      - "8002:8002"
+    logging: *logging
+
+  # ---------------------------------------------------------------- ms-ia-fraude (8003)
+  postgres-fraude:
+    image: postgres:16
+    container_name: ms-ia-fraude-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: db_ia_fraude
+      POSTGRES_USER: fraude
+      POSTGRES_PASSWORD: ${FRAUDE_POSTGRES_PASSWORD:-fraude-dev}
+    volumes:
+      - fraude-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "fraude", "-d", "db_ia_fraude"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  fraude-db-init:
+    image: postgres:16
+    depends_on:
+      postgres-fraude:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${FRAUDE_POSTGRES_PASSWORD:-fraude-dev}
+    volumes:
+      - ./ms-ia-fraude/schema_historique.sql:/schema_historique.sql:ro
+    command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-h", "postgres-fraude",
+              "-U", "fraude", "-d", "db_ia_fraude", "-f", "/schema_historique.sql"]
+    logging: *logging
+
+  ms-ia-fraude:
+    <<: *fraude-runtime
+    container_name: ms-ia-fraude
+    depends_on:
+      fraude-db-init:
+        condition: service_completed_successfully
+    environment:
+      <<: *fraude-environment
+      # Eureka: advertise the LXC address and the published port (8003 inside = outside).
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_URL: ${EUREKA_URL:-http://172.16.1.241:8761/eureka/}
+      EUREKA_INSTANCE_HOSTNAME: ${G1_HOST:-172.16.1.221}
+      EUREKA_INSTANCE_IP_ADDRESS: ${G1_HOST:-172.16.1.221}
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8003/health', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Optional (--profile kafka): consumes fse.validee from the control-plane broker. Its topics
+  # (fse.validee, fraude.alerte, paiement.ordonne) must exist there: the broker does not create topics.
+  ms-ia-fraude-kafka:
+    <<: *fraude-runtime
+    container_name: ms-ia-fraude-kafka
+    profiles: ["kafka"]
+    depends_on:
+      fraude-db-init:
+        condition: service_completed_successfully
+    command: ["python", "ms-ia-fraude/kafka_worker.py"]
+
+volumes:
+  facturation-amo-postgres-data:
+  fraude-postgres-data:

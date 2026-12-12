@@ -83,7 +83,12 @@ class FinalBundleOutboxRelayTest {
         assertThat(row.getPublishedAt()).isNotNull();
         assertThat(row.getAttempts()).isEqualTo(1);
         assertThat(workflow.getStatus()).isEqualTo(DischargeStatus.PUBLISHED);
-        verify(kafka, org.mockito.Mockito.times(2)).send(any(ProducerRecord.class));
+        var records = org.mockito.ArgumentCaptor.forClass(ProducerRecord.class);
+        verify(kafka, org.mockito.Mockito.times(2)).send(records.capture());
+        assertThat(records.getAllValues()).allSatisfy(record -> {
+            assertThat(record.key()).isEqualTo(row.getEventId());
+            assertThat(record.value()).isEqualTo(row.getPayloadJson());
+        });
     }
 
     private DischargeWorkflow workflow() {

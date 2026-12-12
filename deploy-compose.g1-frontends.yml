@@ -1,15 +1,13 @@
-# G1 group deployment (shared deployment plan): G1's LXC 172.16.1.221 on node pve-g1.
-# The control plane (registry, gateway, identity, Kafka) is deploy-compose.control.yml, not this file.
+# G1 frontends (shared deployment plan): G1's LXC 172.16.1.221 on node pve-g1.
+#   space-selector-ui :5174   g1-portal-ui :5173   admin-ui :5178
+# Same LXC: deploy-compose.g1-backends.yml (ms-facturation-amo, ms-ia-fraude). The control plane
+# (registry, gateway, identity, Kafka) is deploy-compose.control.yml.
 #
-#   docker compose -f deploy-compose.yml up -d --build
+#   docker compose -f deploy-compose.g1-frontends.yml up -d --build
 #
 # Addresses default to the shared deployment plan; override any of them in the shell or in a .env
 # file next to this one (G1_HOST, GATEWAY_URL). The frontends' VITE_* values are baked in at build
 # time: after changing one, rebuild (up -d --build).
-#
-# TODO (owners): add ms-facturation-amo (8002) and ms-ia-fraude (8003) with their own sidecars, following
-# the plan's rules (port published = port advertised to Eureka, EUREKA_INSTANCE_IP_ADDRESS=172.16.1.221,
-# sidecars not published).
 
 name: g1
 

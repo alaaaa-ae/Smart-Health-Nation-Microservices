@@ -16,6 +16,10 @@ $env:DATABASE_PASSWORD = $mysqlPasswordLine.Substring("G5_MYSQL_ROOT_PASSWORD=".
 
 Push-Location $portalDir
 try {
+    & (Join-Path $repoRoot "ms-medical-scribe\frontend-integration\build-portal.ps1")
+    if ($LASTEXITCODE -ne 0) { throw "Could not build the Medical Scribe portal resources (exit code $LASTEXITCODE)." }
+    Set-Location $portalDir
+
     # PowerShell can promote Docker's stderr warnings (for example Compose's harmless
     # orphan-container warning) to terminating errors when ErrorActionPreference is Stop.
     # Merge stderr into captured output, then decide from Docker's actual exit code.
@@ -56,7 +60,10 @@ try {
     # G5 runs on the Windows host while G4 is published by Docker; use IPv4 explicitly
     # to avoid localhost resolving to ::1 on Windows installations with mixed bindings.
     $env:G4_BASE_URL = "http://127.0.0.1:8012/fhir/v1/mdp"
-    $env:APP_EXCHANGE_HOSPITAL_IDS = "CHU-RAB-01"
+    # Both demo hospitals are listed; the portal hides the doctor's active hospital, so Amine
+    # (active at CHU-RAB-01) is offered HOP-RAB-02 as source without changing establishment.
+    if (-not $env:G5_FHIR_SOURCE_HOSPITAL_IDS) { $env:G5_FHIR_SOURCE_HOSPITAL_IDS = "CHU-RAB-01,HOP-RAB-02" }
+    $env:APP_EXCHANGE_HOSPITAL_IDS = $env:G5_FHIR_SOURCE_HOSPITAL_IDS
     $env:APP_EXCHANGE_DOCUMENT_CATEGORIES = "lab_report,imaging,ordonnance_pdf,compte_rendu_pdf,other"
     $env:APP_EXCHANGE_PUBLIC_BASE_URL = "http://localhost:8013"
     $env:APP_EXCHANGE_MAIL_FROM = "no-reply@smart-health.test"

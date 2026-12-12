@@ -50,6 +50,8 @@ public interface ExchangeRequestRepository extends JpaRepository<ExchangeRequest
     List<ExchangeRequest> findByStatusInAndCreatedAtBefore(
             List<ExchangeRequestStatus> statuses, LocalDateTime createdAt);
 
+    List<ExchangeRequest> findByStatusInAndAuthorizationExpiresAtIsNotNull(List<ExchangeRequestStatus> statuses);
+
     List<ExchangeRequest> findByStatusInAndAuthorizationExpiresAtBefore(
             List<ExchangeRequestStatus> statuses, LocalDateTime expiresAt);
 

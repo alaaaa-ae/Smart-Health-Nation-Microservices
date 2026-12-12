@@ -34,7 +34,14 @@ def require_role(
 
         roles_claim = get_roles_claim()
         roles = claims.get(roles_claim)
-        if not isinstance(roles, list) or not any(role in roles for role in roles_attendus):
+        # Comparaison insensible à la casse : MEDECIN et medecin sont équivalents.
+        roles_presentes = (
+            {str(role).strip().lower() for role in roles if role is not None}
+            if isinstance(roles, list)
+            else set()
+        )
+        roles_attendus_normalises = {role.lower() for role in roles_attendus}
+        if not (roles_presentes & roles_attendus_normalises):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Rôle insuffisant",

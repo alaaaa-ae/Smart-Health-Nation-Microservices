@@ -89,7 +89,7 @@ public class DischargeFinalBundleService {
         else {
             var draft = store().find(dischargeId).orElseThrow(() -> incomplete("Compte rendu validé introuvable dans le stockage G5."));
             if (reportStep.getStatus() != DischargeStepStatus.COMPLETED) throw incomplete("Le compte rendu doit Ãªtre validÃ©.");
-            documents.add(clinical("REPORT", "Compte rendu mÃ©dical validÃ©", draft.content(), workflow.getDoctorInpe(),
+            documents.add(clinical("REPORT", "Compte rendu m\u00e9dical valid\u00e9", draft.content(), workflow.getDoctorInpe(),
                     reportStep.getCompletedBy(), reportStep.getCompletedAt()));
         }
         var prescription = store().findPrescription(dischargeId)
@@ -203,7 +203,9 @@ public class DischargeFinalBundleService {
     private void enqueueFinalBundle(DischargeWorkflow workflow) {
         if (outbox.existsByDischargeId(workflow.getId())) return;
         try {
-            String eventId = "g5-discharge-" + workflow.getId() + "-finalized-v1";
+            // Allocate once inside the locked workflow transaction. Retries and historical
+            // replays use the persisted outbox identity, never the database sequence.
+            String eventId = java.util.UUID.randomUUID().toString();
             JsonNode bundle = mapper.readTree(workflow.getFinalBundleJson());
             var payload = mapper.createObjectNode()
                     .put("eventId", eventId)
@@ -360,7 +362,7 @@ public class DischargeFinalBundleService {
         String validator = step.getCompletedBy() == null ? report.updatedBy() : step.getCompletedBy();
         Instant date = step.getCompletedAt() == null ? report.updatedAt() : step.getCompletedAt();
         requireDocument(mapper.valueToTree(report.content()), validator, date, "compte rendu");
-        return clinical("REPORT", "Compte rendu mÃ©dical validÃ©", report.content(), workflow.getDoctorInpe(), validator, date);
+        return clinical("REPORT", "Compte rendu m\u00e9dical valid\u00e9", report.content(), workflow.getDoctorInpe(), validator, date);
     }
     private ReportDraftStore store() {
         ReportDraftStore value = stores.getIfAvailable();
