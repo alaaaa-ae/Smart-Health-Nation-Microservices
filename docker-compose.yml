@@ -524,21 +524,47 @@ services:
     networks:
       - smart-health-net
 
-  # À décommenter quand ms-ia-complications aura son Dockerfile.
-  # ms-ia-complications:
-  #   build: ./ms-ia-complications
-  #   container_name: ms-ia-complications
-  #   ports:
-  #     - "8008:8008"
-  #   env_file:
-  #     - .env
-  #   environment:
-  #     DATABASE_URL: ${DATA_HUB_DATABASE_URL}
-  #   depends_on:
-  #     data-hub-postgres:
-  #       condition: service_healthy
-  #   networks:
-  #     - smart-health-net
+  ms-ia-complications:
+    build: ./ms-ia-complications
+    image: health-data-hub/ms-ia-complications:local
+    container_name: ms-ia-complications
+    ports:
+      - "${MS_IA_COMPLICATIONS_PORT:-8008}:8008"
+    environment:
+      SERVICE_PORT: "8008"
+      DOCS_ENABLED: ${DOCS_ENABLED:-true}
+      IDENTITY_ISSUER: ${IDENTITY_ISSUER:-http://localhost:8001}
+      IDENTITY_JWK_SET_URI: ${IDENTITY_JWK_SET_URI:-http://host.docker.internal:8001/oauth2/jwks}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-platform-api}
+      ROLES_CLAIM: ${ROLES_CLAIM:-roles}
+      ROLE_PREDICT: ${ROLE_PREDICT:-medecin}
+      ROLE_MODELS_READ: ${ROLE_MODELS_READ:-medecin}
+      ROLE_MODELS_TRAIN: ${ROLE_MODELS_TRAIN:-SUPER_ADMIN}
+      EUREKA_ENABLED: ${EUREKA_ENABLED:-true}
+      EUREKA_URL: ${EUREKA_URL:-http://service-registry:8761/eureka/}
+      # Value pinned on purpose: the root .env also defines
+      # EUREKA_INSTANCE_HOSTNAME for ms-recherche (last definition wins), which
+      # would advertise the wrong hostName to Eureka.
+      EUREKA_INSTANCE_HOSTNAME: ms-ia-complications
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: ${EUREKA_INSTANCE_PREFER_IP_ADDRESS:-false}
+      DATABASE_URL_READONLY: ${DATA_HUB_COMPLICATIONS_READONLY_URL:-}
+    volumes:
+      - complications-models:/app/modele
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      service-registry:
+        condition: service_started
+      data-hub-postgres:
+        condition: service_healthy
+    networks:
+      - smart-health-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8008/health', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
 
   # Groupe 4 : Gouvernance IA, Cybersécurité & DPI
   # ms-ai-grc:
@@ -609,3 +635,4 @@ volumes:
   recherche-pgdata:
   fraude-postgres-data:
   kafka-broker-data:
+  complications-models:

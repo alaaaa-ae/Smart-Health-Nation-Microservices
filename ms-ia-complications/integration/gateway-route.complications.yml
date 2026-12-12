@@ -1,0 +1,72 @@
+# =============================================================================
+# Route API Gateway pour ms-ia-complications  —  /api/v1/complications/**
+# =============================================================================
+# Livrable d'intégration. La gateway N'EST PAS modifiée par ce fichier.
+#
+# STATUT : la route EXISTE DÉJÀ dans
+#   api-gateway/src/main/resources/application.yml
+# sous le commentaire "# G3" (bloc ms-ia-complications, ~lignes 272-275).
+# Elle est reproduite ci-dessous "pour référence" : rien à faire côté gateway
+# pour que /api/v1/complications/** atteigne ce service.
+#
+# Emplacement cible si la route devait être (re)posée : section
+#   spring.cloud.gateway.server.webflux.routes
+# du fichier application.yml de la gateway, sous le commentaire "# G3".
+# Le service doit répondre UP dans Eureka sous le vipAddress "ms-ia-complications"
+# pour que "lb://ms-ia-complications" se résolve.
+# =============================================================================
+
+# --- Variante A : route déjà présente (copie exacte) ------------------------
+# (rien à faire)
+#
+# - id: ms-ia-complications
+#   uri: lb://ms-ia-complications
+#   predicates:
+#     - Path=/api/v1/complications/**
+
+# --- Variante B : route durcie (URI surchargeable + résilience) -------------
+# Optionnelle : cohérente avec les routes G1 (CircuitBreaker + Retry GET/HEAD).
+# À préférer si le service doit bénéficier des mêmes garde-fous que les autres.
+
+- id: ms-ia-complications
+  uri: ${COMPLICATIONS_SERVICE_URI:lb://ms-ia-complications}
+  predicates:
+    - Path=/api/v1/complications/**
+  metadata:
+    response-timeout: ${COMPLICATIONS_RESPONSE_TIMEOUT_MS:5000}
+    connect-timeout: ${COMPLICATIONS_CONNECT_TIMEOUT_MS:1000}
+  filters:
+    - name: CircuitBreaker
+      args:
+        name: ms-ia-complications
+        fallbackUri: forward:/fallback/ms-ia-complications
+        statusCodes:
+          - 500
+          - 502
+          - 503
+          - 504
+    - name: Retry
+      args:
+        retries: ${RETRY_RETRIES:2}
+        methods: GET,HEAD
+        statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE,GATEWAY_TIMEOUT
+        series: ""
+        exceptions: java.io.IOException,org.springframework.cloud.gateway.support.TimeoutException
+        backoff:
+          firstBackoff: ${RETRY_FIRST_BACKOFF:100ms}
+          maxBackoff: ${RETRY_MAX_BACKOFF:500ms}
+          factor: ${RETRY_BACKOFF_FACTOR:2}
+          basedOnPreviousValue: false
+
+# NB : si la variante B est retenue, déclarer aussi l'instance Resilience4j dans
+# application.yml (section resilience4j, à côté des instances G1) :
+#
+# resilience4j:
+#   circuitbreaker:
+#     instances:
+#       ms-ia-complications:
+#         base-config: default
+#   timelimiter:
+#     instances:
+#       ms-ia-complications:
+#         base-config: default

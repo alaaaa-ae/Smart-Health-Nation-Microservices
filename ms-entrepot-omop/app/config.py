@@ -44,6 +44,18 @@ _KAFKA_DLQ_FLUSH_S_DEFAUT = 10.0
 _KAFKA_AUTO_OFFSET_RESET_DEFAUT = "earliest"
 
 
+def get_eureka_enabled() -> bool:
+    return os.environ.get("EUREKA_ENABLED", "false").strip().lower() == "true"
+
+
+def get_eureka_url() -> str:
+    return os.environ.get("EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE", "").strip()
+
+
+def get_eureka_instance_ip() -> str:
+    return os.environ.get("EUREKA_INSTANCE_IP_ADDRESS", "").strip()
+
+
 def get_database_url() -> str:
     url = os.environ.get("DATABASE_URL")
     if not url:
