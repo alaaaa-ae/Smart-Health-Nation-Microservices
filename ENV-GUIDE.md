@@ -98,7 +98,26 @@ On the control plane, each LXC clones the repository and runs **its** service fr
 | `172.16.1.242` | `scripts/setup-env.sh` | `scripts/control-plane.sh gateway` | `… gateway logs -f api-gateway` |
 | `172.16.1.244` | | `scripts/control-plane.sh kafka`, then `scripts/create-kafka-topics.sh` | `… kafka logs -f` |
 
-G1's own LXC (`172.16.1.221`) runs `docker compose -f deploy-compose.yml up -d --build` (repository root): the space selector on `:5174` and g1-portal-ui on `:5173`, both static files served by nginx, the portal forwarding `/api/` to the gateway. Their addresses are baked in when the images are built: after changing one (`G1_HOST`, `GATEWAY_URL`), build again.
+### Services métier G1 sur le LXC `172.16.1.221`
+
+Depuis la racine du dépôt dans le LXC, renseigner `FACTURATION_POSTGRES_PASSWORD` et `FRAUDE_POSTGRES_PASSWORD` dans un fichier `.env` accessible uniquement à son propriétaire. Générer deux mots de passe distincts et conserver les mêmes valeurs tant que les volumes PostgreSQL sont utilisés.
+
+Quand Eureka, l’identité et Kafka sont disponibles, démarrer les deux API et le consommateur Kafka G1.
+
+```bash
+docker compose -f deploy-compose.yml up -d --build ms-facturation-amo ms-ia-fraude ms-ia-fraude-kafka
+docker compose -f deploy-compose.yml ps -a
+curl -fsS http://172.16.1.221:8002/actuator/health
+curl -fsS http://172.16.1.221:8003/health
+curl -fsS -H 'Accept: application/json' http://172.16.1.241:8761/eureka/apps/MS-FACTURATION-AMO
+curl -fsS -H 'Accept: application/json' http://172.16.1.241:8761/eureka/apps/MS-IA-FRAUDE
+```
+
+Les deux services d’initialisation doivent terminer avec le code 0. Vérifier dans Eureka que les deux instances annoncent `172.16.1.221` et leurs ports respectifs `8002` et `8003`.
+
+Si Kafka est indisponible, la vérification HTTP seule se fait en lançant les deux API avec `FACTURATION_KAFKA_ENABLED=false` et en omettant `ms-ia-fraude-kafka`. Rétablir `FACTURATION_KAFKA_ENABLED=true` puis relancer la commande complète quand le courtier répond.
+
+Les portails peuvent être démarrés séparément avec `docker compose -f deploy-compose.yml up -d --build space-selector-ui g1-portal-ui`. Le sélecteur écoute sur `5174` et le portail sur `5173`. Reconstruire leurs images après modification de `G1_HOST` ou `GATEWAY_URL`.
 
 Each LXC runs `setup-env.sh` itself: no secret has to be copied between LXCs (the identity secrets and keystore are only used on `.243`, the gateway only needs its own Redis password, the registry has none). Then check, in this order:
 
